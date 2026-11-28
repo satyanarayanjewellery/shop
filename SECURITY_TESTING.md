@@ -27,7 +27,9 @@ to `main`, plus a weekly deep scan. No manual steps are required once merged.
 
 `.gitleaks.toml` allowlists the app's browser-storage key *names* (e.g.
 `sj_product_admin_gh_token_v1`) — they are public identifiers, not credentials.
-Real tokens never match that allowlist pattern.
+Real tokens never match that allowlist pattern. If a scan ever does fail on a
+PR, the workflow automatically posts the **redacted** findings as a PR comment
+so you can see the rule, file, line, and commit without exposing the value.
 
 ## Adding AI code review on pull requests (optional, recommended)
 
