@@ -136,7 +136,7 @@ test('4. Admin app.js parses cleanly and matches Customer Desk bullion pricing m
   assert.ok(api, 'Expected __ADMIN_PWA_API__ to be exposed');
 
   const prices = api.computeCityPrices('cuttack', 3200, 34.5, 86.5);
-  const expectedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15;
+  const expectedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15 * 1.015;
   assert.equal(prices.gold999ExGst, Math.round(expectedGoldPerG * 10));
   assert.equal(prices.gold999, Math.round(expectedGoldPerG * 10 * 1.03));
   assert.equal(prices.gold916ExGst, Math.round(expectedGoldPerG * 10 * (916 / 999)));
@@ -146,6 +146,18 @@ test('4. Admin app.js parses cleanly and matches Customer Desk bullion pricing m
   assert.equal(prices.silver999ExGst, Math.round(expectedSilverPerG * 1000));
   assert.equal(prices.silver999, Math.round(expectedSilverPerG * 1000 * 1.03));
   assert.equal(prices.silver925ExGst, Math.round(expectedSilverPerG * 1000 * (925 / 999)));
+
+  // Setting retailPremiumPct to 0% restores pure IBJA landed parity, and silver supports its own spread.
+  const parity = api.computeCityPrices('cuttack', 3200, 34.5, 86.5, {
+    statutory: {
+      gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 0 },
+      silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 2 }
+    }
+  });
+  const landedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15;
+  assert.equal(parity.gold999ExGst, Math.round(landedGoldPerG * 10));
+  assert.equal(parity.silver999ExGst, Math.round(expectedSilverPerG * 1000 * 1.02));
+  assert.equal(parity.silverMCX, Math.round(expectedSilverPerG * 1000), 'Silver MCX stays at wholesale landed parity');
 
   // There is no admin-only spot calibration any more: an offset that the Customer PWA never
   // applies is exactly how the two desks ended up quoting different ₹. Passing one must be inert.
@@ -193,6 +205,36 @@ test('6. Statutory duty/GST validator enforces safe ranges & ISO dates and previ
     silver: { importDutyPct: 15, gstPct: 3, effectiveFrom: '2026-12-01', verifiedOn: '2026-12-01' }
   });
   assert.equal(badDate.ok, false);
+
+  // Retail board spread accepts discounts & premiums within [-10%, +25%] for both Gold & Silver.
+  const okSpread = api.validateStatutoryDraft({
+    gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 2.25, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' },
+    silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: -1.25, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' }
+  });
+  assert.equal(okSpread.ok, true);
+  assert.equal(okSpread.payload.gold.retailPremiumPct, 2.25);
+  assert.equal(okSpread.payload.silver.retailPremiumPct, -1.25);
+  const spreadPrices = api.computeCityPrices('cuttack', 3200, 34.5, 86.5, { statutory: okSpread.payload });
+  assert.ok(spreadPrices.gold999 > cur.gold999, 'Higher gold retail board spread should lift gold rate');
+  assert.ok(spreadPrices.silver999 < cur.silver999, 'Negative silver spread (discount) should lower retail silver rate');
+
+  const badSpreadHigh = api.validateStatutoryDraft({
+    gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 30, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' },
+    silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' }
+  });
+  assert.equal(badSpreadHigh.ok, false);
+
+  const badSpreadLow = api.validateStatutoryDraft({
+    gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.5, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' },
+    silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: -15, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' }
+  });
+  assert.equal(badSpreadLow.ok, false);
+
+  const badSpreadNan = api.validateStatutoryDraft({
+    gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: NaN, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' },
+    silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' }
+  });
+  assert.equal(badSpreadNan.ok, false);
 });
 
 test('7. Counter Quote, Old Exchange, Exchange Comparison & Share Broadcast formulas work accurately', () => {
