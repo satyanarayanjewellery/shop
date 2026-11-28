@@ -2587,7 +2587,15 @@
 
       // If market transitions between open/closed while app is open, refresh badges & live rates
       const currentOpenState = `${indiaMcx.isOpen}_${globalSpot.isOpen}`;
-      if (lastObservedMarketOpen !== null && lastObservedMarketOpen !== currentOpenState) {
+      const transitioning = lastObservedMarketOpen !== null && lastObservedMarketOpen !== currentOpenState;
+      const marketReopened = transitioning && (indiaMcx.isOpen || globalSpot.isOpen);
+      // A reopen starts a new session: the first print the feed gives us becomes the "vs open"
+      // reference, instead of the last print before the weekend/holiday.
+      if (marketReopened && sessionBaselineInputsReady()) {
+        setSessionBaseline(state.live.spotGold, state.live.spotSilver, state.live.usdInr);
+      }
+      const baselineRolled = rollSessionBaseline();
+      if (transitioning) {
         if (state.live.connected) {
           renderPriceCards();
           renderLiveStatusUI();
@@ -2596,8 +2604,52 @@
             syncLiveAPIs(false, false);
           }
         }
+      } else if (baselineRolled && state.live.connected) {
+        renderPriceCards();
+        renderLiveStatusUI();
       }
       lastObservedMarketOpen = currentOpenState;
+    }
+
+    // ---------------------------------------------------------------------------
+    // SESSION BASELINE ("vs open")
+    // ---------------------------------------------------------------------------
+    // Every delta on the boards (spot, FX, ₹ tiles) is measured against state.sessionOpen.
+    // That baseline used to be captured once per launch and never revisited, so an installed
+    // PWA left running overnight — or across a weekend — kept reporting yesterday's (or last
+    // Friday's) first print as "open", and the rupee move was measured from a stale FX quote.
+    // The baseline now carries the IST date it belongs to and is rolled forward when the
+    // trading day changes or the market reopens.
+    function sessionBaselineInputsReady() {
+      return Number.isFinite(state.live.spotGold)
+        && Number.isFinite(state.live.spotSilver)
+        && Number.isFinite(state.live.usdInr)
+        && state.live.spotGold > 0
+        && state.live.spotSilver > 0
+        && state.live.usdInr > 0;
+    }
+
+    function setSessionBaseline(spotGold, spotSilver, usdInr, ts = Date.now()) {
+      const at = Number.isFinite(Number(ts)) && Number(ts) > 0 ? Number(ts) : Date.now();
+      state.sessionOpen = {
+        spotGold,
+        spotSilver,
+        usdInr,
+        dayKey: todayIstIsoInline(new Date(at)),
+        capturedAt: at
+      };
+      state.openPrices = computeCityPrices(state.cityId, spotGold, spotSilver, usdInr);
+      return state.sessionOpen;
+    }
+
+    function rollSessionBaseline(now = Date.now()) {
+      if (!state.sessionOpen) return false;
+      if (state.sessionOpen.dayKey === todayIstIsoInline(new Date(now))) return false;
+      // Never re-baseline from a cached/offline snapshot: wait for the live feed so the first
+      // print of the new IST day is a real market open, not yesterday's close replayed.
+      if (!state.live.connected || !sessionBaselineInputsReady()) return false;
+      setSessionBaseline(state.live.spotGold, state.live.spotSilver, state.live.usdInr, now);
+      return true;
     }
 
     // =========================================================================
@@ -2844,12 +2896,9 @@
           const citySel = document.getElementById('location-select');
           if (citySel && citySel.value !== cached.cityId) citySel.value = cached.cityId;
         }
-        state.sessionOpen = {
-          spotGold: state.live.spotGold,
-          spotSilver: state.live.spotSilver,
-          usdInr: state.live.usdInr
-        };
-        state.openPrices = computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr);
+        // Baseline the restored board on the IST day the snapshot was actually stamped on — a
+        // cache written yesterday must not be presented as today's open (see rollSessionBaseline).
+        setSessionBaseline(state.live.spotGold, state.live.spotSilver, state.live.usdInr, state.live.cachedTs);
         state.prices = state.openPrices;
         // Deliberately NOT connected: nothing has been confirmed live yet.
         renderPriceCards(null, false);
@@ -3319,12 +3368,7 @@
         && prevPrices.usdInr === nextPrices.usdInr) return;
       const firstPaint = !prevPrices;
       if (!state.sessionOpen) {
-        state.sessionOpen = {
-          spotGold: state.live.spotGold,
-          spotSilver: state.live.spotSilver,
-          usdInr: state.live.usdInr
-        };
-        state.openPrices = computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr);
+        setSessionBaseline(state.live.spotGold, state.live.spotSilver, state.live.usdInr);
       }
       state.prices = nextPrices;
       const flash = (prev, next) => (!prev ? null : (next === prev ? null : (next > prev ? 1 : -1)));
@@ -3440,12 +3484,7 @@
           persistCachedRates(state.live.spotGold, state.live.spotSilver, state.live.usdInr);
 
           if (!state.sessionOpen && havePrices) {
-            state.sessionOpen = {
-              spotGold: state.live.spotGold,
-              spotSilver: state.live.spotSilver,
-              usdInr: state.live.usdInr
-            };
-            state.openPrices = computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr);
+            setSessionBaseline(state.live.spotGold, state.live.spotSilver, state.live.usdInr);
           }
 
           // Calibrate spot-to-perpetual basis so real-time WS ticks stay locked to exact spot XAU/XAG.
@@ -3616,12 +3655,7 @@
         setInlineError(false);
       }
       if (!state.sessionOpen) {
-        state.sessionOpen = {
-          spotGold: state.live.spotGold,
-          spotSilver: state.live.spotSilver,
-          usdInr: state.live.usdInr
-        };
-        state.openPrices = computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr);
+        setSessionBaseline(state.live.spotGold, state.live.spotSilver, state.live.usdInr);
       }
 
       if (changed) {
@@ -4366,10 +4400,13 @@
         setText(getEl('silver-usd-999-oz'), 'oz: ' + fmtUSD(sPrice));
         setText(sUsd995G, fmtUSD3((sPrice * (995 / 999)) / TROY_OZ_TO_GRAMS));
         setText(getEl('silver-usd-995-oz'), 'oz: ' + fmtUSD(sPrice * (995 / 999)));
-        setText(sUsd916G, fmtUSD3((sPrice * 0.916) / TROY_OZ_TO_GRAMS));
-        setText(getEl('silver-usd-916-oz'), 'oz: ' + fmtUSD(sPrice * 0.916));
-        setText(sUsd750G, fmtUSD3((sPrice * 0.750) / TROY_OZ_TO_GRAMS));
-        setText(getEl('silver-usd-750-oz'), 'oz: ' + fmtUSD(sPrice * 0.750));
+        // Same 999-fineness normalisation the gold tiles and the ₹ board already use: 916 means
+        // 91.6% of a 999 bar, so 0.916 alone understates the gram rate and breaks the 995/916
+        // step consistency (0.995 was already divided by 999).
+        setText(sUsd916G, fmtUSD3((sPrice * (916 / 999)) / TROY_OZ_TO_GRAMS));
+        setText(getEl('silver-usd-916-oz'), 'oz: ' + fmtUSD(sPrice * (916 / 999)));
+        setText(sUsd750G, fmtUSD3((sPrice * (750 / 999)) / TROY_OZ_TO_GRAMS));
+        setText(getEl('silver-usd-750-oz'), 'oz: ' + fmtUSD(sPrice * (750 / 999)));
 
         goldFlashTargets = [goldMain, gUsd999G, gUsd995G, gUsd916G, gUsd750G];
         silverFlashTargets = [silverMain, sUsd999G, sUsd995G, sUsd916G, sUsd750G];
@@ -7893,12 +7930,12 @@
       el.textContent = `Live ${est.metal} (${w}g): Metal ${formatShopPrice(est.baseValue)} + Making ${formatShopPrice(est.makingCharges)} + ${est.gstPct}% GST = ${formatShopPrice(est.grandTotal)}`;
     }
 
-    function todayIstIsoInline() {
+    function todayIstIsoInline(now = new Date()) {
       try {
-        const s = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        const s = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
         if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
       } catch { /* fallback */ }
-      return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+      return new Date(now.getTime() + 5.5 * 3600000).toISOString().slice(0, 10);
     }
 
     function nextInlineBillNo(bump = false) {
