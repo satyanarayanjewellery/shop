@@ -312,3 +312,122 @@ test('Price Parity 11: Customer and Admin computeCityPrices stay identical acros
     }
   }
 });
+
+test('Price Parity 12: Admin Desk basis-calibrates crypto perpetual WS ticks and pauses WS when Global Spot is closed', () => {
+  const store = new Map();
+  const sandbox = {
+    console, Date, Math, Number, String, Array, Object, JSON, Intl, RegExp, Error, Promise, URL,
+    TextEncoder, TextDecoder, setTimeout, clearTimeout, setInterval, clearInterval,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k)
+    },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary')
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(adminJs, sandbox, { filename: 'admin/app.js' });
+  const api = sandbox.__ADMIN_PWA_API__;
+
+  // Exact Global Spot hours: Sat Nov 28 2026 23:52 IST (weekend closed), Wed daily break (closed), Wed live (open).
+  const satWeekend = new Date('2026-11-28T18:22:00Z');
+  const wedBreak = new Date('2026-11-25T22:30:00Z');
+  const wedOpen = new Date('2026-11-25T15:00:00Z');
+  assert.equal(api.isGlobalSpotOpen(satWeekend), false, 'Saturday night must be treated as Global Spot closed');
+  assert.equal(api.isGlobalSpotOpen(wedBreak), false, '5-6 PM ET daily break must be treated as Global Spot closed');
+  assert.equal(api.isGlobalSpotOpen(wedOpen), true, 'Wednesday midday ET must be Global Spot open');
+
+  // Basis math mirrors Customer Desk: REST physical spot minus raw Binance perpetual.
+  assert.equal(api.calibrateWsBasis(3650.0, 3660.01, 'gold'), -10.01);
+  assert.equal(api.calibrateWsBasis(43.23, 43.7, 'silver'), -0.47);
+  // Out-of-band basis (>5% Au / >8% Ag) clamps to 0 instead of hiding a broken feed.
+  assert.equal(api.calibrateWsBasis(3650.0, 4000.0, 'gold'), 0);
+
+  // Cold-start protection while REST is in-flight: raw Binance perp is remembered for basis, not painted raw.
+  api.state.live.spotGold = null;
+  api.state.live.spotSilver = null;
+  api.state.live.usdInr = 93.0227;
+  api.state.live.restFailStreak = 0;
+  assert.equal(api.applyWsTick('gold', 3660.01, 'Binance', wedOpen), false);
+  assert.equal(api.state.live.wsRawGold, 3660.01);
+  assert.equal(api.state.live.spotGold, null, 'must wait for physical REST spot instead of painting raw perp');
+
+  // Once REST delivers physical spot ($3,650.00 Au / $43.23 Ag), WS ticks apply basis-calibrated deltas only.
+  api.state.live.spotGold = 3650.0;
+  api.state.live.spotSilver = 43.23;
+  api.state.live.wsBasisGold = api.calibrateWsBasis(3650.0, 3660.01, 'gold');
+  api.state.live.wsBasisSilver = api.calibrateWsBasis(43.23, 43.7, 'silver');
+  assert.equal(api.applyWsTick('gold', 3661.51, 'Binance', wedOpen), true);
+  assert.equal(api.state.live.spotGold, 3651.5, 'Admin WS gold must track physical spot +$1.50, not raw perp $3661.51');
+  assert.equal(api.applyWsTick('silver', 43.8, 'Binance', wedOpen), true);
+  assert.equal(api.state.live.spotSilver, 43.33, 'Admin WS silver must track physical spot +$0.10, not raw perp $43.80');
+
+  // Weekend / closed Global Spot: 24/7 crypto perpetuals are ignored so official close stays frozen.
+  api.state.live.spotGold = 3650.0;
+  api.state.live.spotSilver = 43.23;
+  assert.equal(api.applyWsTick('gold', 3675.0, 'Binance', satWeekend), false);
+  assert.equal(api.applyWsTick('silver', 44.5, 'Binance', satWeekend), false);
+  assert.equal(api.state.live.spotGold, 3650.0, 'Weekend Binance perp tick must not move official Friday close');
+  assert.equal(api.state.live.spotSilver, 43.23);
+
+  // Structural guards across BOTH PWAs: periodic BASIS_SYNC_MS recalibration and closed-market WS pause.
+  assert.match(adminJs, /const BASIS_SYNC_MS = 30 \* 1000;/);
+  assert.match(adminJs, /if \(!isGlobalSpotOpen\(\)\) return;/);
+  assert.match(adminJs, /state\.live\.wsConnected \? BASIS_SYNC_MS : REST_FALLBACK_MS/);
+  assert.match(customerHtml, /if \(!getMarketSchedule\(new Date\(\)\)\.globalSpot\.isOpen\) return;/);
+});
+
+test('Price Parity 13: Admin parity audit reads Customer-only snapshot and both PWAs discard legacy uncalibrated WS cache', () => {
+  const store = new Map();
+  const sandbox = {
+    console, Date, Math, Number, String, Array, Object, JSON, Intl, RegExp, Error, Promise, URL,
+    TextEncoder, TextDecoder, setTimeout, clearTimeout, setInterval, clearInterval,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k)
+    },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary')
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(adminJs, sandbox, { filename: 'admin/app.js' });
+  const api = sandbox.__ADMIN_PWA_API__;
+
+  // 1. Legacy pre-v1.0.6 uncalibrated Binance WS cache must be discarded on upgrade by Admin and Customer.
+  store.set('satyanarayan_last_rates_v1', JSON.stringify({
+    spotGold: 3660.01, spotSilver: 43.7, usdInr: 93.0227, goldSource: 'Binance WS', cityId: 'cuttack', ts: Date.now()
+  }));
+  assert.equal(api.readCachedRates(), null, 'Admin readCachedRates must reject legacy uncalibrated WS cache');
+  assert.match(customerHtml, /!cached\.calibrated && typeof cached\.goldSource === 'string' && \/\\bWS\$\/\.test\(cached\.goldSource\)/);
+
+  // 2. When ONLY Admin has written satyanarayan_last_rates_v1, parity must NOT compare Admin against itself.
+  store.set('satyanarayan_last_rates_v1', JSON.stringify({
+    v: 2, calibrated: true, writer: 'admin',
+    spotGold: 3660.01, spotSilver: 43.7, usdInr: 93.0227, goldSource: 'Swissquote', cityId: 'cuttack', ts: Date.now()
+  }));
+  assert.equal(api.readCustomerRatesSnapshot(), null, 'Admin-written lastRates must not pose as Customer snapshot');
+
+  // 3. When Customer has written satyanarayan_customer_rates_v1, Admin parity compares against Customer's real rates
+  // even after Admin overwrites satyanarayan_last_rates_v1 with a different price.
+  store.set('satyanarayan_customer_rates_v1', JSON.stringify({
+    v: 2, calibrated: true, writer: 'customer',
+    spotGold: 3650.0, spotSilver: 43.23, usdInr: 93.0227, cityId: 'cuttack', ts: Date.now()
+  }));
+  const adminPrices = api.computeCityPrices('cuttack', 3660.01, 43.7, 93.0227);
+  const diffAudit = api.computeCustomerParity(adminPrices);
+  assert.ok(diffAudit, 'Parity audit must load dedicated Customer snapshot');
+  assert.equal(diffAudit.exact, false, 'Admin vs Customer spot difference must NOT report Identical');
+  assert.equal(api.parityIsAlarmed(diffAudit), true, 'A $10/oz Gold & $0.47/oz Silver divergence must alarm parity');
+
+  // 4. Once Admin matches Customer's calibrated physical spot ($3,650.00 / $43.23), parity reports Identical.
+  const syncedPrices = api.computeCityPrices('cuttack', 3650.0, 43.23, 93.0227);
+  const okAudit = api.computeCustomerParity(syncedPrices);
+  assert.equal(okAudit.exact, true);
+  assert.equal(api.parityIsAlarmed(okAudit), false);
+
+  // 5. Customer persistCachedRates writes both satyanarayan_last_rates_v1 and satyanarayan_customer_rates_v1.
+  assert.match(customerHtml, /customerRates: 'satyanarayan_customer_rates_v1'/);
+  assert.match(customerHtml, /lsSet\(STORAGE_KEYS\.customerRates, serialized\)/);
+});

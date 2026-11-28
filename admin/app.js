@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.5 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.6 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -19,6 +19,9 @@
   const ADMIN_VERIFIED_META_KEY = 'sj_admin_verified_meta_v1';
   const STORAGE_KEYS = {
     lastRates: 'satyanarayan_last_rates_v1',
+    // Dedicated Customer Desk snapshot (written only by index.html) so the Admin parity audit
+    // compares Admin's live board against what Customers actually saw, never against Admin's own cache.
+    customerRates: 'satyanarayan_customer_rates_v1',
     rateOfDay: 'satyanarayan_rate_of_day_v1',
     statutoryRates: 'satyanarayan_statutory_rates_v1',
     orderBook: 'satyanarayan_admin_orders_v1',
@@ -62,6 +65,7 @@
   const FX_LIVE_REFRESH_MS = 60 * 1000;
   const FX_DAILY_REFRESH_MS = 15 * 60 * 1000;
   const FX_DAILY_HEDGE_MS = 700;
+  const BASIS_SYNC_MS = 30 * 1000; // Recalibrate crypto-perpetual WS basis against Swissquote/gold-api every 30s
   const REST_FALLBACK_MS = 5000;
   const LIVE_TICK_FRESH_MS = 90 * 1000;
 
@@ -364,6 +368,10 @@
       usdInrAsOf: null,
       lastSync: null,
       cachedTs: null,
+      lastLiveTs: 0,
+      lastRestSync: 0,
+      hydratedFromCache: false,
+      restFailStreak: 0,
       lastFxSync: 0,
       lastFxAttempt: 0,
       fxInFlight: null,
@@ -371,7 +379,12 @@
       restTimer: null,
       wsSockets: [],
       wsWinner: '',
-      wsConnected: false
+      wsConnected: false,
+      wsRawGold: null,
+      wsRawSilver: null,
+      wsBasisGold: null,
+      wsBasisSilver: null,
+      lastGlobalSpotOpen: null
     },
     exchanges: { metal: 'gold', sortBy: 'diff', search: '' },
     accuracy: {
@@ -497,6 +510,56 @@
       return { ok: false, reason: 'move', value: n };
     }
     return { ok: true, value: roundSpot(n) };
+  }
+
+  // Match Customer Desk's exact Global Spot schedule (Sun 6:00 PM ET -> Fri 5:00 PM ET,
+  // excluding Mon-Thu 5:00-6:00 PM ET daily rollover break). While Global Spot is closed,
+  // 24/7 crypto perpetuals (Binance/OKX/Bybit XAUUSDT/XAGUSDT) must not overwrite Friday's
+  // authoritative physical spot close from Swissquote / gold-api.
+  function getZonedParts(date, timeZone) {
+    try {
+      const dtf = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+      });
+      const map = {};
+      for (const p of dtf.formatToParts(date)) map[p.type] = p.value;
+      const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const dayIdx = dayMap[map.weekday] ?? date.getUTCDay();
+      const hour = (Number(map.hour) || 0) % 24;
+      const minute = Number(map.minute) || 0;
+      const second = Number(map.second) || 0;
+      const daySec = hour * 3600 + minute * 60 + second;
+      return { dayIdx, hour, daySec, weekSec: dayIdx * 86400 + daySec };
+    } catch {
+      const dayIdx = date.getUTCDay();
+      const hour = date.getUTCHours();
+      const daySec = hour * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds();
+      return { dayIdx, hour, daySec, weekSec: dayIdx * 86400 + daySec };
+    }
+  }
+
+  function isGlobalSpotOpen(now = new Date()) {
+    const et = getZonedParts(now, 'America/New_York');
+    const FRI_SPOT_CLOSE = 5 * 86400 + 17 * 3600;
+    const SUN_SPOT_OPEN = 0 * 86400 + 18 * 3600;
+    if (et.weekSec >= FRI_SPOT_CLOSE || et.weekSec < SUN_SPOT_OPEN) return false;
+    if (et.dayIdx >= 1 && et.dayIdx <= 4 && et.hour === 17) return false;
+    return true;
+  }
+
+  // Spot-to-perpetual basis offset — exact mirror of Customer Desk's calibration so WS ticks
+  // from Binance/OKX/Bybit stay locked to physical XAU/USD & XAG/USD instead of drifting by
+  // the crypto perpetual premium.
+  function calibrateWsBasis(restSpot, rawWs, metal) {
+    if (!Number.isFinite(restSpot) || restSpot <= 0 || !Number.isFinite(rawWs) || rawWs <= 0) return null;
+    const maxPct = metal === 'silver' ? 0.08 : 0.05;
+    const diff = roundSpot(restSpot) - rawWs;
+    return Math.abs(diff) < restSpot * maxPct ? roundSpot(diff) : 0;
   }
 
   function validateUsdInr(v, prev) {
@@ -1606,20 +1669,36 @@
     throw new Error('all tiers failed');
   }
 
-  function readCachedRates() {
+  function parseRateSnapshot(rawStr) {
     try {
-      const raw = JSON.parse(lsGet(STORAGE_KEYS.lastRates, 'null'));
+      const raw = JSON.parse(rawStr);
       if (!raw || typeof raw !== 'object') return null;
       if (!spotInBand(raw.spotGold, 'gold') || !spotInBand(raw.spotSilver, 'silver')) return null;
       if (!validateUsdInr(raw.usdInr, null).ok) return null;
+      // Discard legacy uncalibrated crypto-perpetual WS snapshots written by pre-v1.0.6 Admin builds.
+      if (!raw.calibrated && typeof raw.goldSource === 'string' && /\bWS$/.test(raw.goldSource)) return null;
       return raw;
     } catch { return null; }
+  }
+
+  function readCachedRates() {
+    return parseRateSnapshot(lsGet(STORAGE_KEYS.lastRates, 'null'));
+  }
+
+  // Read the Customer Desk's own live snapshot for parity auditing. Never compare Admin against
+  // a snapshot that Admin itself just wrote to STORAGE_KEYS.lastRates.
+  function readCustomerRatesSnapshot() {
+    const dedicated = parseRateSnapshot(lsGet(STORAGE_KEYS.customerRates, 'null'));
+    if (dedicated) return dedicated;
+    const shared = readCachedRates();
+    if (shared && shared.writer !== 'admin') return shared;
+    return null;
   }
 
   // ---------------------------------------------------------------------------
   // CROSS-PWA PRICE PARITY
   // Both PWAs are served from the same origin, so the city choice and the last accepted
-  // spot/FX snapshot live in the same localStorage. Reading the shared snapshot lets the admin
+  // spot/FX snapshot live in the same localStorage. Reading the customer snapshot lets the admin
   // see (and prove) that the board they are quoting is bit-for-bit the one customers get.
   // ---------------------------------------------------------------------------
   function cityFromStorage() {
@@ -1631,10 +1710,10 @@
     if (CITIES[cityId]) lsSet(STORAGE_KEYS.city, cityId);
   }
 
-  // Compare this desk's board against the shared snapshot the Customer PWA reprices from.
+  // Compare this desk's board against the snapshot the Customer PWA actually priced from.
   // The customer side is always RECOMPUTED from that snapshot (never assumed equal), so a city
   // switch or a half-received tick cannot be reported as "identical" when the two boards differ.
-  function computeCustomerParity(prices = state.prices, cached = readCachedRates()) {
+  function computeCustomerParity(prices = state.prices, cached = readCustomerRatesSnapshot()) {
     if (!prices || !cached) return null;
     if (!Number.isFinite(cached.spotGold) || !Number.isFinite(cached.spotSilver) || !Number.isFinite(cached.usdInr)) return null;
     const customerCity = CITIES[cached.cityId] ? cached.cityId : state.cityId;
@@ -1704,6 +1783,9 @@
     if (!spotInBand(state.live.spotGold, 'gold') || !spotInBand(state.live.spotSilver, 'silver')) return;
     if (!validateUsdInr(state.live.usdInr, null).ok) return;
     lsSet(STORAGE_KEYS.lastRates, JSON.stringify({
+      v: 2,
+      calibrated: true,
+      writer: 'admin',
       spotGold: roundSpot(state.live.spotGold),
       spotSilver: roundSpot(state.live.spotSilver),
       usdInr: roundFxRate(state.live.usdInr),
@@ -1734,6 +1816,8 @@
     state.live.usdInrAsOf = cached.usdInrAsOf || null;
     state.live.goldSource = cached.goldSource || 'Cached';
     state.live.cachedTs = cached.ts || null;
+    state.live.hydratedFromCache = true;
+    state.live.lastLiveTs = 0;
     repriceAndRender(false);
   }
 
@@ -1850,37 +1934,149 @@
   }
 
   async function syncMetalsRest(isManual = false) {
+    let goldOk = false;
+    let silverOk = false;
     const fxP = refreshLiveFx(isManual);
-    const goldP = fetchFromTiers(GOLD_TIERS, (v) => acceptSpot(v, 'gold', state.live.spotGold).ok)
+    const goldPrev = state.live.lastLiveTs ? state.live.spotGold : null;
+    const goldP = fetchFromTiers(GOLD_TIERS, (v) => acceptSpot(v, 'gold', goldPrev).ok)
       .then((res) => {
-        const chk = acceptSpot(res.val, 'gold', state.live.spotGold);
+        const chk = acceptSpot(res.val, 'gold', goldPrev);
         if (chk.ok) {
+          goldOk = true;
           state.live.spotGold = chk.value;
           state.live.goldSource = res.source;
           state.live.connected = true;
           state.live.lastSync = new Date();
+          state.live.lastLiveTs = Date.now();
+          state.live.hydratedFromCache = false;
+          state.live.cachedTs = null;
+          // Recalibrate spot-to-perpetual WS basis against physical Swissquote / gold-api spot.
+          if (Number.isFinite(state.live.wsRawGold) && state.live.wsRawGold > 0) {
+            state.live.wsBasisGold = calibrateWsBasis(state.live.spotGold, state.live.wsRawGold, 'gold');
+          }
           repriceAndRender(true);
         }
-      }).catch(() => {});
-    const silverP = fetchFromTiers(SILVER_TIERS, (v) => acceptSpot(v, 'silver', state.live.spotSilver).ok)
+      }).catch(() => {
+        state.live.wsBasisGold = null;
+      });
+    const silverPrev = state.live.lastLiveTs ? state.live.spotSilver : null;
+    const silverP = fetchFromTiers(SILVER_TIERS, (v) => acceptSpot(v, 'silver', silverPrev).ok)
       .then((res) => {
-        const chk = acceptSpot(res.val, 'silver', state.live.spotSilver);
+        const chk = acceptSpot(res.val, 'silver', silverPrev);
         if (chk.ok) {
+          silverOk = true;
           state.live.spotSilver = chk.value;
           state.live.connected = true;
           state.live.lastSync = new Date();
+          state.live.lastLiveTs = Date.now();
+          state.live.hydratedFromCache = false;
+          state.live.cachedTs = null;
+          if (Number.isFinite(state.live.wsRawSilver) && state.live.wsRawSilver > 0) {
+            state.live.wsBasisSilver = calibrateWsBasis(state.live.spotSilver, state.live.wsRawSilver, 'silver');
+          }
           repriceAndRender(true);
         }
-      }).catch(() => {});
+      }).catch(() => {
+        state.live.wsBasisSilver = null;
+      });
     await Promise.allSettled([fxP, goldP, silverP]);
+    state.live.lastRestSync = Date.now();
+    state.live.restFailStreak = (goldOk || silverOk)
+      ? 0
+      : Math.min((state.live.restFailStreak || 0) + 1, 5);
     if (isManual) showToast('Live market feeds synced.', 'success');
   }
 
-  function connectLiveWebSockets() {
-    if (typeof WebSocket === 'undefined') return;
-    state.live.wsSockets.forEach((ws) => { try { ws.close(); } catch { /* ignore */ } });
+  function disconnectLiveWebSockets() {
+    state.live.wsSockets.forEach((ws) => {
+      try { ws.onclose = null; ws.onmessage = null; ws.close(); } catch { /* ignore */ }
+    });
     state.live.wsSockets = [];
     state.live.wsConnected = false;
+    state.live.wsWinner = '';
+    state.live.wsRawGold = null;
+    state.live.wsRawSilver = null;
+    state.live.wsBasisGold = null;
+    state.live.wsBasisSilver = null;
+  }
+
+  function applyWsTick(sym, mid, providerName = '', now = new Date()) {
+    if (!Number.isFinite(mid) || mid <= 0) return false;
+    // Never let 24/7 crypto perpetuals (Binance/OKX/Bybit) drift the desk while Global Spot is closed.
+    if (!isGlobalSpotOpen(now)) return false;
+
+    const isGold = sym === 'gold';
+    const rawPrev = isGold ? state.live.wsRawGold : state.live.wsRawSilver;
+    const spotPrev = isGold ? state.live.spotGold : state.live.spotSilver;
+    const chk = acceptSpot(mid, isGold ? 'gold' : 'silver', rawPrev || spotPrev);
+    if (!chk.ok) return false;
+
+    if (isGold) {
+      state.live.wsRawGold = chk.value;
+      if (state.live.wsBasisGold === null) {
+        if (Number.isFinite(state.live.spotGold) && state.live.spotGold > 0) {
+          state.live.wsBasisGold = calibrateWsBasis(state.live.spotGold, chk.value, 'gold');
+        } else if ((state.live.restFailStreak || 0) === 0) {
+          // Wait for the in-flight physical spot REST response instead of painting an uncalibrated perp.
+          return false;
+        }
+      }
+      const nextGold = roundSpot(chk.value + (state.live.wsBasisGold || 0));
+      if (!spotInBand(nextGold, 'gold')) return false;
+      state.live.spotGold = nextGold;
+      if (!state.live.goldSource && providerName) state.live.goldSource = `${providerName} WS`;
+    } else {
+      state.live.wsRawSilver = chk.value;
+      if (state.live.wsBasisSilver === null) {
+        if (Number.isFinite(state.live.spotSilver) && state.live.spotSilver > 0) {
+          state.live.wsBasisSilver = calibrateWsBasis(state.live.spotSilver, chk.value, 'silver');
+        } else if ((state.live.restFailStreak || 0) === 0) {
+          return false;
+        }
+      }
+      const nextSilver = roundSpot(chk.value + (state.live.wsBasisSilver || 0));
+      if (!spotInBand(nextSilver, 'silver')) return false;
+      state.live.spotSilver = nextSilver;
+    }
+
+    state.live.connected = true;
+    state.live.lastSync = new Date();
+    state.live.lastLiveTs = Date.now();
+    state.live.hydratedFromCache = false;
+    state.live.cachedTs = null;
+    repriceAndRender(true);
+    return true;
+  }
+
+  function ensureRestSyncTimer() {
+    if (state.live.restTimer) return;
+    state.live.restTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const spotOpen = isGlobalSpotOpen();
+      if (!spotOpen && state.live.wsSockets.length > 0) {
+        disconnectLiveWebSockets();
+        renderLiveStatusBadge();
+      } else if (spotOpen && !state.live.wsConnected && state.live.wsSockets.length === 0) {
+        connectLiveWebSockets();
+      }
+      const restAge = Date.now() - (state.live.lastRestSync || 0);
+      // Even while WS is live, recalibrate spot basis against Swissquote/gold-api every 30s
+      // (matching Customer Desk's BASIS_SYNC_MS) so perpetual premiums never drift Admin away.
+      const targetMs = !spotOpen
+        ? 60000
+        : (state.live.wsConnected ? BASIS_SYNC_MS : REST_FALLBACK_MS);
+      if (restAge >= targetMs) {
+        syncMetalsRest(false);
+      }
+    }, REST_FALLBACK_MS);
+  }
+
+  function connectLiveWebSockets() {
+    ensureRestSyncTimer();
+    if (typeof WebSocket === 'undefined') return;
+    disconnectLiveWebSockets();
+    // Pause 24/7 crypto perpetual streams while Global Spot (XAU/XAG) is closed for weekend/break.
+    if (!isGlobalSpotOpen()) return;
 
     const providers = [
       { name: 'Binance', url: 'wss://fstream.binance.com/public/stream?streams=xauusdt@bookTicker/xagusdt@bookTicker', type: 'binance' },
@@ -1922,31 +2118,19 @@
               state.live.wsSockets.forEach((other) => { if (other !== ws) try { other.close(); } catch { /* ignore */ } });
               state.live.wsSockets = [ws];
             }
-            const prev = sym === 'gold' ? state.live.spotGold : state.live.spotSilver;
-            const chk = acceptSpot(mid, sym, prev);
-            if (!chk.ok) return;
-            if (sym === 'gold') {
-              state.live.spotGold = chk.value;
-              state.live.goldSource = `${p.name} WS`;
-            } else {
-              state.live.spotSilver = chk.value;
-            }
-            state.live.connected = true;
-            state.live.lastSync = new Date();
-            repriceAndRender(true);
+            applyWsTick(sym, mid, p.name);
           } catch { /* ignore malformed tick */ }
         };
         ws.onerror = () => { try { ws.close(); } catch { /* ignore */ } };
+        ws.onclose = () => {
+          state.live.wsSockets = state.live.wsSockets.filter((s) => s !== ws);
+          if (state.live.wsSockets.length === 0) {
+            state.live.wsConnected = false;
+            state.live.wsWinner = '';
+          }
+        };
       } catch { /* ignore */ }
     });
-
-    clearInterval(state.live.restTimer);
-    state.live.restTimer = setInterval(() => {
-      if (document.hidden) return;
-      if (!state.live.wsConnected || !state.live.lastSync || Date.now() - state.live.lastSync.getTime() > 20000) {
-        syncMetalsRest(false);
-      }
-    }, REST_FALLBACK_MS);
   }
 
   function repriceAndRender(saveCache = true) {
@@ -2061,9 +2245,13 @@
     const isFresh = liveTs > 0 && (Date.now() - liveTs) <= LIVE_TICK_FRESH_MS;
 
     if (pill) {
+      const spotOpen = isGlobalSpotOpen();
       if (!online) {
         pill.className = 'pill pill-red';
         pill.innerHTML = '<span class="dot dot-red"></span>Offline';
+      } else if (isFresh && !spotOpen) {
+        pill.className = 'pill pill-gold';
+        pill.innerHTML = '<span class="dot dot-gold"></span>Spot Closed';
       } else if (isFresh) {
         pill.className = 'pill pill-green';
         pill.innerHTML = `<span class="dot dot-green dot-pulse"></span>${escapeHtml(state.live.wsWinner ? `${state.live.wsWinner} Live` : 'Live')}`;
@@ -2120,6 +2308,18 @@
       const mcxOpen = !isWeekend && mins >= 540 && mins <= 1410;
       mkt.textContent = isWeekend ? 'MCX Weekend Closed' : mcxOpen ? 'MCX Open' : 'MCX After Hours';
     }
+    const spotOpen = isGlobalSpotOpen();
+    if (state.live.lastGlobalSpotOpen !== null && state.live.lastGlobalSpotOpen !== spotOpen) {
+      if (spotOpen) {
+        connectLiveWebSockets();
+        syncMetalsRest(false);
+      } else {
+        disconnectLiveWebSockets();
+        syncMetalsRest(false);
+      }
+      renderLiveStatusBadge();
+    }
+    state.live.lastGlobalSpotOpen = spotOpen;
   }
 
   // =========================================================================
@@ -4532,11 +4732,24 @@
         switchView(hash);
       }
     });
+    window.addEventListener('storage', (ev) => {
+      if (!state.admin.unlocked) return;
+      if (ev.key === STORAGE_KEYS.customerRates || ev.key === STORAGE_KEYS.lastRates) {
+        renderParityCard();
+      } else if (ev.key === STORAGE_KEYS.city && ev.newValue && CITIES[ev.newValue] && ev.newValue !== state.cityId) {
+        state.cityId = ev.newValue;
+        const sel = $('desk-city');
+        if (sel) sel.value = state.cityId;
+        repriceAndRender(false);
+      }
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         clearTimeout(state.live.fxTimer);
+        disconnectLiveWebSockets();
       } else if (state.admin.unlocked) {
         scheduleFxHeartbeat();
+        connectLiveWebSockets();
         syncMetalsRest(false);
       }
     });
@@ -4557,6 +4770,8 @@
       validateStatutoryDraft,
       computeCustomerParity,
       parityIsAlarmed,
+      readCachedRates,
+      readCustomerRatesSnapshot,
       cityFromStorage,
       statutoryRatesFor,
       retailPremiumMultiplier,
@@ -4565,6 +4780,10 @@
       statutoryIsStale,
       verifyGitHubToken,
       acceptSpot,
+      isGlobalSpotOpen,
+      calibrateWsBasis,
+      applyWsTick,
+      disconnectLiveWebSockets,
       validateUsdInr,
       tokenFingerprint,
       todayIstIso,
