@@ -1,0 +1,111 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Every Monday 03:30 UTC (09:00 IST)
+    - cron: '30 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Static analysis of all JS — including the inline <script> blocks inside
+  # index.html and admin/index.html (the javascript-typescript extractor
+  # parses embedded HTML scripts natively). Findings land in the Security tab
+  # with AI-generated Copilot Autofix suggestions (free for public repos).
+  codeql:
+    name: CodeQL static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'
+
+  # Scans the full git history for accidentally committed secrets
+  # (GitHub PATs, API keys, private keys). Results also upload to the
+  # Security tab as code-scanning alerts.
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks version
+      - name: Scan git history for leaked tokens
+        run: ./gitleaks detect --source . --no-banner --redact --exit-code 1 --report-format sarif --report-path gitleaks.sarif
+      - name: Upload findings to Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: gitleaks.sarif
+          category: gitleaks
+
+  # The app-specific security regression suite: token verification, PAT
+  # storage/lock behaviour, XSS escaping, session handling, etc.
+  security-tests:
+    name: Security regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run security & session test suites
+        run: node --test test/security-and-bugs.test.mjs test/session-baseline.test.mjs
+
+  # Passive OWASP ZAP scan of the deployed GitHub Pages site (customer
+  # storefront + admin desk). Runs on main, weekly, and on demand — not on
+  # PRs, so pull-request checks stay fast. Reports are attached as artifacts.
+  zap-baseline:
+    name: OWASP ZAP baseline (live site)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Prepare report directory
+        run: mkdir -p zap-reports && chmod 777 zap-reports
+      - name: Scan customer storefront
+        run: >
+          docker run --rm -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable
+          zap-baseline.py -t https://satyanarayanjewellery.github.io/shop/ -r customer-report.html -a -I
+      - name: Scan admin desk
+        if: always()
+        run: >
+          docker run --rm -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable
+          zap-baseline.py -t https://satyanarayanjewellery.github.io/shop/admin/ -r admin-report.html -a -I
+      - name: Upload ZAP reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline-reports
+          path: zap-reports/
+          if-no-files-found: warn
