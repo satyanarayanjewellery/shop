@@ -1,0 +1,17 @@
+title = "Satyanarayan Jewellers — gitleaks config"
+
+# Use all default gitleaks rules (GitHub PATs, API keys, private keys, ...).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Browser localStorage/sessionStorage key NAMES, not secret values"
+# The app stores its GitHub PAT under keys such as 'sj_product_admin_gh_token_v1'.
+# gitleaks' generic-api-key rule flags these constant NAMES (high entropy + the
+# word 'token'/'key'), but they are public storage identifiers, not credentials.
+# This allowlist matches only lowercase, app-prefixed, version-suffixed key
+# names — real tokens (ghp_…, github_pat_…, mixed-case high entropy) never match.
+regexTarget = "match"
+regexes = [
+  '''^(?:sj|satyanarayan)[a-z0-9_-]+[-_]v[0-9]+$''',
+]

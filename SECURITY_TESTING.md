@@ -22,7 +22,12 @@ to `main`, plus a weekly deep scan. No manual steps are required once merged.
   traces. On this public repo, **Copilot Autofix** attaches an AI-generated fix
   suggestion to each CodeQL alert: open the alert and click *Generate fix*.
 - **Actions → Security → latest run → Artifacts** — `zap-baseline-reports`
-  contains HTML reports for the customer storefront and the admin desk.
+  contains HTML reports for the customer storefront and the admin desk;
+  `gitleaks-report` contains the raw SARIF secret-scan results.
+
+`.gitleaks.toml` allowlists the app's browser-storage key *names* (e.g.
+`sj_product_admin_gh_token_v1`) — they are public identifiers, not credentials.
+Real tokens never match that allowlist pattern.
 
 ## Adding AI code review on pull requests (optional, recommended)
 
