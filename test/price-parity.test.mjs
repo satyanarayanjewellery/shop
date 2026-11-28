@@ -273,3 +273,42 @@ test('Price Parity 10: Admin quote calculator matches the Customer calculator to
     assert.equal(a.grandTotal, customerQuote(...args), `Quote differs for ${args.join(' / ')}`);
   }
 });
+
+test('Price Parity 11: Customer and Admin computeCityPrices stay identical across custom Gold & Silver retail board spreads', () => {
+  const spreadCases = [
+    { gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 0 }, silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 0 } },
+    { gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.5 }, silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 0 } },
+    { gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 2.25 }, silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.75 } },
+    { gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: -0.75 }, silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: -1.5 } }
+  ];
+
+  const loadCustomerWithStatutory = (statutory) => {
+    const code = [
+      sliceBetween(customerHtml, '    const CITIES = {', '    const STATUTORY_RATES_PATH'),
+      sliceBetween(customerHtml, '    const TROY_OZ_TO_GRAMS =', '    const GOLD_RETAIL_PREMIUM'),
+      sliceBetween(customerHtml, '    const GOLD_RETAIL_PREMIUM =', '    const FX_REFRESH_MS'),
+      sliceBetween(customerHtml, '    function computeCityPrices(', '    function formatIndianInt('),
+      'computeCityPrices'
+    ].join('\n');
+    return vm.runInNewContext(code, { state: { statutory } });
+  };
+
+  const admin = loadAdminPricing();
+  for (const statutory of spreadCases) {
+    const customer = loadCustomerWithStatutory(statutory);
+    for (const [gold, silver, fx] of SPOTS) {
+      for (const city of CITIES) {
+        const c = customer(city, gold, silver, fx);
+        const a = admin(city, gold, silver, fx, { statutory });
+        for (const key of Object.keys(c)) {
+          if (key === 'cityId') continue;
+          assert.equal(
+            a[key],
+            c[key],
+            `spread Au ${statutory.gold.retailPremiumPct}% / Ag ${statutory.silver.retailPremiumPct}% (${city}): ${key} differs (admin ${a[key]} vs customer ${c[key]})`
+          );
+        }
+      }
+    }
+  }
+});
