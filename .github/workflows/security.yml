@@ -51,34 +51,21 @@ jobs:
     permissions:
       contents: read
       security-events: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Install gitleaks
         run: |
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz" | tar -xz gitleaks
           ./gitleaks version
       - name: Scan git history for leaked tokens
-        id: scan
+        # Run directly: a reporting pipeline must not mask the scanner's exit code.
+        # The App Check Bot reports the status, never scanner output, on PRs.
         run: |
-          ./gitleaks detect --source . --no-banner --redact --verbose --exit-code 1 \
-            --report-format sarif --report-path gitleaks.sarif 2>&1 | tee gitleaks.log
-      - name: Comment redacted findings on PR
-        if: failure() && steps.scan.outcome == 'failure' && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          {
-            echo "## gitleaks: potential secrets detected (values redacted)"
-            echo
-            echo '```text'
-            tail -n 120 gitleaks.log
-            echo '```'
-          } > gitleaks-comment.md
-          gh pr comment "$PR_NUMBER" --body-file gitleaks-comment.md
+          ./gitleaks detect --source . --no-banner --redact --exit-code 1 \
+            --report-format sarif --report-path gitleaks.sarif
       - name: Upload findings to Security tab
         if: always()
         uses: github/codeql-action/upload-sarif@v4
@@ -105,7 +92,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run security & session test suites
-        run: node --test test/security-and-bugs.test.mjs test/session-baseline.test.mjs test/service-worker-security.test.mjs
+        run: npm run test:security
 
   # Passive OWASP ZAP scan of the deployed GitHub Pages site (customer
   # storefront + admin desk). Runs on main, weekly, and on demand — not on
