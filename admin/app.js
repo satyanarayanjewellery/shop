@@ -23,7 +23,8 @@
     // compares Admin's live board against what Customers actually saw, never against Admin's own cache.
     customerRates: 'satyanarayan_customer_rates_v1',
     rateOfDay: 'satyanarayan_rate_of_day_v1',
-    statutoryRates: 'satyanarayan_statutory_rates_v1',
+    // v2: silver retail board spread moved 0% -> 1.55% (AIB-aligned); matches the Customer Desk key.
+    statutoryRates: 'satyanarayan_statutory_rates_v2',
     orderBook: 'satyanarayan_admin_orders_v1',
     billSeq: 'satyanarayan_admin_bill_seq_v1',
     // City is a shared choice: both PWAs are same-origin, so switching city on one desk switches
@@ -46,8 +47,8 @@
       sources: ['https://www.cbic.gov.in/entities/view-sticky/38', 'https://www.indiabudget.gov.in/']
     },
     silver: {
-      importDutyPct: 15, gstPct: 3, retailPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
-      note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; 0% retail board spread',
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29',
+      note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.55% retail board spread (AIB-aligned)',
       sources: ['https://www.cbic.gov.in/entities/view-sticky/38', 'https://www.indiabudget.gov.in/']
     }
   };
@@ -56,7 +57,7 @@
   // two PWAs price off the exact same model (see computeCityPrices below).
   const GOLD_RETAIL_PREMIUM = 1.0150; // Default Cuttack retail board spread (+1.5%; data-overridable via catalog/statutory-rates.json)
   const SILVER_MCX_PREMIUM = 1.0000; // Official landed parity (MCX wholesale benchmark)
-  const SILVER_RETAIL_PREMIUM = 1.0000; // Default Cuttack retail board spread (0%; data-overridable via catalog/statutory-rates.json)
+  const SILVER_RETAIL_PREMIUM = 1.0155; // Default Cuttack retail board spread (+1.55%, AIB-aligned; data-overridable via catalog/statutory-rates.json)
   const SPOT_BANDS = { gold: { min: 200, max: 30000 }, silver: { min: 2, max: 1000 } };
   const MAX_SPOT_MOVE_PCT = 0.12;
   const USD_INR_MIN = 60;
@@ -65,6 +66,9 @@
   const FX_LIVE_REFRESH_MS = 60 * 1000;
   const FX_DAILY_REFRESH_MS = 15 * 60 * 1000;
   const FX_DAILY_HEDGE_MS = 700;
+  // An FX quote is only labelled live while the provider's own published as-of is recent — the
+  // `live: true` tier flag alone is not evidence (see fxFreshness in the Customer Desk).
+  const FX_LIVE_MAX_AGE_MS = 10 * 60 * 1000;
   const BASIS_SYNC_MS = 30 * 1000; // Recalibrate crypto-perpetual WS basis against Swissquote/gold-api every 30s
   const REST_FALLBACK_MS = 5000;
   const LIVE_TICK_FRESH_MS = 90 * 1000;
@@ -1916,6 +1920,14 @@
     try { return await task; } finally { state.live.fxInFlight = null; }
   }
 
+  function fxFreshness(asOfTs, isLiveFeed, now = Date.now()) {
+    const t = Number(asOfTs);
+    const hasTs = Number.isFinite(t) && t > 0;
+    const age = hasTs ? now - t : null;
+    const fresh = hasTs && age <= FX_LIVE_MAX_AGE_MS;
+    return { live: Boolean(isLiveFeed) && fresh, asOf: hasTs ? t : null, ageMs: hasTs ? Math.max(age, 0) : null };
+  }
+
   function commitFxRate(res) {
     const check = validateUsdInr(res.val, state.live.usdInr);
     if (!check.ok) return;
@@ -2210,7 +2222,13 @@
     setVal('r-spot-silver-g', `Per gram: ${fmtUSD(p.spotSilver / TROY_OZ_TO_GRAMS)}`);
 
     setVal('fx-val', `₹${Number(p.usdInr).toFixed(2)}`);
-    setVal('fx-meta', `${state.live.fxLive ? 'Live' : 'Daily'} · ${state.live.fxSource || 'reference'}`);
+    const fxFresh = fxFreshness(state.live.usdInrAsOf, state.live.fxLive);
+    const fxAsOfLabel = (() => {
+      const ts = Number(state.live.usdInrAsOf);
+      if (!Number.isFinite(ts) || ts <= 0) return '';
+      try { return ` · as of ${new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`; } catch { return ''; }
+    })();
+    setVal('fx-meta', `${fxFresh.live ? 'Live' : 'Daily'} · ${state.live.fxSource || 'reference'}${fxFresh.live ? '' : fxAsOfLabel}`);
     setVal('fx-xau', `${fmtUSD(p.spotGold)}/oz`);
     setVal('fx-xag', `${fmtUSD(p.spotSilver)}/oz`);
 

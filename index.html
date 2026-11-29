@@ -2084,8 +2084,8 @@
         note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.5% Cuttack retail board spread'
       },
       silver: {
-        importDutyPct: 15, gstPct: 3, retailPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
-        note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; 0% retail board spread'
+        importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29',
+        note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.55% retail board spread (AIB-aligned)'
       }
     };
     const STATUTORY_REVIEW_DAYS = 180; // Flag a duty/GST regime older than this for re-verification
@@ -2108,6 +2108,25 @@
     const CACHED_TRUST_MS = 10 * 60 * 1000;
     // A "live" label is only honest while the last accepted tick is this recent.
     const LIVE_TICK_FRESH_MS = 90 * 1000;
+
+    // How old an FX quote stamped "live" may be before the board stops calling it live.
+    // A feed's `live: true` flag only promises an intraday cadence; the payload carries the real
+    // as-of moment. currency-converter.live was observed self-reporting status "delayed" with a
+    // 34-hour-old quote while still being labelled live, so freshness is judged on the timestamp
+    // the provider itself published — never on the tier it sits in.
+    const FX_LIVE_MAX_AGE_MS = 10 * 60 * 1000;
+
+    // Honest freshness verdict for the USD/INR quote: { live, asOf, ageMs }.
+    // `live` requires BOTH the provider's intraday flag AND a published as-of inside
+    // FX_LIVE_MAX_AGE_MS. A provider that publishes no timestamp at all cannot be called live,
+    // but an age in the future (clock skew on the phone) is treated as fresh, not stale.
+    function fxFreshness(asOfTs, isLiveFeed, now = Date.now()) {
+      const t = Number(asOfTs);
+      const hasTs = Number.isFinite(t) && t > 0;
+      const age = hasTs ? now - t : null;
+      const fresh = hasTs && age <= FX_LIVE_MAX_AGE_MS;
+      return { live: Boolean(isLiveFeed) && fresh, asOf: hasTs ? t : null, ageMs: hasTs ? Math.max(age, 0) : null };
+    }
 
     function spotInBand(value, metal) {
       const band = SPOT_BANDS[metal === 'silver' ? 'silver' : 'gold'];
@@ -2192,7 +2211,7 @@
 
     const GOLD_RETAIL_PREMIUM = 1.0150; // Default Cuttack retail board spread (+1.5%; data-overridable via catalog/statutory-rates.json)
     const SILVER_MCX_PREMIUM = 1.0000; // Official landed parity (MCX wholesale benchmark)
-    const SILVER_RETAIL_PREMIUM = 1.0000; // Default Cuttack retail board spread (0%; data-overridable via catalog/statutory-rates.json)
+    const SILVER_RETAIL_PREMIUM = 1.0155; // Default Cuttack retail board spread (+1.55%, AIB-aligned; data-overridable via catalog/statutory-rates.json)
     const FX_REFRESH_MS = 15 * 60 * 1000; // Daily-reference FX: refresh at most every 15 minutes
     const FX_LIVE_REFRESH_MS = 60 * 1000; // Live mid-market FX: refresh every minute (it ticks intraday)
     const FX_DAILY_HEDGE_MS = 700; // On a cold load, start the daily FX backstop this soon if live FX is silent
@@ -2362,7 +2381,9 @@
     };
 
     const STATUTORY_RATES_PATH = 'catalog/statutory-rates.json';
-    const STATUTORY_RATES_CACHE_KEY = 'satyanarayan_statutory_rates_v1';
+    // v2: silver retail board spread moved 0% -> 1.55% (AIB-aligned). Bumping the key discards a
+    // cached v1 policy, which would otherwise pin the old 0% silver spread on an offline load.
+    const STATUTORY_RATES_CACHE_KEY = 'satyanarayan_statutory_rates_v2';
     const STATUTORY_MIN_REFRESH_MS = 6 * 60 * 60 * 1000; // Re-check the published rates every 6h
 
     const STORAGE_KEYS = {
@@ -3540,7 +3561,9 @@
           }
 
           if (isManual) {
-            const fxNote = state.live.fxLive ? ' (live)' : (() => { const a = fmtFxAsOf(state.live.usdInrAsOf); return a ? ` (as of ${a})` : ''; })();
+            const fxNote = fxFreshness(state.live.usdInrAsOf, state.live.fxLive).live
+              ? ' (live)'
+              : (() => { const a = fmtFxAsOf(state.live.usdInrAsOf); return a ? ` (as of ${a})` : ''; })();
             const goldPart = havePrices ? `Gold ${fmtUSD(state.prices.spotGold)}/oz` : 'Gold feed unavailable';
             const fxPart = Number.isFinite(state.live.usdInr) ? `USD/INR ₹${state.live.usdInr.toFixed(2)}${fxNote}` : 'USD/INR unavailable';
             showToast(`Live rates synced: ${goldPart} · ${fxPart}`, 'success');
@@ -4222,7 +4245,8 @@
         return;
       }
       const fxTs = Number(state.live.usdInrAsOf);
-      const fxIsLive = Boolean(state.live.fxLive) && Number.isFinite(fxTs) && fxTs > 0 && (Date.now() - fxTs) < 10 * 60 * 1000;
+      const fxFresh = fxFreshness(fxTs, state.live.fxLive);
+      const fxIsLive = fxFresh.live;
       const asOf = fmtFxAsOf(state.live.usdInrAsOf);
       setText(getEl('usd-spot-fx-label'), fxIsLive ? 'USD / INR · live' : (asOf ? `USD / INR · as of ${asOf}` : 'USD / INR'));
       setText(valEl, '₹' + val.toFixed(4));
@@ -5530,7 +5554,7 @@
       setText(rEl, '₹' + state.live.usdInr.toFixed(2));
       const asOf = fmtFxAsOf(state.live.usdInrAsOf);
       const fxAsOfTs = Number(state.live.usdInrAsOf);
-      const fxIsLive = Boolean(state.live.fxLive) && Number.isFinite(fxAsOfTs) && fxAsOfTs > 0 && (Date.now() - fxAsOfTs) < 10 * 60 * 1000;
+      const fxIsLive = fxFreshness(fxAsOfTs, state.live.fxLive).live;
       const lEl = getEl('news-ticker-inr-label');
       if (lEl) lEl.textContent = fxIsLive ? 'USD / INR · live' : (asOf ? `USD / INR · as of ${asOf}` : 'USD / INR (₹)');
       if (rEl) {

@@ -455,7 +455,9 @@ test('computeCityPrices computes Cuttack and city-adjusted gold & silver rates a
   const cuttack = computeCityPrices('cuttack', 4100, 48, 85);
   const expectedGoldBase = (4100 * 85 / 31.1034768) * 1.15 * 10 * 1.015;
   const expectedMcxBase = (48 * 85 / 31.1034768) * 1.15 * 1000 * 1.0000;
-  const expectedSilverBase = expectedMcxBase * 1.0000;
+  // Silver retail board spread is +1.55% (aligned to the All India Bullion 999 silver board);
+  // the MCX wholesale benchmark stays at pure landed parity.
+  const expectedSilverBase = expectedMcxBase * 1.0155;
   assert.equal(cuttack.gold999ExGst, Math.round(expectedGoldBase));
   assert.equal(cuttack.gold916, Math.round(expectedGoldBase * 1.03 * 916 / 999));
   assert.equal(cuttack.silverMCXGst, Math.round(expectedMcxBase * 1.03));
@@ -944,7 +946,7 @@ test('live FX engine prices gold & silver from the live mid-market tier and repr
   assert.equal(JSON.stringify(calls), JSON.stringify([[['currency-converter.live', 'fxapi.app']]]));
   // Gold & silver are repriced from the live rate right away (no metal sync needed).
   const expectedGold = Math.round((4100 * 92.9 / 31.1034768) * 1.15 * 10 * 1.015 * 1.03);
-  const expectedSilver = Math.round((48 * 92.9 / 31.1034768) * 1.15 * 1000 * 1.03);
+  const expectedSilver = Math.round((48 * 92.9 / 31.1034768) * 1.15 * 1000 * 1.0155 * 1.03);
   assert.equal(state.prices.gold999, expectedGold);
   assert.equal(state.prices.silver999, expectedSilver);
   assert.equal(state.prices.usdInr, 92.9);
@@ -1228,13 +1230,13 @@ async function loadStatutoryEngine({ statutory = null } = {}) {
   const end = html.indexOf('    const GOLD_RETAIL_PREMIUM =');
   assert.ok(start >= 0 && end > start, 'statutory block must be locatable');
   const helpersStart = html.indexOf('    function spotInBand(');
-  const helpersEnd = html.indexOf('    function statutoryLabel(', helpersStart);
+  const helpersEnd = html.indexOf('    // Effective statutory rates', helpersStart);
   assert.ok(helpersStart > start && helpersEnd > helpersStart, 'statutory helpers must be locatable');
   const sandbox = { Number, Math, Date, JSON, Infinity, state: { statutory } };
   vm.runInNewContext([
     html.slice(start, end),
     html.slice(helpersStart, helpersEnd),
-    'globalThis.api = { DEFAULT_STATUTORY_RATES, INDIA_IMPORT_DUTY_MULTIPLIER, INDIA_GST_MULTIPLIER, statutoryRatesFor, importDutyMultiplier, gstMultiplier, retailPremiumMultiplier, spotInBand, acceptSpot, roundSpot, roundFxRate, statutoryIsStale, SPOT_BANDS };'
+    'globalThis.api = { DEFAULT_STATUTORY_RATES, INDIA_IMPORT_DUTY_MULTIPLIER, INDIA_GST_MULTIPLIER, statutoryRatesFor, importDutyMultiplier, gstMultiplier, retailPremiumMultiplier, spotInBand, acceptSpot, roundSpot, roundFxRate, statutoryIsStale, SPOT_BANDS, fxFreshness, FX_LIVE_MAX_AGE_MS };'
   ].join('\n'), sandbox);
   return sandbox.api;
 }
@@ -1249,14 +1251,14 @@ test('statutory duty & GST match the current Indian law and are data-overridable
   assert.equal(api.DEFAULT_STATUTORY_RATES.gold.retailPremiumPct, 1.5);
   assert.equal(api.DEFAULT_STATUTORY_RATES.silver.importDutyPct, 15);
   assert.equal(api.DEFAULT_STATUTORY_RATES.silver.gstPct, 3);
-  assert.equal(api.DEFAULT_STATUTORY_RATES.silver.retailPremiumPct, 0);
+  assert.equal(api.DEFAULT_STATUTORY_RATES.silver.retailPremiumPct, 1.55);
   assert.equal(api.INDIA_IMPORT_DUTY_MULTIPLIER, 1.15);
   assert.equal(api.INDIA_GST_MULTIPLIER, 1.03);
   assert.equal(api.importDutyMultiplier('gold'), 1.15);
   assert.equal(api.importDutyMultiplier('silver'), 1.15);
   assert.equal(api.gstMultiplier('gold'), 1.03);
   assert.equal(api.retailPremiumMultiplier('gold'), 1.015);
-  assert.equal(api.retailPremiumMultiplier('silver'), 1.0);
+  assert.equal(api.retailPremiumMultiplier('silver'), 1.0155);
 
   // The published data file must exist, parse, and agree with the compiled defaults.
   const policy = JSON.parse(await readFile(new URL('../catalog/statutory-rates.json', import.meta.url), 'utf8'));
@@ -1293,10 +1295,43 @@ test('statutory duty & GST match the current Indian law and are data-overridable
   const empty = await loadStatutoryEngine({ statutory: {} });
   assert.equal(empty.importDutyMultiplier('gold'), 1.15);
   assert.equal(empty.retailPremiumMultiplier('gold'), 1.015);
+  assert.equal(empty.retailPremiumMultiplier('silver'), 1.0155, 'silver default board spread is +1.55%');
   assert.equal(empty.statutoryRatesFor('gold').importDutyPct, 15);
   assert.equal(empty.statutoryRatesFor('gold').retailPremiumPct, 1.5);
   assert.equal(empty.statutoryRatesFor('silver').gstPct, 3);
-  assert.equal(empty.statutoryRatesFor('silver').retailPremiumPct, 0);
+  assert.equal(empty.statutoryRatesFor('silver').retailPremiumPct, 1.55);
+});
+
+test('an FX quote is only labelled live while the provider\'s own as-of is recent', async () => {
+  const api = await loadStatutoryEngine();
+  const now = Date.parse('2026-11-29T09:00:00Z');
+  // Fresh intraday quote → live.
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(api.fxFreshness(now - 30_000, true, now))),
+    { live: true, asOf: now - 30_000, ageMs: 30_000 }
+  );
+  // The exact case observed in the field: currency-converter.live answered inside the "live" tier
+  // while self-reporting as_of ~34 hours earlier. That must NOT be presented as live.
+  const delayed = api.fxFreshness(now - 34 * 3600_000, true, now);
+  assert.equal(delayed.live, false, 'a 34-hour-old quote cannot be labelled live');
+  assert.ok(delayed.ageMs > 33 * 3600_000);
+  // The boundary is FX_LIVE_MAX_AGE_MS (10 minutes).
+  assert.equal(api.fxFreshness(now - api.FX_LIVE_MAX_AGE_MS, true, now).live, true);
+  assert.equal(api.fxFreshness(now - api.FX_LIVE_MAX_AGE_MS - 1, true, now).live, false);
+  // A daily reference feed is never live, however fresh its timestamp looks.
+  assert.equal(api.fxFreshness(now - 1_000, false, now).live, false);
+  // A provider that publishes no timestamp cannot substantiate a live claim.
+  assert.equal(api.fxFreshness(null, true, now).live, false);
+  assert.equal(api.fxFreshness(NaN, true, now).live, false);
+  // Clock skew on the phone (an as-of slightly in the future) must not read as stale.
+  assert.equal(api.fxFreshness(now + 60_000, true, now).live, true);
+
+  // Both desks must judge freshness the same way — one shared rule, not a per-screen label.
+  const html = await loadHtml();
+  const adminJs = await readFile(new URL('../admin/app.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('function fxFreshness('), 'Customer Desk must expose fxFreshness');
+  assert.ok(adminJs.includes('function fxFreshness('), 'Admin Desk must expose fxFreshness');
+  assert.ok(!/state\.live\.fxLive \? 'live'/.test(html), 'no screen may call a feed live on the flag alone');
 });
 
 test('price math applies duty then retail board spread then GST on top', async () => {
@@ -1322,19 +1357,20 @@ test('price math applies duty then retail board spread then GST on top', async (
   const landedGold = (spotGold * usdInr / 31.1034768) * 1.15;
   const retailGold = landedGold * 1.015;
   const landedSilver = (spotSilver * usdInr / 31.1034768) * 1.15;
+  const retailSilver = landedSilver * 1.0155; // +1.55% Cuttack retail board spread
   // ex-GST is the duty-paid landed value + Cuttack retail board spread; GST is 3% ON TOP of it.
   assert.equal(p.gold999ExGst, Math.round(retailGold * 10));
   assert.equal(p.gold999, Math.round(retailGold * 10 * 1.03));
-  assert.equal(p.silver999ExGst, Math.round(landedSilver * 1000));
-  assert.equal(p.silver999, Math.round(landedSilver * 1000 * 1.03));
+  assert.equal(p.silver999ExGst, Math.round(retailSilver * 1000));
+  assert.equal(p.silver999, Math.round(retailSilver * 1000 * 1.03));
   assert.ok(Math.abs(p.gold999 / p.gold999ExGst - 1.03) < 0.0001, 'incl-GST must be 3% above ex-GST');
   assert.ok(Math.abs(p.silver999 / p.silver999ExGst - 1.03) < 0.0001);
   // Per-gram tiles are the per-10g / per-kg prices divided consistently (no rounding drift).
   assert.ok(Math.abs(p.gold999ExGstGram * 10 - retailGold * 10) < 0.01);
-  assert.ok(Math.abs(p.silver999ExGstGram * 1000 - landedSilver * 1000) < 0.01);
+  assert.ok(Math.abs(p.silver999ExGstGram * 1000 - retailSilver * 1000) < 0.01);
   // Alloy purities are exact fractions of the 999 base.
   assert.equal(p.gold916ExGst, Math.round(retailGold * 10 * 916 / 999));
-  assert.equal(p.silver925ExGst, Math.round(landedSilver * 1000 * 925 / 999));
+  assert.equal(p.silver925ExGst, Math.round(retailSilver * 1000 * 925 / 999));
 
   // A silently wrong duty (the Number(null) → 0 bug) would make a ₹1.2 lakh board ~15% cheaper;
   // assert the magnitude so a regression cannot hide behind "close enough".
@@ -1462,7 +1498,7 @@ test('the statutory duty/GST model flags a stale regime and refuses corrupt data
   const legacy = box.out.readCachedStatutory();
   assert.equal(legacy.legacySchema, true);
   assert.equal(legacy.rates.gold.retailPremiumPct, 1.5);
-  assert.equal(legacy.rates.silver.retailPremiumPct, 0);
+  assert.equal(legacy.rates.silver.retailPremiumPct, 1.55);
 
   // Modern cache with explicit retailPremiumPct is preserved cleanly (including 0% and negative discounts).
   stored = JSON.stringify({
