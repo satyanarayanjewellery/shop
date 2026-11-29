@@ -557,4 +557,46 @@ test('15. Version bumper always adds +1 at the end across Customer (normal), Adm
   }
 });
 
+test('16. Version gate exempts CI/config/docs-only changes but still guards shipped app files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sj-version-gate-'));
+  const commit = (message) => {
+    execFileSync('git', ['add', '-A'], { cwd: tmpDir });
+    execFileSync('git', ['commit', '-m', message], { cwd: tmpDir });
+  };
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'admin'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, '.github', 'workflows'), { recursive: true });
+    for (const rel of ['package.json', 'index.html', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js']) {
+      fs.copyFileSync(path.join(ROOT, rel), path.join(tmpDir, rel));
+    }
+    fs.writeFileSync(path.join(tmpDir, 'AGENTS.md'), '# docs\n', 'utf8');
+    fs.writeFileSync(path.join(tmpDir, '.github/workflows/ci.yml'), 'name: CI\n', 'utf8');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: tmpDir });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: tmpDir });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: tmpDir });
+    commit('base');
+    execFileSync('git', ['checkout', '-b', 'update-branch'], { cwd: tmpDir });
+
+    // Dependabot-style PR: workflows only -> no app version bump required
+    fs.writeFileSync(path.join(tmpDir, '.github/workflows/ci.yml'), 'name: CI # bumped\n', 'utf8');
+    commit('ci: bump actions');
+    const ciOnly = checkUpdatedAgainstBase(tmpDir, 'main');
+    assert.equal(ciOnly.skipped, true);
+    assert.match(ciOnly.reason, /CI\/config, or docs/);
+
+    // Docs-only PR -> no app version bump required
+    fs.writeFileSync(path.join(tmpDir, 'AGENTS.md'), '# docs updated\n', 'utf8');
+    commit('docs: update guidelines');
+    assert.equal(checkUpdatedAgainstBase(tmpDir, 'main').skipped, true);
+
+    // A shipped app file is still strict, even when bundled with docs changes
+    fs.writeFileSync(path.join(tmpDir, 'AGENTS.md'), '# docs updated again\n', 'utf8');
+    fs.writeFileSync(path.join(tmpDir, 'sw.js'), `${fs.readFileSync(path.join(tmpDir, 'sw.js'), 'utf8')}\n// touch\n`, 'utf8');
+    commit('app change without bump');
+    assert.throws(() => checkUpdatedAgainstBase(tmpDir, 'main'), /must add 1 at the end/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 
