@@ -1,0 +1,14 @@
+# Keeps the GitHub Actions used by CI and the Security workflow patched.
+# The app itself is zero-dependency, so there is no npm supply chain to audit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
