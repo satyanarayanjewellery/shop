@@ -1,7 +1,7 @@
 // Offline-ready Service Worker for the Satyanarayan Jewellers Admin PWA (/admin/).
 // Scoped independently to ./ so the Admin PWA installs side-by-side with the customer
 // Price Desk PWA without interfering with customer caching or live GitHub API calls.
-const CACHE = 'sj-admin-desk-v13';
+const CACHE = 'sj-admin-desk-v14';
 const SHELL = [
   './index.html',
   './styles.css',
@@ -22,6 +22,18 @@ function isCoreShellAsset(pathname) {
     || pathname.endsWith('/admin/app.js')
     || pathname.endsWith('/styles.css')
     || pathname.endsWith('/app.js');
+}
+
+// Only a canonical, non-redirected HTML shell may replace the offline entry point.
+// Other same-origin pages (including uploaded media) must never become app HTML.
+function isShellNavigation(url, res) {
+  const shell = new URL('./index.html', self.location.href);
+  const root = new URL('./', self.location.href);
+  return (url.pathname === shell.pathname || url.pathname === root.pathname)
+    && !url.search
+    && isCacheable(res)
+    && !res.redirected
+    && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '');
 }
 
 self.addEventListener('install', (event) => {
@@ -128,11 +140,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (isCacheable(res)) {
+          if (isShellNavigation(url, res)) {
             const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+            caches.open(CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => {});
             return res;
           }
+          if (res.ok) return res;
           return caches.match('./index.html').then((cached) => cached || res);
         })
         .catch(() => caches.match('./index.html').then((cached) => cached || new Response('Offline', { status: 503 })))

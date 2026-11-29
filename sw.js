@@ -1,11 +1,23 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v24';
+const CACHE = 'sj-price-desk-v25';
 const SHELL = ['./index.html', './manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 function isCacheable(res) {
   return Boolean(res && res.ok && res.type === 'basic');
+}
+
+// Only a canonical, non-redirected HTML shell may replace the offline entry point.
+// Other same-origin pages (including uploaded media) must never become app HTML.
+function isShellNavigation(url, res) {
+  const shell = new URL('./index.html', self.location.href);
+  const root = new URL('./', self.location.href);
+  return (url.pathname === shell.pathname || url.pathname === root.pathname)
+    && !url.search
+    && isCacheable(res)
+    && !res.redirected
+    && /^text\/html(?:;|$)/i.test(res.headers.get('content-type') || '');
 }
 
 self.addEventListener('install', event => {
@@ -15,7 +27,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE && !key.startsWith('sj-admin-desk-')).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('sj-price-desk-') && key !== CACHE).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
       .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
       .then(clients => Promise.all(clients
@@ -93,11 +105,12 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(req)
         .then(res => {
-          if (isCacheable(res)) {
+          if (isShellNavigation(url, res)) {
             const copy = res.clone();
-            caches.open(CACHE).then(cache => cache.put('./index.html', copy));
+            caches.open(CACHE).then(cache => cache.put('./index.html', copy)).catch(() => {});
             return res;
           }
+          if (res.ok) return res;
           return caches.match('./index.html').then(cached => cached || res);
         })
         .catch(() => caches.match('./index.html').then(cached => cached || new Response('Offline', { status: 503 })))

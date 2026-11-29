@@ -105,7 +105,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run security & session test suites
-        run: node --test test/security-and-bugs.test.mjs test/session-baseline.test.mjs
+        run: node --test test/security-and-bugs.test.mjs test/session-baseline.test.mjs test/service-worker-security.test.mjs
 
   # Passive OWASP ZAP scan of the deployed GitHub Pages site (customer
   # storefront + admin desk). Runs on main, weekly, and on demand — not on

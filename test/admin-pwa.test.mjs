@@ -98,7 +98,7 @@ test('2. Admin Service Worker and Customer Service Worker have isolated scopes a
   assert.match(adminSw, /\/manifest\.webmanifest/);
 
   assert.match(rootSw, /url\.pathname\.includes\('\/admin\/'\)/, 'Customer SW must bypass /admin/ routes');
-  assert.match(rootSw, /!key\.startsWith\('sj-admin-desk-'\)/, 'Customer SW must preserve admin caches');
+  assert.match(rootSw, /key\.startsWith\('sj-price-desk-'\)/, 'Customer SW must only delete its own caches');
   assert.match(rootSw, /\/manifest\.webmanifest/);
 });
 
