@@ -189,6 +189,23 @@ export function bumpRepoVersion(rootDir = DEFAULT_ROOT, options = {}) {
 }
 
 /**
+ * Paths that never reach the shipped PWAs, so changing them cannot require a version bump.
+ * CI/config/dependency PRs (e.g. Dependabot bumping workflow actions) only touch these.
+ */
+const NON_SHIPPING_PATTERNS = [
+  /^\.github\//,
+  /^\.gitignore$/,
+  /^\.gitleaks\.toml$/,
+  /^LICENSE$/,
+  /^[^/]+\.md$/i,
+  /^docs\//
+];
+
+export function isNonShippingFile(file) {
+  return NON_SHIPPING_PATTERNS.some((pattern) => pattern.test(file));
+}
+
+/**
  * Verifies that an update branch incremented the version's last number by +1 relative to baseRef.
  */
 export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = 'origin/main') {
@@ -200,8 +217,12 @@ export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = 'origi
   }).trim();
   const changedFiles = diffOut ? diffOut.split('\n').map((s) => s.trim()).filter(Boolean) : [];
 
-  if (changedFiles.length === 0 || changedFiles.every((file) => file.startsWith('catalog/'))) {
-    return { skipped: true, reason: 'No app files changed outside catalog/', current };
+  if (changedFiles.length === 0 || changedFiles.every((file) => file.startsWith('catalog/') || isNonShippingFile(file))) {
+    return {
+      skipped: true,
+      reason: changedFiles.length === 0 ? 'No files changed' : 'Only catalog/, CI/config, or docs changed',
+      current
+    };
   }
 
   const basePkgRaw = execFileSync('git', ['show', `${baseRef}:package.json`], {
@@ -212,10 +233,16 @@ export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = 'origi
   const expectedVersion = incrementTrailingVersion(basePkg.version);
 
   if (current.version !== expectedVersion) {
+    const collisionHint =
+      current.version === basePkg.version
+        ? ` This branch is still on v${current.version}: it either never bumped, or another PR already merged ` +
+          `the same bump into ${baseRef}. Merge ${baseRef} into this branch, then run "npm run version:bump" again ` +
+          `to land v${expectedVersion}.`
+        : ' Run "npm run version:bump".';
     throw new Error(
       `When updating, version must add 1 at the end: ${baseRef} is v${basePkg.version}, ` +
       `expected v${expectedVersion} (Customer) / v${expectedVersion} Beta (Admin), ` +
-      `but found v${current.version}. Run "npm run version:bump".`
+      `but found v${current.version}.${collisionHint}`
     );
   }
 
@@ -225,13 +252,21 @@ export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = 'origi
   const baseAdminCache = parseSwCacheNumber(baseAdminSw, 'sj-admin-desk-v', `${baseRef}:admin/sw.js`);
 
   if (current.customerSwCache <= baseCustomerCache) {
+    const hint =
+      current.customerSwCache === baseCustomerCache
+        ? ` Another merged PR likely already used this cache number; merge ${baseRef} and run "npm run version:bump".`
+        : ' Run "npm run version:bump".';
     throw new Error(
-      `Customer Service Worker CACHE (sj-price-desk-v${current.customerSwCache}) must increment above ${baseRef} (v${baseCustomerCache}). Run "npm run version:bump".`
+      `Customer Service Worker CACHE (sj-price-desk-v${current.customerSwCache}) must increment above ${baseRef} (v${baseCustomerCache}).${hint}`
     );
   }
   if (current.adminSwCache <= baseAdminCache) {
+    const hint =
+      current.adminSwCache === baseAdminCache
+        ? ` Another merged PR likely already used this cache number; merge ${baseRef} and run "npm run version:bump".`
+        : ' Run "npm run version:bump".';
     throw new Error(
-      `Admin Service Worker CACHE (sj-admin-desk-v${current.adminSwCache}) must increment above ${baseRef} (v${baseAdminCache}). Run "npm run version:bump".`
+      `Admin Service Worker CACHE (sj-admin-desk-v${current.adminSwCache}) must increment above ${baseRef} (v${baseAdminCache}).${hint}`
     );
   }
 
