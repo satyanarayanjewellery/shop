@@ -427,3 +427,154 @@ test('Bug Fix 5: Admin HTML/CSS have zero undefined CSS variables and all md-spa
     assert.ok(adminCss.includes(`.${cls}`), `admin/styles.css must define .${cls}`);
   }
 });
+
+test('Security 4: CSP headers, path-traversal-safe media URLs, hardened CSV formula escaping & inline order sanitization', async () => {
+  const html = await readFile(indexHtmlUrl, 'utf8');
+  const adminHtml = await readFile(adminHtmlUrl, 'utf8');
+  const adminJs = await readFile(adminJsUrl, 'utf8');
+
+  // 1. Both HTML entrypoints declare CSP meta without unsafe-eval, blocking object-src/base-uri/form-action
+  for (const [label, src] of [['index.html', html], ['admin/index.html', adminHtml]]) {
+    const m = src.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
+    assert.ok(m, `${label} must declare a Content-Security-Policy meta tag`);
+    const csp = m[1];
+    assert.ok(!csp.includes('unsafe-eval'), `${label} CSP must not allow unsafe-eval`);
+    assert.ok(csp.includes("object-src 'none'"), `${label} CSP must set object-src 'none'`);
+    assert.ok(csp.includes("base-uri 'self'"), `${label} CSP must set base-uri 'self'`);
+    assert.ok(csp.includes("form-action 'self'"), `${label} CSP must set form-action 'self'`);
+  }
+
+  // 2. sanitizeCatalogMediaUrl rejects dot-segments (.. / .) in both PWAs
+  const custMediaStart = html.indexOf('    function sanitizeCatalogMediaUrl(');
+  const custMediaEnd = html.indexOf('    function mediaExtFromFile(', custMediaStart);
+  assert.ok(custMediaStart >= 0 && custMediaEnd > custMediaStart);
+  const custSanitizeMedia = vm.runInNewContext(`${html.slice(custMediaStart, custMediaEnd)}\nsanitizeCatalogMediaUrl`);
+
+  const { ctx } = loadAdminApi();
+  vm.runInContext(adminJs, ctx);
+  const adminApi = ctx.__ADMIN_PWA_API__;
+
+  for (const [label, fn] of [['customer', custSanitizeMedia], ['admin', adminApi.sanitizeCatalogMediaUrl]]) {
+    assert.equal(fn('catalog/media/ring-1.jpg'), 'catalog/media/ring-1.jpg', `${label}: accepts valid media path`);
+    assert.equal(fn('catalog/media/..'), '', `${label}: rejects catalog/media/..`);
+    assert.equal(fn('catalog/media/.'), '', `${label}: rejects catalog/media/.`);
+    assert.equal(fn('catalog/media/..%2Fproducts.json'), '', `${label}: rejects encoded/dot traversal`);
+    assert.equal(fn('catalog/media/foo..bar.jpg'), '', `${label}: rejects .. anywhere in path`);
+  }
+
+  // 3. Hardened CSV formula injection protection (leading tab/space before =, +, -, @)
+  const csv = adminApi.catalogItemsToCsv([
+    { id: '1', name: '\t=CMD()', category: 'Gold', purity: '22K', weight: 1, makingPct: 10, price: 1000, note: ' +1+1' },
+    { id: '2', name: '  @SUM(A1)', category: 'Silver', purity: '999', weight: 1, makingPct: 10, price: 100, note: '-cmd' }
+  ]);
+  assert.match(csv, /'\t=CMD\(\)/);
+  assert.match(csv, /' \+1\+1/);
+  assert.match(csv, /'  @SUM\(A1\)/);
+  assert.match(csv, /'-cmd/);
+  assert.ok(html.includes('/^[\\s\\t]*[=+\\-@]/.test(s)'), 'Customer inline CSV export must also guard whitespace/tab-prefixed formulas');
+
+  // 4. Inline order book sanitization rejects malformed/tampered records
+  const ordStart = html.indexOf('    const INLINE_ORDER_STATUSES =');
+  const ordEnd = html.indexOf('    function saveInlineOrders(', ordStart);
+  assert.ok(ordStart >= 0 && ordEnd > ordStart);
+  const sanitizeInlineOrder = vm.runInNewContext(
+    `${html.slice(ordStart, ordEnd)}\nsanitizeInlineOrderRecord`,
+    { readShopStorage: () => [], renderInlineOrders: () => {}, ADMIN_ORDER_BOOK_KEY: 'k', productAdmin: { orders: [] } }
+  );
+  assert.equal(sanitizeInlineOrder(null), null);
+  assert.equal(sanitizeInlineOrder({ customerName: 'Asha' }), null);
+  const cleaned = sanitizeInlineOrder({
+    customerName: 'Asha Devi',
+    item: 'Necklace',
+    metal: '<script>',
+    status: 'Hacked',
+    dueDate: 'not-a-date',
+    phone: '+91-98765 43210abc',
+    weight: -5,
+    advance: 2500.6
+  });
+  assert.equal(cleaned.metal, '22K');
+  assert.equal(cleaned.status, 'Booked');
+  assert.equal(cleaned.dueDate, '');
+  assert.equal(cleaned.phone, '+919876543210');
+  assert.equal(cleaned.weight, 0);
+  assert.equal(cleaned.advance, 2501);
+});
+
+test('Bug Fix 7: Late FX upgrade, Spot INR 999-fineness, dynamic bill GST & priceBasis parity, batch draft stop-on-error', async () => {
+  const html = await readFile(indexHtmlUrl, 'utf8');
+  const adminJs = await readFile(adminJsUrl, 'utf8');
+
+  // 1. Customer fetchFxWithHedge commits late live FX upgrade after daily hedge already painted
+  const hedgeStart = html.indexOf('    function fetchFxWithHedge()');
+  const hedgeEnd = html.indexOf('    function refreshLiveFx(', hedgeStart);
+  assert.ok(hedgeStart >= 0 && hedgeEnd > hedgeStart);
+  const committed = [];
+  const res = await vm.runInNewContext(
+    `const FX_TIERS = [[{name:'live'}], [{name:'daily'}]];
+     const FX_DAILY_HEDGE_MS = 10;
+     function commitFxRate(fx, isUpgrade) { committed.push({ fx, isUpgrade }); }
+     ${html.slice(hedgeStart, hedgeEnd)}
+     fetchFxWithHedge()`,
+    {
+      committed,
+      setTimeout,
+      clearTimeout,
+      Promise,
+      fetchFromTiers: (tiers) => new Promise((resolve) => {
+        const isLive = tiers[0][0].name === 'live';
+        setTimeout(() => resolve({ rate: isLive ? 86.42 : 86.10, source: tiers[0][0].name }), isLive ? 45 : 5);
+      })
+    }
+  );
+  assert.equal(res.source, 'daily', 'Daily hedge paints fast first');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(committed.length, 1, 'Late live FX must still trigger commitFxRate upgrade');
+  assert.equal(committed[0].fx.rate, 86.42);
+  assert.equal(committed[0].isUpgrade, true);
+
+  // 2. Customer International Spot INR uses 999 fineness for 916 & 750 across Gold and Silver
+  assert.ok(!html.includes('silverIntl1gInr * 0.916'));
+  assert.ok(!html.includes('silverIntl1gInr * 0.750'));
+  assert.ok(html.includes('silverIntl1gInr * (916 / 999)'));
+  assert.ok(html.includes('silverIntl1gInr * (750 / 999)'));
+  assert.ok(html.includes('goldIntl1gInr * (916 / 999)'));
+  assert.ok(html.includes('goldIntl1gInr * (750 / 999)'));
+
+  // 3. Admin computeBillTotals allocates discount proportionally across mixed-metal GST lines & addCatalogItemToBill honours statutory GST + metal-only priceBasis
+  const { ctx } = loadAdminApi();
+  vm.runInContext(adminJs, ctx);
+  const api = ctx.__ADMIN_PWA_API__;
+  const mixedTotals = api.computeBillTotals({
+    includeGst: true,
+    discount: 1000,
+    lines: [
+      { desc: 'Gold Ring', metal: '22K', weight: 10, ratePerGram: 1000, makingVal: 0, makingType: 'pct' }, // 10,000
+      { desc: 'Silver Bowl', metal: 'S999', weight: 100, ratePerGram: 100, makingVal: 0, makingType: 'pct' } // 10,000
+    ]
+  }, null, {
+    gold: { importDutyPct: 6, agriCessPct: 0, socialWelfarePct: 0, retailPremiumPct: 0, gstPct: 3 },
+    silver: { importDutyPct: 6, agriCessPct: 0, socialWelfarePct: 0, retailPremiumPct: 0, gstPct: 5 }
+  });
+  // Pre-discount taxable: 20,000 (10k @ 3% = 300, 10k @ 5% = 500 -> 800). Discount 1000 -> 19,000 (95% of 800 = 760)
+  assert.equal(mixedTotals.gstTotal, 760, 'Mixed-metal bill discount must apportion GST by each line rate');
+
+  // Verify neither Admin nor Inline bill hardcodes `/ 1.03` for flat catalog prices
+  assert.ok(!adminJs.includes('Number(item.price) / 1.03'), 'Admin addCatalogItemToBill must not hardcode / 1.03');
+  assert.ok(!html.includes('Number(item.price) / 1.03'), 'Inline addCatalogItemToInlineBill must not hardcode / 1.03');
+  assert.ok(adminJs.includes("item.priceBasis === 'metal'"), 'Admin addCatalogItemToBill must honour metal-only priceBasis');
+  assert.ok(html.includes("item.priceBasis === 'metal'"), 'Inline addCatalogItemToInlineBill must honour metal-only priceBasis');
+
+  // 4. priceBasis parity across inline publish/reprice/edit and admin edit modal
+  assert.ok(html.includes("priceBasis: Number(item.price) > 0 ? (item.priceBasis || 'metal_making_gst') : ''"));
+  assert.ok(html.includes("priceBasis: 'metal_making_gst'"));
+  assert.ok(adminJs.includes("editPriceEl.dataset.basis = item.priceBasis || ''"));
+  assert.ok(adminJs.includes("priceBasis: price > 0 ? (editPriceEl?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : ''"));
+
+  // 5. Inline batch draft publish stops cleanly on error instead of masking failures
+  const batchStart = html.indexOf("document.getElementById('btn-publish-all-drafts')?.addEventListener('click'");
+  const batchEnd = html.indexOf('// Inline Admin Suite: Tabs', batchStart);
+  assert.ok(batchStart >= 0 && batchEnd > batchStart);
+  const batchSrc = html.slice(batchStart, batchEnd);
+  assert.ok(batchSrc.includes('manageBatch: true') && batchSrc.includes('if (!ok) break;'));
+});
