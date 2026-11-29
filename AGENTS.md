@@ -15,3 +15,7 @@ What `npm run version:bump` (`scripts/bump-version.mjs`) updates in lockstep:
 - **Service Workers (`sw.js`, `admin/sw.js`)**: increments both `sj-price-desk-vN` and `sj-admin-desk-vN` cache versions by `+1` so installed PWAs refresh cleanly.
 
 CI (`node scripts/bump-version.mjs --check-updated origin/main` and `npm test`) strictly verifies both version synchronization and the `+1` increment against `main`.
+
+Changes that never reach the shipped PWAs are exempt from the bump: `.github/`, `.gitignore`, `.gitleaks.toml`, `LICENSE`, top-level `*.md`, `docs/`, and `catalog/`-only edits. Dependabot PRs therefore pass CI without a version change.
+
+If `main` moves while your PR is open and another PR consumes the version number you bumped to, the gate cannot pass on its own: merge `origin/main` into your branch, then run `npm run version:bump` again so your update lands on the next number (and gets fresh Service Worker cache names).
