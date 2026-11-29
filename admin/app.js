@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.6 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.7 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -742,7 +742,7 @@
   function sanitizeCatalogMediaUrl(src) {
     const trimmed = String(src || '').trim();
     if (!trimmed) return '';
-    if (/^catalog\/media\/[a-zA-Z0-9._-]+$/.test(trimmed)) return trimmed;
+    if (!trimmed.includes('..') && /^catalog\/media\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(trimmed)) return trimmed;
     if (/^blob:https?:\/\//.test(trimmed)) return trimmed;
     return '';
   }
@@ -1019,9 +1019,12 @@
     const discount = Math.min(metalSubtotal + makingSubtotal, Math.max(0, Math.round(Number(billDraft.discount) || 0)));
     const taxableValue = Math.max(0, metalSubtotal + makingSubtotal - discount);
     const rawGstTotal = computedLines.reduce((acc, l) => acc + l.gstAmount, 0);
-    const effectiveGstPct = computedLines.length ? computedLines[0].gstPct : statutoryRatesFor('gold', overrideStatutory).gstPct;
+    const preDiscountTaxable = metalSubtotal + makingSubtotal;
+    const discountRatio = preDiscountTaxable > 0 ? (taxableValue / preDiscountTaxable) : 0;
     const gstTotal = includeGst
-      ? (discount > 0 ? Math.round(taxableValue * (effectiveGstPct / 100)) : rawGstTotal)
+      ? (discount > 0
+        ? Math.round(computedLines.reduce((acc, l) => acc + l.taxable * (l.gstPct / 100), 0) * discountRatio)
+        : rawGstTotal)
       : 0;
     const cgst = Math.floor(gstTotal / 2);
     const sgst = gstTotal - cgst;
@@ -1130,8 +1133,8 @@
   function catalogItemsToCsv(items = []) {
     const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'price_inr', 'stock_status', 'featured', 'sku', 'note', 'created_at'];
     const escCsv = (val) => {
-      let s = String(val == null ? '' : val).replace(/\r?\n/g, ' ');
-      if (/^[=+\-@]/.test(s)) s = `'${s}`;
+      let s = String(val == null ? '' : val).replace(/[\r\n]+/g, ' ');
+      if (/^[\s\t]*[=+\-@]/.test(s) || /^\t/.test(s)) s = `'${s}`;
       if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
       return s;
     };
@@ -3059,7 +3062,11 @@
     $('edit-purity').value = item.purity || '';
     $('edit-weight').value = item.weight || '';
     $('edit-making').value = item.makingPct !== undefined ? item.makingPct : 10;
-    $('edit-price').value = item.price || '';
+    const editPriceEl = $('edit-price');
+    if (editPriceEl) {
+      editPriceEl.value = item.price || '';
+      editPriceEl.dataset.basis = item.priceBasis || '';
+    }
     $('edit-sku').value = item.sku || '';
     $('edit-stock').value = normalizeStockStatus(item.stockStatus);
     $('edit-featured').checked = Boolean(item.featured);
@@ -3462,6 +3469,11 @@
     const metal = inferMetalCode(item.category, item.purity);
     const w = Math.max(0, Number(item.weight) || 0);
     const useFlatPrice = !(w > 0) && Number(item.price) > 0;
+    const isSilver = metal === 'S999' || metal === 'S925';
+    const gstMult = 1 + (statutoryRatesFor(isSilver ? 'silver' : 'gold').gstPct / 100);
+    const flatTaxable = item.priceBasis === 'metal'
+      ? Math.round(Number(item.price))
+      : Math.round(Number(item.price) / gstMult);
     state.bill.lines.push({
       id: `bl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       desc: item.name || 'Jewellery Item',
@@ -3469,7 +3481,7 @@
       huid: item.sku || '',
       weight: w,
       ratePerGram: 0,
-      makingVal: useFlatPrice ? Math.round(Number(item.price) / 1.03) : (Number(item.makingPct) > 0 ? Number(item.makingPct) : 10),
+      makingVal: useFlatPrice ? flatTaxable : (Number(item.makingPct) > 0 ? Number(item.makingPct) : 10),
       makingType: useFlatPrice ? 'flat' : 'pct'
     });
     switchView('settings');
@@ -4239,8 +4251,15 @@
         includeGst: true
       });
       if (!est) return;
-      $('edit-price').value = String(est.grandTotal);
+      const editPriceEl = $('edit-price');
+      if (editPriceEl) {
+        editPriceEl.value = String(est.grandTotal);
+        editPriceEl.dataset.basis = 'metal_making_gst';
+      }
       showToast(`Filled live ${est.metal} price: ${fmtINR(est.grandTotal)}`, 'success');
+    });
+    $('edit-price')?.addEventListener('input', (e) => {
+      e.currentTarget.dataset.basis = 'metal_making_gst';
     });
     $('edit-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -4249,6 +4268,8 @@
       const src = $('edit-source').value;
       const name = $('edit-name').value.trim();
       if (!name) return showToast('Name cannot be empty.', 'alert');
+      const editPriceEl = $('edit-price');
+      const price = Math.max(0, Number(editPriceEl?.value) || 0);
       const updated = {
         id,
         name,
@@ -4256,7 +4277,8 @@
         purity: $('edit-purity').value.trim(),
         weight: Math.max(0, Number($('edit-weight').value) || 0),
         makingPct: Math.max(0, Number($('edit-making').value) || 0),
-        price: Math.max(0, Number($('edit-price').value) || 0),
+        price,
+        priceBasis: price > 0 ? (editPriceEl?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : '',
         sku: $('edit-sku').value.trim(),
         stockStatus: normalizeStockStatus($('edit-stock').value),
         featured: Boolean($('edit-featured').checked),
