@@ -175,7 +175,7 @@ test('manifest and service worker are valid, referenced, and prevent cache poiso
   const swContext = {
     URL,
     self: {
-      location: { origin: 'https://example.com' },
+      location: { origin: 'https://example.com', href: 'https://example.com/sw.js' },
       addEventListener: (type, fn) => { listeners[type] = fn; },
       skipWaiting: () => {},
       clients: { claim: async () => {}, matchAll: async () => windowClients }
@@ -207,7 +207,7 @@ test('manifest and service worker are valid, referenced, and prevent cache poiso
   assert.equal(cacheStore.get('./index.html').body, 'cached-shell');
 
   // 2. Navigation returning HTTP 200 same-origin updates the cache
-  nextFetchRes = { ok: true, status: 200, type: 'basic', body: 'fresh-shell', clone() { return { ...this }; } };
+  nextFetchRes = { ok: true, status: 200, type: 'basic', body: 'fresh-shell', headers: { get: () => 'text/html' }, clone() { return { ...this }; } };
   listeners.fetch({
     request: { method: 'GET', mode: 'navigate', url: 'https://example.com/' },
     respondWith: (p) => { responded = p; }
