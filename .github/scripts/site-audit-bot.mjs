@@ -362,6 +362,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     });
 
     cdp = await createCdpClient(wsUrl);
+    const { port } = new URL(wsUrl);
     const pages = [];
     const targets = [
       { id: 'customer', label: 'Customer Storefront', url: `${server.baseUrl}/` },
@@ -369,29 +370,33 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     ];
 
     for (const target of targets) {
-      const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
-      const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+      const { targetId } = await cdp.send('Target.createTarget', { url: target.url });
+      const pageCdp = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
       const exceptions = [];
-      let domReadyResolve;
-      const domReady = new Promise((res) => { domReadyResolve = res; });
 
-      const offException = cdp.on('Runtime.exceptionThrown', (params, evSession) => {
-        if (evSession !== sessionId) return;
+      const offException = pageCdp.on('Runtime.exceptionThrown', (params) => {
         const text = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'Uncaught exception';
         exceptions.push(text);
       });
-      const offDom = cdp.on('Page.domContentEventFired', (_params, evSession) => {
-        if (evSession === sessionId) domReadyResolve();
-      });
 
       try {
-        await cdp.send('Page.enable', {}, sessionId);
-        await cdp.send('Runtime.enable', {}, sessionId);
-        await cdp.send('Page.navigate', { url: target.url }, sessionId);
-        await Promise.race([domReady, new Promise((res) => setTimeout(res, 15000))]);
+        await pageCdp.send('Page.enable');
+        await pageCdp.send('Runtime.enable');
+
+        const deadline = Date.now() + 15000;
+        let readyState = '';
+        while (Date.now() < deadline) {
+          const st = await pageCdp.send('Runtime.evaluate', {
+            expression: 'document.readyState',
+            returnByValue: true
+          });
+          readyState = st?.result?.value || '';
+          if (readyState === 'interactive' || readyState === 'complete') break;
+          await new Promise((res) => setTimeout(res, 200));
+        }
         await new Promise((res) => setTimeout(res, 600));
 
-        const evalRes = await cdp.send('Runtime.evaluate', {
+        const evalRes = await pageCdp.send('Runtime.evaluate', {
           expression: `(() => ({
             title: document.title,
             lang: document.documentElement.lang || '',
@@ -402,7 +407,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
               .map(img => img.getAttribute('src'))
           }))()`,
           returnByValue: true
-        }, sessionId);
+        });
 
         const metrics = evalRes?.result?.value || {};
         const ok = exceptions.length === 0
@@ -415,7 +420,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         pages.push({ id: target.id, label: target.label, ok, exceptions, ...metrics });
       } finally {
         offException();
-        offDom();
+        pageCdp.close();
         await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
       }
     }
