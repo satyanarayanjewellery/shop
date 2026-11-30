@@ -6,7 +6,7 @@
 //    PWA DOM hooks, and broken local images.
 // 3. Checks pinned CLI tools in security.yml (e.g. gitleaks) against upstream releases.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -166,10 +166,11 @@ export async function checkPinnedBinaryUpdates({ rootDir, fetchImpl = fetch }) {
       signal: AbortSignal.timeout(8000)
     });
     if (!res.ok) {
-      return { tool: 'gitleaks', current, latest: null, upToDate: true, status: `http-${res.status}` };
+      return { tool: 'gitleaks', current, latest: null, upToDate: true, status: `http-${Number(res.status)}` };
     }
     const json = await res.json();
-    const latest = typeof json?.tag_name === 'string' ? json.tag_name.trim() : null;
+    const semver = typeof json?.tag_name === 'string' ? json.tag_name.trim().match(/^v(\d+)\.(\d+)\.(\d+)$/) : null;
+    const latest = semver ? `v${Number(semver[1])}.${Number(semver[2])}.${Number(semver[3])}` : null;
     return {
       tool: 'gitleaks',
       current,
@@ -192,6 +193,22 @@ export function findChromeBinary(env = process.env) {
   return candidates.find((candidate) => existsSync(candidate)) || null;
 }
 
+function readLocalFileAtomic(target) {
+  let fd;
+  try {
+    fd = openSync(target, 'r');
+    const st = fstatSync(fd);
+    if (!st.isFile()) return null;
+    return readFileSync(fd);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch {}
+    }
+  }
+}
+
 export function startShopStaticServer(rootDir) {
   return new Promise((resolve, reject) => {
     const server = createServer((req, res) => {
@@ -212,21 +229,28 @@ export function startShopStaticServer(rootDir) {
         res.end('Forbidden');
         return;
       }
-      if (!existsSync(target) || statSync(target).isDirectory()) {
+      const content = readLocalFileAtomic(target);
+      if (!content) {
         res.writeHead(404);
         res.end('Not found');
         return;
       }
       const ext = path.extname(target).toLowerCase();
       res.writeHead(200, { 'Content-Type': MIME_TYPES.get(ext) || 'application/octet-stream' });
-      res.end(readFileSync(target));
+      res.end(content);
     });
     server.on('error', reject);
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
       resolve({
         baseUrl: `http://127.0.0.1:${addr.port}/shop`,
-        close: () => new Promise((done) => server.close(() => done()))
+        close: () => {
+          server.closeAllConnections?.();
+          return Promise.race([
+            new Promise((done) => server.close(() => done())),
+            new Promise((done) => setTimeout(done, 1000))
+          ]);
+        }
       });
     });
   });
@@ -234,17 +258,21 @@ export function startShopStaticServer(rootDir) {
 
 async function createCdpClient(wsUrl) {
   const ws = new WebSocket(wsUrl);
-  await new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true });
-    ws.addEventListener('error', reject, { once: true });
-  });
+  await Promise.race([
+    new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('CDP WebSocket open timeout')), 10000))
+  ]);
   let seq = 0;
   const pending = new Map();
   const listeners = new Map();
   ws.addEventListener('message', (event) => {
     const msg = JSON.parse(String(event.data));
     if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
+      const { resolve, reject, timer } = pending.get(msg.id);
+      clearTimeout(timer);
       pending.delete(msg.id);
       if (msg.error) reject(new Error(msg.error.message || 'CDP error'));
       else resolve(msg.result);
@@ -254,7 +282,11 @@ async function createCdpClient(wsUrl) {
   });
   const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
     const id = ++seq;
-    pending.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`CDP timeout on ${method}`));
+    }, 10000);
+    pending.set(id, { resolve, reject, timer });
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
     ws.send(JSON.stringify(payload));
   });
@@ -263,7 +295,7 @@ async function createCdpClient(wsUrl) {
     listeners.get(method).add(fn);
     return () => listeners.get(method)?.delete(fn);
   };
-  return { send, on, close: () => ws.close() };
+  return { send, on, close: () => { try { ws.close(); } catch {} } };
 }
 
 export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(), requireBrowser = false } = {}) {
@@ -289,7 +321,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--remote-debugging-port=0',
         `--user-data-dir=${profileDir}`,
         'about:blank'
-      ], { stdio: ['ignore', 'ignore', 'pipe'] });
+      ], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
 
       let stderrBuf = '';
       const timer = setTimeout(() => reject(new Error('Timed out waiting for headless Chrome DevTools')), 15000);
@@ -301,7 +333,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
           resolve(match[1]);
         }
       });
-      child.on('exit', (code) => {
+      child.once('exit', (code) => {
         clearTimeout(timer);
         reject(new Error(`Chrome exited prematurely (${code})`));
       });
@@ -369,15 +401,23 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     return { available: true, ok: pages.every((p) => p.ok), pages };
   } finally {
     try { cdp?.close(); } catch {}
-    try { child?.kill('SIGKILL'); } catch {}
+    try { child?.stderr?.destroy(); } catch {}
+    if (child?.pid) {
+      try {
+        if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+        else child.kill('SIGKILL');
+      } catch {}
+    }
     await server.close();
     rmSync(profileDir, { recursive: true, force: true });
   }
 }
 
-export async function runSiteAudit({ rootDir, requireBrowser = false, fetchImpl = fetch } = {}) {
+export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrowser = false, fetchImpl = fetch } = {}) {
   const assets = auditRepoAssets(rootDir);
-  const browser = await runBrowserAudit(rootDir, { requireBrowser });
+  const browser = enableBrowser
+    ? await runBrowserAudit(rootDir, { requireBrowser })
+    : { available: false, ok: true, pages: [] };
   const binaryCheck = await checkPinnedBinaryUpdates({ rootDir, fetchImpl });
 
   const lines = [
@@ -393,11 +433,11 @@ export async function runSiteAudit({ rootDir, requireBrowser = false, fetchImpl 
       lines.push(`| ${page.label} | ${page.ok ? '✅ Passed' : '❌ Failed'} | ${page.title || '_none_'} | ${page.hasManifest ? 'Yes' : 'No'} | ${page.brokenLocalImages?.length ?? 0} | ${page.exceptions.length} |`);
     }
   } else {
-    lines.push('- **Headless Browser Check:** Skipped (Chrome binary not installed)');
+    lines.push('- **Headless Browser Check:** Skipped (disabled or Chrome binary not installed)');
   }
   lines.push(
     '',
-    `- **Pinned Tooling Check (\`gitleaks\`):** \`${binaryCheck.current || 'unknown'}\` (${binaryCheck.upToDate ? `up to date (${binaryCheck.status})` : `⚠️ newer release available: \`${binaryCheck.latest}\``})`
+    `- **Pinned Tooling Check (\`gitleaks\`):** \`${binaryCheck.current || 'unknown'}\` (${binaryCheck.upToDate ? 'up to date' : '⚠️ update available in upstream releases'})`
   );
 
   return {
@@ -416,8 +456,7 @@ if (isDirectExecution) {
   const result = await runSiteAudit({ rootDir, requireBrowser });
   console.log(result.summaryMarkdown);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const fs = await import('node:fs');
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
   }
   if (!result.ok) {
     process.exitCode = 1;

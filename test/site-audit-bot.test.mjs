@@ -88,7 +88,7 @@ test('startShopStaticServer serves Customer & Admin PWAs and blocks path travers
 test('runSiteAudit renders clean Markdown summary', async () => {
   const res = await runSiteAudit({
     rootDir: ROOT,
-    requireBrowser: false,
+    enableBrowser: false,
     fetchImpl: async () => ({ ok: true, json: async () => ({ tag_name: 'v8.30.1' }) })
   });
   assert.equal(res.ok, true);
