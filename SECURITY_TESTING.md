@@ -1,75 +1,50 @@
-# Automated Bug & Security Testing
+# Automated app checks and security triage
 
-This repo runs layered, automated checks on every pull request and every push
-to `main`, plus a weekly deep scan. No manual steps are required once merged.
+The customer storefront and Admin Desk are checked on pull requests and pushes to `main`. **App Check Bot** reports the results of the existing `CI` and `Security` workflows; it doesn't run a second copy of the scanners. No install, AI key or browser token is required for checks and troubleshooting steps.
+
+## Using the bot
+
+- **On a PR:** when a check fails, the bot comments with the result, a link to the job or step, and a local reproduction command or scanner report to inspect. It updates its own comment on subsequent runs, including recovery, rather than adding a comment on every push. CI and Security have separate reports. An initially green run doesn't create a comment.
+- **In Actions:** open **Actions → App Check Bot → a run → Summary** for the table of results and the link to the exact upstream attempt. Skipped and unreported checks are not passes. Main, scheduled and manual runs get a summary too. Forks, closed PRs and runs without one verifiable current PR get summaries only.
+- **On demand:** use **Actions → CI → Run workflow** for app checks, or **Actions → Security → Run workflow** for security checks. The bot follows each completed run automatically **once its workflow is on the default branch** and Actions is enabled.
+- **Locally:** run `npm run check` with Node 22 or newer; see below for individual commands. Local checks do not require network access or contact an AI provider.
+
+### Optional AI debugging notes
+
+To add a short AI triage note on failures, create the **Actions repository secret** `APP_CHECK_OPENAI_KEY` under **Settings → Secrets and variables → Actions**. Calls use your OpenAI quota. Use a dedicated project key and set usage alerts; don't put it in the PWA, source tree, a PR or chat. The default Chat Completions model is `gpt-4.1-mini`; optionally set the repository **variable** `APP_CHECK_MODEL` to another compatible model your project can use. Remove the secret to turn inference off.
+
+At most one bounded request is made per report, only for a failed same-repository run with a recognized failed check. Only fixed check labels and their built-in troubleshooting instructions go into the prompt. No source, logs, diffs, artifacts, PR text, branch names, shop data or credential values are included. A missing key, quota error or model timeout leaves the normal report intact. Model text is advisory: it cannot change a check result, execute commands, edit code or merge a PR.
+
+The reporter runs trusted **default-branch** code on `workflow_run`. It reads job/step metadata for the completed attempt, never checks out the triggering revision or downloads its artifacts, and has no contents-write permission. PR write access is only used for its status comment. The original CI/security jobs remain the source of truth for branch protection.
 
 ## What runs automatically
 
-| Check | Workflow | When | What it catches |
+| Check | Workflow | When | What to inspect |
 | --- | --- | --- | --- |
-| Full test suite (82+ tests) + version sync | `ci.yml` | Every PR, push to `main` | Functional regressions, broken inline scripts, version drift |
-| **CodeQL static analysis** (`security-extended`) | `security.yml` | Every PR, push to `main`, weekly | XSS, injection, insecure randomness, tainted data flow — including the inline `<script>` code inside `index.html` and `admin/index.html` |
-| **Secret scanning** (gitleaks) | `security.yml` | Every PR, push to `main`, weekly | GitHub PATs / API keys / private keys committed anywhere in git history |
-| **Security regression tests** | `security.yml` | Every PR, push to `main`, weekly | Token-verification bypasses, PAT prefill/lock leaks, escaping regressions, session baseline |
-| **OWASP ZAP baseline** of the live site | `security.yml` | Push to `main`, weekly (Mon 09:00 IST), manual | Missing security headers, cookie flags, information leaks on the deployed storefront **and** admin desk |
-| **Dependabot** | `dependabot.yml` | Weekly | Outdated/vulnerable GitHub Actions |
+| Version sync, PR version gate, script/JSON syntax and full Node test suite | `ci.yml` | PRs, pushes to `main`, manual (version gate: PR only) | Functional regressions, broken scripts or JSON in either PWA, version/cache drift |
+| CodeQL static analysis (`security-extended`) | `security.yml` | PRs, pushes to `main`, weekly, manual | Security → Code scanning for findings and, where available, Copilot Autofix suggestions |
+| Secret scanning (gitleaks) | `security.yml` | Same as CodeQL | Committed credentials in git history; see the `gitleaks-report` SARIF artifact and code-scanning alerts |
+| Security regression tests | `security.yml` | Same as CodeQL | Token verification and storage, session handling, escaping and service-worker caching |
+| Existing passive OWASP ZAP baseline | `security.yml` | Pushes to `main`, weekly (Mon 09:00 IST), manual; skipped on PRs | `zap-baseline-reports` artifact for the deployed customer and admin pages |
+| App Check Bot | `app-check-bot.yml` | After CI or Security completes | Run summary; on a current same-repo PR, failure/recovery comment |
+| Dependabot | `dependabot.yml` | Weekly | Outdated/vulnerable GitHub Actions |
 
-## Where results appear
+A green scanner job means the tool completed, not that the site is vulnerability-free. Inspect the Security tab and the **Security workflow's** artifacts for actual findings. A gitleaks detection fails its own scan step. No scanner log or matched value is copied into bot comments or AI notes. `.gitleaks.toml` allowlists browser-storage key *names*, not credentials.
 
-- **PR checks** — every pull request shows `CI` and `Security` checks; a failing
-  security test or a leaked secret blocks the PR.
-- **Security tab → Code scanning** — CodeQL and gitleaks alerts, with data-flow
-  traces. On this public repo, **Copilot Autofix** attaches an AI-generated fix
-  suggestion to each CodeQL alert: open the alert and click *Generate fix*.
-- **Actions → Security → latest run → Artifacts** — `zap-baseline-reports`
-  contains HTML reports for the customer storefront and the admin desk;
-  `gitleaks-report` contains the raw SARIF secret-scan results.
+For line-by-line review **in addition to** these reports, you can request a GitHub Copilot review on a PR, install [CodeRabbit](https://github.com/apps/coderabbitai), or ask an Arena agent to audit a specific area. None of these integrations is required by the bot.
 
-`.gitleaks.toml` allowlists the app's browser-storage key *names* (e.g.
-`sj_product_admin_gh_token_v1`) — they are public identifiers, not credentials.
-Real tokens never match that allowlist pattern. If a scan ever does fail on a
-PR, the workflow automatically posts the **redacted** findings as a PR comment
-so you can see the rule, file, line, and commit without exposing the value.
-
-## Adding AI code review on pull requests (optional, recommended)
-
-The scanners above are deterministic. For an AI reviewer that reads each PR
-like a human and comments on bugs, logic errors, and security smells:
-
-1. **CodeRabbit** — free for public repos. Install the GitHub App from
-   <https://github.com/apps/coderabbitai>, grant it access to this repo, and it
-   automatically reviews every PR. No config needed.
-2. **GitHub Copilot code review** — if you have a Copilot subscription, open a
-   PR and add **Copilot** as a reviewer (Reviewers menu). It posts inline
-   AI review comments.
-3. **Arena agent audits** — ask the Arena agent on any branch: *"run a security
-   audit of the admin auth flow"* (or any area). It reads the code, runs the
-   suites, and reports findings with fixes.
-
-## Running the checks locally
+## Running checks locally
 
 ```bash
-npm test                                        # full suite
-node --test test/security-and-bugs.test.mjs     # security regressions only
-node --test test/session-baseline.test.mjs      # session handling only
-
-# Secret scan (same engine CI uses)
-curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
-./gitleaks detect --source . --no-banner --redact
+npm run check              # version sync, syntax for both apps, and all tests
+npm run check:syntax       # classic JS, service workers, JSON-LD, manifests and catalog JSON; no execution
+npm test                   # all Node regression tests, including bot tests with mocked APIs
+npm run test:security      # just the app security, session and service-worker suites
+npm run version:verify     # check customer/admin version labels
 ```
 
-## Admin token hygiene (app-specific)
+To reproduce the PR-only bump gate, fetch the base branch and run `node scripts/bump-version.mjs --check-updated origin/main` (replace `main` if needed). See [AGENTS.md](AGENTS.md) before bumping versions. If gitleaks is installed, `gitleaks detect --source . --no-banner --redact` runs the history check locally.
 
-The Admin Desk authenticates with a GitHub Personal Access Token stored in the
-browser. Keep the blast radius small:
+## Admin token hygiene
 
-- Use a **fine-grained PAT** scoped to `satyanarayanjewellery/shop` only, with
-  **Contents: Read and write** as the sole permission.
-- Set an expiry (90 days or less) and rotate it.
-- Prefer the "session only" option (no *Remember*) on shared devices — the app
-  already clears tokens on lock/revocation, and the security tests enforce it.
-
-## Triggering a scan on demand
-
-GitHub → **Actions → Security → Run workflow** runs CodeQL, gitleaks, the
-security suites, and the live-site ZAP scan immediately.
+The Admin Desk's GitHub token is unrelated to this bot. Use a fine-grained PAT scoped to `satyanarayanjewellery/shop` with **Contents: Read and write**, set a short expiry, and use session-only storage on shared devices. Never supply this token as the AI key.
