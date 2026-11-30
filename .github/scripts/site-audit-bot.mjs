@@ -391,7 +391,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
       try {
         await blankCdp.send('Runtime.enable');
         await blankCdp.send('Runtime.evaluate', { expression: '1+1', returnByValue: true });
-        await blankCdp.send('Runtime.evaluate', { expression: '2+2', returnByValue: true });
+        await blankCdp.send('Runtime.evaluate', { expression: `"${'x'.repeat(200)}".length`, returnByValue: true });
         mark('blank-ok');
       } finally {
         blankCdp.close();
@@ -440,29 +440,21 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
           await new Promise((res) => setTimeout(res, 200));
         }
         mark(`${target.id}-ready:${readyState}`);
-        await pageCdp.send('Runtime.evaluate', {
-          expression: 'document.title',
-          returnByValue: true
-        });
-        mark(`${target.id}-quick-eval`);
         await new Promise((res) => setTimeout(res, 600));
         mark(`${target.id}-after-idle`);
 
-        const evalRes = await pageCdp.send('Runtime.evaluate', {
-          expression: `(() => ({
-            title: document.title,
-            lang: document.documentElement.lang || '',
-            hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
-            hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
-            brokenLocalImages: [...document.images]
-              .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
-              .map(img => img.getAttribute('src'))
-          }))()`,
-          returnByValue: true
-        });
+        const evalVal = async (expression) => (await pageCdp.send('Runtime.evaluate', { expression, returnByValue: true }))?.result?.value;
+        const title = await evalVal('document.title');
+        const hasManifest = Boolean(await evalVal('document.querySelector("[rel=manifest]") !== null'));
+        const hasViewport = Boolean(await evalVal('document.querySelector("[name=viewport]") !== null'));
+        const brokenLocalImages = (await evalVal('JSON.stringify([...document.images].filter(i=>i.src&&i.src.startsWith(location.origin)&&i.complete&&i.naturalWidth===0).map(i=>i.getAttribute("src")))')) || '[]';
+        const metrics = {
+          title,
+          hasManifest,
+          hasViewport,
+          brokenLocalImages: JSON.parse(brokenLocalImages)
+        };
         mark(`${target.id}-evaluated`);
-
-        const metrics = evalRes?.result?.value || {};
         const ok = exceptions.length === 0
           && Boolean(metrics.title)
           && Boolean(metrics.hasManifest)
