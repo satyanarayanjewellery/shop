@@ -172,7 +172,7 @@ test('dependabot.yml and workflow files follow advanced security configuration',
   assert.ok(workflows.length >= 4, 'Expected workflow files');
   for (const wf of workflows) {
     const content = readFileSync(new URL(wf, workflowsDir), 'utf8');
-    const usesMatches = [...content.matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
+    const usesMatches = [...content.matchAll(/^[ \t]*(?!#)(?:-\s*)?uses:\s*([^\s#]+)/gm)].map((m) => m[1]);
     assert.ok(usesMatches.length > 0, `${wf} should define uses: entries`);
     for (const ref of usesMatches) {
       assert.match(ref, /@[0-9a-f]{40}$/, `${wf} action "${ref}" must be pinned to a 40-char commit SHA`);
