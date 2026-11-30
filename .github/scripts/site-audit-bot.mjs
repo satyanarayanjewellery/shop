@@ -415,27 +415,39 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         await pageCdp.send('Runtime.enable');
         mark(`${target.id}-enabled`);
 
-        const evalRes = await pageCdp.send('Runtime.evaluate', {
-          expression: `(async () => {
-            const end = Date.now() + 12000;
-            while (document.readyState === 'loading' && Date.now() < end) {
-              await new Promise(r => setTimeout(r, 100));
-            }
-            await new Promise(r => setTimeout(r, 250));
-            return JSON.stringify({
-              readyState: document.readyState,
-              title: document.title,
-              lang: document.documentElement.lang || '',
-              hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
-              hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
-              brokenLocalImages: [...document.images]
-                .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
-                .map(img => img.getAttribute('src'))
+        let evalRes;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          try {
+            evalRes = await pageCdp.send('Runtime.evaluate', {
+              expression: `(async () => {
+                const end = Date.now() + 12000;
+                while (document.readyState === 'loading' && Date.now() < end) {
+                  await new Promise(r => setTimeout(r, 100));
+                }
+                await new Promise(r => setTimeout(r, 250));
+                return JSON.stringify({
+                  readyState: document.readyState,
+                  title: document.title,
+                  lang: document.documentElement.lang || '',
+                  hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
+                  hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
+                  brokenLocalImages: [...document.images]
+                    .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
+                    .map(img => img.getAttribute('src'))
+                });
+              })()`,
+              awaitPromise: true,
+              returnByValue: true
             });
-          })()`,
-          awaitPromise: true,
-          returnByValue: true
-        });
+            break;
+          } catch (evalErr) {
+            if (attempt < 5 && /navigated or closed|context was destroyed|Cannot find context/i.test(evalErr?.message || '')) {
+              await new Promise((res) => setTimeout(res, 150));
+              continue;
+            }
+            throw evalErr;
+          }
+        }
         mark(`${target.id}-evaluated`);
 
         const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
