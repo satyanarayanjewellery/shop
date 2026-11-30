@@ -15,7 +15,7 @@
   --text: #F7F3F4;
   --text-2: #D6C9CC;
   --text-muted: #AD999E;
-  --text-dim: #856F74;
+  --text-dim: #8F8083; /* 4.66:1 on --surface-3, 5.40:1 on --bg (WCAG AA for small text) */
   --green: #34D399;
   --green-soft: #6EE7B7;
   --green-bg: rgba(16, 185, 129, 0.14);

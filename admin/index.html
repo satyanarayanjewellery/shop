@@ -51,7 +51,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <p class="auth-eyebrow">Private Admin App</p>
-            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.17 Beta</span>
+            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
           </div>
           <h1 id="auth-title" class="auth-title">Satyanarayan Jewellers</h1>
           <p class="auth-sub">Cuttack · GSTIN 21AFNPP7926E1ZC</p>
@@ -113,7 +113,7 @@
 
       <div class="auth-version-row">
         <span>SJ Admin Desk</span>
-        <span data-admin-version class="mono">v1.0.17 Beta</span>
+        <span data-admin-version class="mono">v1.0.18 Beta</span>
       </div>
     </div>
   </section>
@@ -131,7 +131,7 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.17 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
@@ -696,16 +696,16 @@
       <!-- VIEW 5: TOOLS, DUTY/GST RULES & ADMIN APP SETTINGS                -->
       <!-- ================================================================= -->
       <section id="view-settings" class="view hidden" aria-label="Counter Tools, Statutory Rules and App Settings">
-        <div class="subtabs" role="tablist" aria-label="Tools and settings sections">
-          <button type="button" class="subtab-btn is-active" data-subtab="calc" role="tab" aria-selected="true">Counter Calculators</button>
-          <button type="button" class="subtab-btn" data-subtab="bill" role="tab" aria-selected="false">GST Estimate &amp; Bill Slip</button>
-          <button type="button" class="subtab-btn" data-subtab="orders" role="tab" aria-selected="false">Customer Orders <span id="subtab-orders-badge" class="pill pill-gold hidden" style="padding:0.04rem 0.38rem;font-size:0.62rem;margin-left:0.25rem;">0</span></button>
-          <button type="button" class="subtab-btn" data-subtab="statutory" role="tab" aria-selected="false">Duty, GST &amp; Spread</button>
-          <button type="button" class="subtab-btn" data-subtab="app" role="tab" aria-selected="false">PWA &amp; Security</button>
+        <div id="settings-subtab-list" class="subtabs" role="tablist" aria-label="Tools and settings sections" aria-orientation="horizontal">
+          <button type="button" class="subtab-btn is-active" data-subtab="calc" role="tab" aria-selected="true" id="subtab-calc" aria-controls="subpanel-calc" tabindex="0">Counter Calculators</button>
+          <button type="button" class="subtab-btn" data-subtab="bill" role="tab" aria-selected="false" id="subtab-bill" aria-controls="subpanel-bill" tabindex="-1">GST Estimate &amp; Bill Slip</button>
+          <button type="button" class="subtab-btn" data-subtab="orders" role="tab" aria-selected="false" id="subtab-orders" aria-controls="subpanel-orders" tabindex="-1">Customer Orders <span id="subtab-orders-badge" class="pill pill-gold hidden" style="padding:0.04rem 0.38rem;font-size:0.62rem;margin-left:0.25rem;">0</span></button>
+          <button type="button" class="subtab-btn" data-subtab="statutory" role="tab" aria-selected="false" id="subtab-statutory" aria-controls="subpanel-statutory" tabindex="-1">Duty, GST &amp; Spread</button>
+          <button type="button" class="subtab-btn" data-subtab="app" role="tab" aria-selected="false" id="subtab-app" aria-controls="subpanel-app" tabindex="-1">PWA &amp; Security</button>
         </div>
 
         <!-- SUBTAB A: COUNTER CALCULATORS -->
-        <div id="subpanel-calc" class="view">
+        <div id="subpanel-calc" class="view" role="tabpanel" aria-labelledby="subtab-calc" tabindex="0">
           <div class="metals-grid">
             <!-- Jewellery Quote Calculator -->
             <div class="card">
@@ -807,7 +807,7 @@
         </div>
 
         <!-- SUBTAB B1: GST ESTIMATE & COUNTER BILL SLIP MAKER -->
-        <div id="subpanel-bill" class="view hidden">
+        <div id="subpanel-bill" class="view hidden" role="tabpanel" aria-labelledby="subtab-bill" tabindex="0" aria-hidden="true">
           <div class="metals-grid">
             <div class="card">
               <div class="section-head" style="margin-bottom:0.75rem;">
@@ -943,7 +943,7 @@
         </div>
 
         <!-- SUBTAB B2: CUSTOMER ORDERS & ADVANCE RATE-LOCK BOOK -->
-        <div id="subpanel-orders" class="view hidden">
+        <div id="subpanel-orders" class="view hidden" role="tabpanel" aria-labelledby="subtab-orders" tabindex="0" aria-hidden="true">
           <div class="metals-grid">
             <div class="card">
               <div class="section-head" style="margin-bottom:0.75rem;">
@@ -1041,7 +1041,7 @@
         </div>
 
         <!-- SUBTAB B: STATUTORY DUTY, GST & CUTTACK RETAIL BOARD SPREAD PUBLISHER -->
-        <div id="subpanel-statutory" class="view hidden">
+        <div id="subpanel-statutory" class="view hidden" role="tabpanel" aria-labelledby="subtab-statutory" tabindex="0" aria-hidden="true">
           <div class="card">
             <div class="section-head">
               <div>
@@ -1154,7 +1154,7 @@
         </div>
 
         <!-- SUBTAB C: PWA INSTALL, SECURITY & DIAGNOSTICS -->
-        <div id="subpanel-app" class="view hidden">
+        <div id="subpanel-app" class="view hidden" role="tabpanel" aria-labelledby="subtab-app" tabindex="0" aria-hidden="true">
           <div class="metals-grid">
             <div class="card">
               <h3 class="section-title" style="margin-bottom:0.2rem;">Install SJ Admin PWA</h3>
@@ -1177,7 +1177,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.17 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.18 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1195,7 +1195,7 @@
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.17 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
       </footer>
     </main>
 
@@ -1236,7 +1236,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.17 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1350,7 +1350,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.17 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>
