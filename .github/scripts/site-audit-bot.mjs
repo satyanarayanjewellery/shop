@@ -387,26 +387,10 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     cdp = await createCdpClient(wsUrl);
     mark('browser-cdp-connected');
     const { port } = new URL(wsUrl);
-    // Quick sanity check on about:blank to distinguish Chrome/CDP vs page-specific stalls
-    {
-      mark('blank-create');
-      const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
-      const blankCdp = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
-      try {
-        await blankCdp.send('Runtime.enable');
-        await blankCdp.send('Runtime.evaluate', { expression: '1+1', returnByValue: true });
-        await blankCdp.send('Runtime.evaluate', { expression: `"${'x'.repeat(200)}".length`, returnByValue: true });
-        mark('blank-ok');
-      } finally {
-        blankCdp.close();
-        await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
-      }
-    }
-
     const pages = [];
     const targets = [
-      { id: 'admin', label: 'Admin Desk PWA', url: `${server.baseUrl}/admin/` },
-      { id: 'customer', label: 'Customer Storefront', url: `${server.baseUrl}/` }
+      { id: 'customer', label: 'Customer Storefront', url: `${server.baseUrl}/` },
+      { id: 'admin', label: 'Admin Desk PWA', url: `${server.baseUrl}/admin/` }
     ];
 
     for (const target of targets) {
