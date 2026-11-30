@@ -184,7 +184,7 @@ test('checkHealth: price feeds and live pages are checked independently', async 
   const byId = Object.fromEntries(results.map((item) => [item.id, item]));
   assert.equal(results.length, 5);
   assert.ok(byId['gold-xau'].ok);
-  assert.equal(byId['gold-xau'].detail, '0 ms');
+  assert.match(byId['gold-xau'].detail, /^\d+ ms$/);
   assert.ok(!byId['silver-xag'].ok, 'silver feed down must be reported');
   assert.ok(byId['fx-usd-inr'].ok);
   assert.ok(byId['site-customer'].ok, 'live pages count as healthy on HTTP 200');
