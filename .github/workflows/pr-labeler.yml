@@ -1,0 +1,31 @@
+name: PR Area Labeler
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      # Only sparse-checkout trusted default-branch script; never check out PR code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /.github/scripts/pr-labeler.mjs
+
+      - name: Sync PR area labels
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { labelPullRequest } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pr-labeler.mjs`);
+            await labelPullRequest({ github, context, core });
