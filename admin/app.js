@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.17 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.18 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1547,6 +1547,92 @@
   // =========================================================================
   const $ = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 
+  // --- Dialog accessibility engine -----------------------------------------
+  // These five Admin dialogs (edit, lightbox, confirm, QR tag) used to open without moving
+  // focus, so keyboard and screen-reader users stayed on the page underneath. Each open now
+  // remembers its trigger, moves focus inside, keeps Tab inside, and restores focus on close.
+  const FOCUSABLE_SELECTOR = [
+    'a[href]', 'area[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
+    'select:not([disabled])', 'textarea:not([disabled])', 'iframe', '[contenteditable="true"]',
+    '[tabindex]:not([tabindex="-1"])'
+  ].join(',');
+  const dialogOpeners = new WeakMap();
+
+  function focusablesIn(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return [];
+    return Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+      if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') return false;
+      // Hidden controls are not tabbable, but an empty rect list only means "hidden" once the
+      // page actually has a box tree (jsdom and pre-paint documents report none at all).
+      if (typeof el.getClientRects === 'function' && typeof document.body?.getClientRects === 'function'
+        && document.body.getClientRects().length > 0 && el.getClientRects().length === 0) return false;
+      return true;
+    });
+  }
+
+  function openDialog(id) {
+    const modal = $(id);
+    if (!modal) return null;
+    if (modal.classList.contains('hidden')) {
+      const opener = typeof document !== 'undefined' ? document.activeElement : null;
+      if (opener && opener !== document.body && typeof document.contains === 'function' && document.contains(opener)) {
+        dialogOpeners.set(modal, opener);
+      }
+    }
+    modal.classList.remove('hidden');
+    modal.dataset.dialogOpen = 'true';
+    const [first] = focusablesIn(modal);
+    if (first && typeof first.focus === 'function') first.focus();
+    else if (typeof modal.focus === 'function') {
+      modal.setAttribute('tabindex', '-1');
+      modal.focus();
+    }
+    return modal;
+  }
+
+  function closeDialog(id) {
+    const modal = $(id);
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    delete modal.dataset.dialogOpen;
+    const opener = dialogOpeners.get(modal);
+    dialogOpeners.delete(modal);
+    if (opener && typeof opener.focus === 'function' && typeof document.contains === 'function' && document.contains(opener)) {
+      opener.focus();
+    }
+  }
+
+  function openDialogStack() {
+    return Array.from(document.querySelectorAll('[data-dialog-open="true"]'));
+  }
+
+  function trapDialogFocus(event) {
+    const stack = openDialogStack();
+    if (!stack.length) return;
+    const active = stack[stack.length - 1];
+    const focusables = focusablesIn(active);
+    if (!focusables.length) {
+      event.preventDefault();
+      if (typeof active.focus === 'function') active.focus();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const current = document.activeElement;
+    if (!active.contains(current)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+    if (event.shiftKey && current === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && current === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
   function showToast(msg, type = 'info') {
     const stack = $('toast-stack');
     if (!stack) return;
@@ -1569,10 +1655,10 @@
     $('confirm-msg').textContent = message;
     $('btn-confirm-ok').textContent = okLabel || 'Confirm';
     confirmCallback = onConfirm;
-    modal.classList.remove('hidden');
+    openDialog('confirm-modal');
   }
   function closeConfirm() {
-    $('confirm-modal')?.classList.add('hidden');
+    closeDialog('confirm-modal');
     confirmCallback = null;
   }
 
@@ -1595,6 +1681,8 @@
       btn.classList.toggle('is-active', active);
       if (active) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
+      // Nav buttons are links in spirit: the current one is the only one in the tab order.
+      if (btn.closest('nav')) btn.setAttribute('tabindex', active ? '0' : '-1');
     });
     if (viewName === 'exchanges') renderExchangeComparison();
     if (viewName === 'accuracy') {
@@ -1623,12 +1711,18 @@
     if (!valid.includes(subtab)) return;
     state.activeSubtab = subtab;
     valid.forEach((s) => {
-      $(`subpanel-${s}`)?.classList.toggle('hidden', s !== subtab);
+      const panel = $(`subpanel-${s}`);
+      if (!panel) return;
+      const on = s === subtab;
+      panel.classList.toggle('hidden', !on);
+      if (on) panel.removeAttribute('aria-hidden');
+      else panel.setAttribute('aria-hidden', 'true');
     });
     document.querySelectorAll('[data-subtab]').forEach((btn) => {
       const on = btn.dataset.subtab === subtab;
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.setAttribute('tabindex', on ? '0' : '-1');
     });
     if (subtab === 'calc') updateCalculators();
     if (subtab === 'bill') {
@@ -3090,7 +3184,7 @@
     $('edit-featured').checked = Boolean(item.featured);
     $('edit-note').value = item.note || '';
     $('edit-modal-sub').textContent = src === 'local' ? 'Updates this local draft in IndexedDB.' : 'Publishes updated details straight to catalog/products.json on GitHub.';
-    $('edit-modal').classList.remove('hidden');
+    openDialog('edit-modal');
   }
 
   function openLightbox(id, src) {
@@ -3102,7 +3196,7 @@
     state.admin.lightboxItem = { item, media };
     state.admin.lightboxIdx = 0;
     renderLightbox();
-    $('lightbox-modal').classList.remove('hidden');
+    openDialog('lightbox-modal');
   }
 
   function renderLightbox() {
@@ -3643,7 +3737,7 @@
     state.admin.tagItem = item;
     const stage = $('tag-preview-stage');
     if (stage) stage.innerHTML = buildTagCardHtml(item);
-    $('tag-modal')?.classList.remove('hidden');
+    openDialog('tag-modal');
   }
 
   function downloadTextFile(filename, content, mime = 'text/plain;charset=utf-8') {
@@ -3904,6 +3998,22 @@
     });
     document.querySelectorAll('[data-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => switchSubtab(btn.dataset.subtab));
+    });
+    // Arrow/Home/End keys move between settings tabs (single Tab stop, WAI-ARIA pattern).
+    $('settings-subtab-list')?.addEventListener('keydown', (e) => {
+      const tabs = Array.from(document.querySelectorAll('#settings-subtab-list [role="tab"]'));
+      if (!tabs.length) return;
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx < 0) return;
+      let next = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = tabs[(idx + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') next = tabs[0];
+      else if (e.key === 'End') next = tabs[tabs.length - 1];
+      if (!next) return;
+      e.preventDefault();
+      next.focus();
+      next.click();
     });
 
     $('btn-lock-admin')?.addEventListener('click', () => { lockWorkspace(false); showToast('Admin Desk locked.', 'info'); });
@@ -4253,7 +4363,7 @@
     });
 
     // Edit Modal
-    const closeEdit = () => $('edit-modal')?.classList.add('hidden');
+    const closeEdit = () => closeDialog('edit-modal');
     $('btn-close-edit')?.addEventListener('click', closeEdit);
     $('btn-cancel-edit')?.addEventListener('click', closeEdit);
     $('edit-modal')?.addEventListener('click', (e) => { if (e.target.id === 'edit-modal') closeEdit(); });
@@ -4331,7 +4441,7 @@
 
     // Lightbox & Confirm modals
     const closeLb = () => {
-      $('lightbox-modal')?.classList.add('hidden');
+      closeDialog('lightbox-modal');
       if ($('lb-stage')) $('lb-stage').innerHTML = '';
       state.admin.lightboxItem = null;
       revokeLightboxObjectUrls();
@@ -4351,7 +4461,7 @@
       renderLightbox();
     });
     const closeTag = () => {
-      $('tag-modal')?.classList.add('hidden');
+      closeDialog('tag-modal');
       state.admin.tagItem = null;
     };
     $('btn-close-tag')?.addEventListener('click', closeTag);
@@ -4370,7 +4480,18 @@
     $('confirm-modal')?.addEventListener('click', (e) => { if (e.target.id === 'confirm-modal') closeConfirm(); });
     $('btn-confirm-ok')?.addEventListener('click', () => { if (typeof confirmCallback === 'function') confirmCallback(); });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeEdit(); closeLb(); closeConfirm(); closeTag(); }
+      if (e.key === 'Escape') {
+        const stack = openDialogStack();
+        if (!stack.length) return;
+        // Unwind one dialog per Escape press so nested dialogs close in the right order.
+        const top = stack[stack.length - 1].id;
+        if (top === 'confirm-modal') closeConfirm();
+        else if (top === 'edit-modal') closeEdit();
+        else if (top === 'lightbox-modal') closeLb();
+        else if (top === 'tag-modal') closeTag();
+        return;
+      }
+      if (e.key === 'Tab') trapDialogFocus(e);
     });
 
     // Exchanges

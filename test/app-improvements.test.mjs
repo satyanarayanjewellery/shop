@@ -92,7 +92,7 @@ test('share and freshness controls live in the tools view, not on the rates boar
   }
   assert.ok(html.includes('id="rates-live-region"'));
   assert.ok(html.includes('class="skip-link"'));
-  assert.ok(html.includes('Skip to live rates'));
+  assert.ok(html.includes('href="#main-content"'), 'skip link must land on the main landmark, not one tab');
   assert.ok(html.includes('@media print'));
   assert.ok(html.includes('prefers-reduced-motion'));
 });
