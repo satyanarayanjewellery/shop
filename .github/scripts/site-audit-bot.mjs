@@ -246,9 +246,10 @@ export function startShopStaticServer(rootDir) {
         baseUrl: `http://127.0.0.1:${addr.port}/shop`,
         close: () => {
           server.closeAllConnections?.();
+          let timer;
           return Promise.race([
-            new Promise((done) => server.close(() => done())),
-            new Promise((done) => setTimeout(done, 1000))
+            new Promise((done) => server.close(() => { clearTimeout(timer); done(); })),
+            new Promise((done) => { timer = setTimeout(done, 1000); timer.unref?.(); })
           ]);
         }
       });
@@ -312,30 +313,50 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
   let cdp;
 
   try {
+    const devToolsPortPath = path.join(profileDir, 'DevToolsActivePort');
     const wsUrl = await new Promise((resolve, reject) => {
       child = spawn(chromeBin, [
         '--headless=new',
         '--no-sandbox',
+        '--disable-setuid-sandbox',
         '--disable-gpu',
         '--disable-dev-shm-usage',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-background-networking',
+        '--disable-extensions',
+        '--mute-audio',
         '--remote-debugging-port=0',
         `--user-data-dir=${profileDir}`,
         'about:blank'
       ], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
 
       let stderrBuf = '';
-      const timer = setTimeout(() => reject(new Error('Timed out waiting for headless Chrome DevTools')), 15000);
+      let settled = false;
+      const done = (fn, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        clearInterval(portPoller);
+        fn(val);
+      };
+      const timer = setTimeout(() => {
+        done(reject, new Error(`Timed out waiting for headless Chrome DevTools. stderr: ${stderrBuf.slice(-400)}`));
+      }, 15000);
+      const portPoller = setInterval(() => {
+        if (!existsSync(devToolsPortPath)) return;
+        try {
+          const [port, wsPath] = readFileSync(devToolsPortPath, 'utf8').trim().split(/\r?\n/);
+          if (port && wsPath) done(resolve, `ws://127.0.0.1:${port}${wsPath}`);
+        } catch {}
+      }, 150);
       child.stderr.on('data', (chunk) => {
         stderrBuf += chunk.toString('utf8');
         const match = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (match) {
-          clearTimeout(timer);
-          resolve(match[1]);
-        }
+        if (match) done(resolve, match[1]);
       });
       child.once('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`Chrome exited prematurely (${code})`));
+        done(reject, new Error(`Chrome exited prematurely (${code}). stderr: ${stderrBuf.slice(-400)}`));
       });
     });
 
@@ -350,23 +371,23 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
       const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
       const exceptions = [];
-      let loadedResolve;
-      const loaded = new Promise((res) => { loadedResolve = res; });
+      let domReadyResolve;
+      const domReady = new Promise((res) => { domReadyResolve = res; });
 
       const offException = cdp.on('Runtime.exceptionThrown', (params, evSession) => {
         if (evSession !== sessionId) return;
         const text = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'Uncaught exception';
         exceptions.push(text);
       });
-      const offLoad = cdp.on('Page.loadEventFired', (_params, evSession) => {
-        if (evSession === sessionId) loadedResolve();
+      const offDom = cdp.on('Page.domContentEventFired', (_params, evSession) => {
+        if (evSession === sessionId) domReadyResolve();
       });
 
       try {
         await cdp.send('Page.enable', {}, sessionId);
         await cdp.send('Runtime.enable', {}, sessionId);
         await cdp.send('Page.navigate', { url: target.url }, sessionId);
-        await Promise.race([loaded, new Promise((res) => setTimeout(res, 8000))]);
+        await Promise.race([domReady, new Promise((res) => setTimeout(res, 5000))]);
         await new Promise((res) => setTimeout(res, 600));
 
         const evalRes = await cdp.send('Runtime.evaluate', {
@@ -393,12 +414,14 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         pages.push({ id: target.id, label: target.label, ok, exceptions, ...metrics });
       } finally {
         offException();
-        offLoad();
+        offDom();
         await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
       }
     }
 
     return { available: true, ok: pages.every((p) => p.ok), pages };
+  } catch (err) {
+    return { available: true, ok: false, error: err?.message || String(err), pages: [] };
   } finally {
     try { cdp?.close(); } catch {}
     try { child?.stderr?.destroy(); } catch {}
@@ -428,9 +451,16 @@ export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrows
     lines.push('', ...assets.missing.map((m) => `  - Missing \`${m.ref}\` referenced by \`${m.source}\``));
   }
   if (browser.available) {
-    lines.push('', '### Headless Browser PWA Smoke Check', '', '| Surface | Result | Title | Manifest | Broken Local Images | JS Exceptions |', '| --- | --- | --- | --- | --- | --- |');
-    for (const page of browser.pages) {
-      lines.push(`| ${page.label} | ${page.ok ? '✅ Passed' : '❌ Failed'} | ${page.title || '_none_'} | ${page.hasManifest ? 'Yes' : 'No'} | ${page.brokenLocalImages?.length ?? 0} | ${page.exceptions.length} |`);
+    if (browser.error) {
+      lines.push('', `- **Headless Browser Check:** ❌ ${browser.error}`);
+    } else {
+      lines.push('', '### Headless Browser PWA Smoke Check', '', '| Surface | Result | Title | Manifest | Broken Local Images | JS Exceptions |', '| --- | --- | --- | --- | --- | --- |');
+      for (const page of browser.pages) {
+        lines.push(`| ${page.label} | ${page.ok ? '✅ Passed' : '❌ Failed'} | ${page.title || '_none_'} | ${page.hasManifest ? 'Yes' : 'No'} | ${page.brokenLocalImages?.length ?? 0} | ${page.exceptions.length} |`);
+        for (const err of page.exceptions || []) {
+          lines.push(`  - Exception on ${page.label}: \`${String(err).split('\n')[0].slice(0, 200)}\``);
+        }
+      }
     }
   } else {
     lines.push('- **Headless Browser Check:** Skipped (disabled or Chrome binary not installed)');

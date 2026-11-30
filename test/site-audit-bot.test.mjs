@@ -12,7 +12,7 @@ import {
   runSiteAudit
 } from '../.github/scripts/site-audit-bot.mjs';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('auditRepoAssets passes cleanly on the live repository with zero missing assets', () => {
   const res = auditRepoAssets(ROOT);
