@@ -336,10 +336,10 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--headless=new',
         '--no-sandbox',
         '--disable-setuid-sandbox',
-        '--disable-gpu',
-        '--disable-gpu-compositing',
-        '--disable-software-rasterizer',
         '--disable-dev-shm-usage',
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-extensions',
@@ -347,7 +347,11 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--remote-debugging-port=0',
         `--user-data-dir=${profileDir}`,
         'about:blank'
-      ], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
+      ], {
+        stdio: ['ignore', 'ignore', 'pipe'],
+        detached: process.platform !== 'win32',
+        env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: '/dev/null' }
+      });
 
       let settled = false;
       const done = (fn, val) => {
