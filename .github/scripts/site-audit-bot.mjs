@@ -338,6 +338,10 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--disable-setuid-sandbox',
         '--disable-gpu',
         '--disable-dev-shm-usage',
+        '--disable-background-timer-throttling',
+        '--disable-renderer-backgrounding',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-ipc-flooding-protection',
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-extensions',
@@ -424,35 +428,33 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
       });
 
       try {
-        await pageCdp.send('Page.enable');
         await pageCdp.send('Runtime.enable');
         mark(`${target.id}-enabled`);
 
-        const deadline = Date.now() + 15000;
-        let readyState = '';
-        while (Date.now() < deadline) {
-          const st = await pageCdp.send('Runtime.evaluate', {
-            expression: 'document.readyState',
-            returnByValue: true
-          });
-          readyState = st?.result?.value || '';
-          if (readyState === 'interactive' || readyState === 'complete') break;
-          await new Promise((res) => setTimeout(res, 200));
-        }
-        mark(`${target.id}-ready:${readyState}`);
-
-        const evalVal = async (expression) => (await pageCdp.send('Runtime.evaluate', { expression, returnByValue: true }))?.result?.value;
-        const title = await evalVal('document.title');
-        const hasManifest = Boolean(await evalVal('document.querySelector("[rel=manifest]") !== null'));
-        const hasViewport = Boolean(await evalVal('document.querySelector("[name=viewport]") !== null'));
-        const brokenLocalImages = (await evalVal('JSON.stringify([...document.images].filter(i=>i.src&&i.src.startsWith(location.origin)&&i.complete&&i.naturalWidth===0).map(i=>i.getAttribute("src")))')) || '[]';
-        const metrics = {
-          title,
-          hasManifest,
-          hasViewport,
-          brokenLocalImages: JSON.parse(brokenLocalImages)
-        };
+        const evalRes = await pageCdp.send('Runtime.evaluate', {
+          expression: `(async () => {
+            const end = Date.now() + 12000;
+            while (document.readyState === 'loading' && Date.now() < end) {
+              await new Promise(r => setTimeout(r, 100));
+            }
+            await new Promise(r => setTimeout(r, 250));
+            return JSON.stringify({
+              readyState: document.readyState,
+              title: document.title,
+              lang: document.documentElement.lang || '',
+              hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
+              hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
+              brokenLocalImages: [...document.images]
+                .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
+                .map(img => img.getAttribute('src'))
+            });
+          })()`,
+          awaitPromise: true,
+          returnByValue: true
+        });
         mark(`${target.id}-evaluated`);
+
+        const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
         const ok = exceptions.length === 0
           && Boolean(metrics.title)
           && Boolean(metrics.hasManifest)
