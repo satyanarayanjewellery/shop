@@ -309,6 +309,9 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
   const server = await startShopStaticServer(rootDir);
   const profileDir = mkdtempSync(path.join(tmpdir(), 'shop-chrome-'));
+  const t0 = Date.now();
+  const trace = [];
+  const mark = (step) => trace.push(`${Date.now() - t0}ms:${step}`);
   let child;
   let cdp;
 
@@ -325,7 +328,6 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--no-default-browser-check',
         '--disable-background-networking',
         '--disable-extensions',
-        '--disable-features=site-per-process',
         '--mute-audio',
         '--remote-debugging-port=0',
         `--user-data-dir=${profileDir}`,
@@ -360,8 +362,10 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         done(reject, new Error(`Chrome exited prematurely (${code}). stderr: ${stderrBuf.slice(-400)}`));
       });
     });
+    mark('chrome-ws-ready');
 
     cdp = await createCdpClient(wsUrl);
+    mark('browser-cdp-connected');
     const { port } = new URL(wsUrl);
     const pages = [];
     const targets = [
@@ -370,18 +374,26 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     ];
 
     for (const target of targets) {
+      mark(`${target.id}-create`);
       const { targetId } = await cdp.send('Target.createTarget', { url: target.url });
+      mark(`${target.id}-connect`);
       const pageCdp = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
+      mark(`${target.id}-connected`);
       const exceptions = [];
 
       const offException = pageCdp.on('Runtime.exceptionThrown', (params) => {
         const text = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'Uncaught exception';
         exceptions.push(text);
       });
+      const offCrash = pageCdp.on('Inspector.targetCrashed', () => {
+        mark(`${target.id}-crashed`);
+        exceptions.push('Renderer target crashed');
+      });
 
       try {
         await pageCdp.send('Page.enable');
         await pageCdp.send('Runtime.enable');
+        mark(`${target.id}-enabled`);
 
         const deadline = Date.now() + 15000;
         let readyState = '';
@@ -394,6 +406,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
           if (readyState === 'interactive' || readyState === 'complete') break;
           await new Promise((res) => setTimeout(res, 200));
         }
+        mark(`${target.id}-ready:${readyState}`);
         await new Promise((res) => setTimeout(res, 600));
 
         const evalRes = await pageCdp.send('Runtime.evaluate', {
@@ -408,6 +421,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
           }))()`,
           returnByValue: true
         });
+        mark(`${target.id}-evaluated`);
 
         const metrics = evalRes?.result?.value || {};
         const ok = exceptions.length === 0
@@ -420,6 +434,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         pages.push({ id: target.id, label: target.label, ok, exceptions, ...metrics });
       } finally {
         offException();
+        offCrash();
         pageCdp.close();
         await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
       }
@@ -427,7 +442,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
     return { available: true, ok: pages.every((p) => p.ok), pages };
   } catch (err) {
-    return { available: true, ok: false, error: err?.message || String(err), pages: [] };
+    return { available: true, ok: false, error: `${err?.message || String(err)} [trace: ${trace.join(' -> ')}]`, pages: [] };
   } finally {
     try { cdp?.close(); } catch {}
     try { child?.stderr?.destroy(); } catch {}
