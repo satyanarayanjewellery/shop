@@ -1,5 +1,19 @@
 # Repository Guidelines (`satyanarayanjewellery/shop`)
 
+## Shop profile & shipped pages
+
+- **Contact details live only in `shop-config.js`.** Never hardcode a phone, WhatsApp number,
+  e-mail or street address in `index.html`, `admin/app.js` or the legal page. When the owner
+  supplies real details, edit that file (blank values are hidden from customers, not faked).
+- `legal.html`, `offline.html`, `shop-config.js` and `catalog/media/*` are shipped assets:
+  add any new page/script to the matching `SHELL` precache array in `sw.js` (or
+  `admin/sw.js`), or the Site & Asset Audit Bot will fail the build.
+- `catalog/products.json` starts as sample data (`"sample": true`). Keep the field when
+  replacing samples so the showroom can tell real inventory from demo pieces.
+- Keep `test/shop-profile-and-ops.test.mjs` in sync: it pins the contact card IDs, language
+  dictionary coverage, sample-media integrity, security.txt shape and admin restore/audit
+  helpers.
+
 ## Mandatory Version Increment Rule (`+1` at end on every update)
 
 Whenever updating any application code, styles, service workers, scripts, or tests in this repository, **always increment the trailing version number by `+1` once per update / pull request** before committing:

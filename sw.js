@@ -1,8 +1,18 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v34';
-const SHELL = ['./index.html', './manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'sj-price-desk-v36';
+const SHELL = [
+  './index.html',
+  './shop-config.js',
+  './legal.html',
+  './offline.html',
+  './manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png'
+];
 
 function isCacheable(res) {
   return Boolean(res && res.ok && res.type === 'basic');
@@ -113,7 +123,9 @@ self.addEventListener('fetch', event => {
           if (res.ok) return res;
           return caches.match('./index.html').then(cached => cached || res);
         })
-        .catch(() => caches.match('./index.html').then(cached => cached || new Response('Offline', { status: 503 })))
+        .catch(() => caches.match('./index.html')
+          .then(cached => cached || caches.match('./offline.html'))
+          .then(cached => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }

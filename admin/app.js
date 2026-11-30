@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.18 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.19 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1135,7 +1135,7 @@
   }
 
   function catalogItemsToCsv(items = []) {
-    const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'price_inr', 'stock_status', 'featured', 'sku', 'note', 'created_at'];
+    const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'price_inr', 'stock_status', 'stock_qty', 'featured', 'sku', 'note', 'created_at'];
     const escCsv = (val) => {
       let s = String(val == null ? '' : val).replace(/[\r\n]+/g, ' ');
       if (/^[\s\t]*[=+\-@]/.test(s) || /^\t/.test(s)) s = `'${s}`;
@@ -1151,12 +1151,365 @@
       Number(p.makingPct) || 0,
       Number(p.price) || 0,
       normalizeStockStatus(p.stockStatus),
+      normalizeStockQty(p.stockQty),
       p.featured ? 'yes' : 'no',
       p.sku || '',
       p.note || '',
       p.createdAt || ''
     ].map(escCsv).join(','));
     return [cols.join(','), ...rows].join('\n');
+  }
+
+  // =========================================================================
+  // SHOP PROFILE, INVENTORY HEALTH, AUDIT LOG, BACKUP RESTORE & DIAGNOSTICS
+  // =========================================================================
+  const SJ_SHOP = (typeof window !== 'undefined' && window.SJShop) || (typeof globalThis !== 'undefined' ? globalThis.SJShop : null) || null;
+  const SHOP_PROFILE = SJ_SHOP ? SJ_SHOP.profile : null;
+  const LOW_STOCK_THRESHOLD = 2;
+  const ADMIN_AUDIT_KEY = 'satyanarayan_admin_audit_v1';
+  const ADMIN_BACKUP_META_KEY = 'satyanarayan_admin_backup_meta_v1';
+  const CLIENT_ERRORS_KEY = 'satyanarayan_client_errors_v1';
+  const CLIENT_USAGE_KEY = 'satyanarayan_usage_v1';
+  const PROFILE_FIELD_LABELS = {
+    whatsapp: 'WhatsApp enquiry number',
+    phone: 'Showroom phone',
+    email: 'Enquiry email',
+    street: 'Street address',
+    postalCode: 'PIN code',
+    geo: 'Map coordinates'
+  };
+
+  // Enquiries go to the showroom number when shop-config.js has one, otherwise WhatsApp
+  // opens its own contact picker so the message is never lost.
+  function whatsappShareHref(text) {
+    const number = SJ_SHOP ? SJ_SHOP.whatsappNumber() : '';
+    return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+  }
+
+  // 0 pieces means "not tracked yet"; only tracked, nearly empty stock raises an alert.
+  function normalizeStockQty(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(99999, Math.floor(n));
+  }
+
+  function isLowStockItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (normalizeStockStatus(item.stockStatus) !== 'in_stock') return false;
+    const qty = normalizeStockQty(item.stockQty);
+    return qty >= 1 && qty <= LOW_STOCK_THRESHOLD;
+  }
+
+  function computeInventoryHealth(items = []) {
+    const health = { total: 0, inStock: 0, lowStock: 0, madeToOrder: 0, soldOut: 0, unitsInStock: 0, lowStockItems: [] };
+    (Array.isArray(items) ? items : []).forEach((item) => {
+      if (!item || typeof item !== 'object' || !item.name) return;
+      health.total += 1;
+      const stock = normalizeStockStatus(item.stockStatus);
+      if (stock === 'sold_out') { health.soldOut += 1; return; }
+      if (stock === 'made_to_order') { health.madeToOrder += 1; return; }
+      health.inStock += 1;
+      const qty = normalizeStockQty(item.stockQty);
+      health.unitsInStock += qty;
+      if (isLowStockItem(item)) {
+        health.lowStock += 1;
+        health.lowStockItems.push({ id: String(item.id || ''), name: String(item.name), sku: String(item.sku || ''), stockQty: qty });
+      }
+    });
+    health.lowStockItems.sort((a, b) => a.stockQty - b.stockQty || a.name.localeCompare(b.name, 'en'));
+    return health;
+  }
+
+  // --- Audit log (device-local trail of every inventory/billing action) ---
+  function sanitizeAuditEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const action = String(raw.action || '').trim().slice(0, 60);
+    if (!action) return null;
+    const at = typeof raw.at === 'string' && !Number.isNaN(Date.parse(raw.at)) ? new Date(raw.at).toISOString() : new Date().toISOString();
+    return {
+      at,
+      action,
+      detail: String(raw.detail || '').replace(/\s+/g, ' ').trim().slice(0, 220),
+      by: String(raw.by || '').trim().slice(0, 60)
+    };
+  }
+
+  function readAuditLog() {
+    try {
+      const parsed = JSON.parse(lsGet(ADMIN_AUDIT_KEY, '[]'));
+      return Array.isArray(parsed) ? parsed.map(sanitizeAuditEntry).filter(Boolean).slice(0, 200) : [];
+    } catch { return []; }
+  }
+
+  function auditEntriesToCsv(entries = []) {
+    const escCsv = (val) => {
+      let s = String(val == null ? '' : val).replace(/[\r\n]+/g, ' ');
+      if (/^[\s\t]*[=+\-@]/.test(s)) s = `'${s}`;
+      if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    const rows = (Array.isArray(entries) ? entries : []).map((entry) => [entry.at, entry.action, entry.detail, entry.by].map(escCsv).join(','));
+    return ['timestamp,action,detail,by', ...rows].join('\n');
+  }
+
+  function logAudit(action, detail = '') {
+    const entry = sanitizeAuditEntry({ at: new Date().toISOString(), action, detail, by: (state.admin && state.admin.login) || 'local device' });
+    if (!entry) return;
+    const next = [entry, ...readAuditLog()].slice(0, 200);
+    lsSet(ADMIN_AUDIT_KEY, JSON.stringify(next));
+    renderAuditLog();
+  }
+
+  function renderAuditLog() {
+    const host = $('audit-log-list');
+    if (!host) return;
+    const entries = readAuditLog();
+    if (!entries.length) {
+      host.innerHTML = 'No admin actions recorded on this device yet.';
+      return;
+    }
+    host.innerHTML = entries.slice(0, 40).map((entry) => {
+      const when = new Date(entry.at);
+      const stamp = Number.isNaN(when.getTime()) ? entry.at : when.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      return `<p style="margin:0 0 0.3rem;"><strong>${escapeHtml(entry.action)}</strong> <span class="mono" style="color:var(--text-dim);">· ${escapeHtml(stamp)}${entry.by ? ` · ${escapeHtml(entry.by)}` : ''}</span>${entry.detail ? `<br><span style="color:var(--text-2);">${escapeHtml(entry.detail)}</span>` : ''}</p>`;
+    }).join('');
+  }
+
+  // --- Backup validation & restore (orders + local drafts only) ---
+  function sanitizeBackupDraft(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = String(raw.name || '').trim().slice(0, 80);
+    if (!name) return null;
+    const price = Number(raw.price);
+    const id = String(raw.id || `prod-restored-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    return {
+      id: id || `prod-restored-${Date.now()}`,
+      name,
+      category: ['Gold', 'Silver', 'Other'].includes(raw.category) ? raw.category : 'Gold',
+      purity: String(raw.purity || '').slice(0, 20),
+      weight: Math.max(0, Number(raw.weight) || 0),
+      makingPct: Math.max(0, Math.min(100, Number(raw.makingPct) || 0)),
+      price: Number.isFinite(price) && price > 0 ? price : 0,
+      priceBasis: raw.priceBasis === 'metal' ? 'metal' : 'metal_making_gst',
+      sku: String(raw.sku || '').slice(0, 40),
+      stockStatus: normalizeStockStatus(raw.stockStatus),
+      stockQty: normalizeStockQty(raw.stockQty),
+      featured: Boolean(raw.featured),
+      note: String(raw.note || '').slice(0, 160),
+      media: [],
+      createdAt: typeof raw.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : new Date().toISOString(),
+      restored: true
+    };
+  }
+
+  function validateBackupPayload(raw) {
+    let data = raw;
+    if (typeof raw === 'string') {
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        return { ok: false, errors: ['Backup file is not valid JSON.'], orders: [], drafts: [], exportedAt: '' };
+      }
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { ok: false, errors: ['Backup must be a JSON object exported from SJ Admin.'], orders: [], drafts: [], exportedAt: '' };
+    }
+    const errors = [];
+    if (data.gstin && String(data.gstin) !== SHOP_GSTIN) {
+      errors.push(`Backup GSTIN ${String(data.gstin).slice(0, 20)} does not match this showroom (${SHOP_GSTIN}).`);
+    }
+    if (!Array.isArray(data.orders) && !Array.isArray(data.drafts)) {
+      errors.push('Backup has neither an "orders" nor a "drafts" array.');
+    }
+    const rawOrders = Array.isArray(data.orders) ? data.orders : [];
+    const rawDrafts = Array.isArray(data.drafts) ? data.drafts : [];
+    const orders = rawOrders.map(sanitizeOrderRecord).filter(Boolean);
+    const drafts = rawDrafts.map(sanitizeBackupDraft).filter(Boolean);
+    const skippedOrders = rawOrders.length - orders.length;
+    const skippedDrafts = rawDrafts.length - drafts.length;
+    if (skippedOrders > 0) errors.push(`${skippedOrders} order record${skippedOrders === 1 ? '' : 's'} could not be read and will be skipped.`);
+    if (skippedDrafts > 0) errors.push(`${skippedDrafts} draft record${skippedDrafts === 1 ? '' : 's'} could not be read and will be skipped.`);
+    return { ok: errors.length === 0, errors, orders, drafts, exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '' };
+  }
+
+  async function applyBackupImport(result) {
+    let restoredOrders = 0;
+    let restoredDrafts = 0;
+    if (result.orders.length) {
+      const byId = new Map(state.orders.items.map((order) => [order.id, order]));
+      result.orders.forEach((order) => { byId.set(order.id, order); restoredOrders += 1; });
+      state.orders.items = Array.from(byId.values()).sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0));
+      persistOrderBook();
+      renderOrderBook();
+    }
+    const existingDrafts = new Set(state.admin.localItems.map((draft) => draft.id));
+    for (const draft of result.drafts) {
+      if (existingDrafts.has(draft.id)) continue;
+      try {
+        await saveLocalDraft(draft);
+        state.admin.localItems.unshift(draft);
+        existingDrafts.add(draft.id);
+        restoredDrafts += 1;
+      } catch { /* IndexedDB unavailable: the order restore still stands */ }
+    }
+    if (restoredDrafts) renderCatalog();
+    lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({ importedAt: new Date().toISOString(), orders: restoredOrders, drafts: restoredDrafts, exportedAt: result.exportedAt || '' }));
+    logAudit('Backup restored', `${restoredOrders} order(s) and ${restoredDrafts} draft(s) imported`);
+    renderBackupCard();
+    return { orders: restoredOrders, drafts: restoredDrafts };
+  }
+
+  // --- Printable inventory sheet & low-stock export ---
+  function buildInventoryPrintHtml(items = []) {
+    const rows = (Array.isArray(items) ? items : []).map((item) => {
+      const stock = normalizeStockStatus(item.stockStatus);
+      const label = stock === 'sold_out' ? 'Sold Out' : stock === 'made_to_order' ? 'Made to Order' : 'In Stock';
+      return `<tr>
+        <td>${escapeHtml(item.name || '')}</td>
+        <td>${escapeHtml(item.sku || item.id || '')}</td>
+        <td>${escapeHtml(item.purity || '')}</td>
+        <td style="text-align:right;">${Number(item.weight) || 0}</td>
+        <td style="text-align:center;">${escapeHtml(label)}</td>
+        <td style="text-align:center;">${normalizeStockQty(item.stockQty)}</td>
+        <td style="text-align:right;">${fmtINR(Number(item.price) || 0)}</td>
+      </tr>`;
+    }).join('');
+    const stamp = todayIstIso();
+    return `<div class="bill-preview-paper" style="max-width:52rem;margin:0 auto;">
+      <h1 style="font-size:1rem;margin:0 0 0.2rem;">Satyanarayan Jewellers — Inventory Sheet</h1>
+      <p style="margin:0 0 0.5rem;font-size:0.68rem;color:#5C4722;">Cuttack, Odisha · GSTIN ${SHOP_GSTIN} · Printed ${escapeHtml(stamp)} · ${(items || []).length} item(s)</p>
+      <table>
+        <thead><tr><th>Item</th><th>Code</th><th>Purity</th><th>Weight (g)</th><th>Stock</th><th>Pieces</th><th>Price</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="7">No inventory items.</td></tr>'}</tbody>
+      </table>
+      <p style="margin:0.5rem 0 0;font-size:0.64rem;color:#5C4722;">Device-generated sheet for counter use. Prices follow the last published basis; confirm against the live board before quoting.</p>
+    </div>`;
+  }
+
+  function lowStockItems(items = []) {
+    return (Array.isArray(items) ? items : []).filter((item) => isLowStockItem(item));
+  }
+
+  // --- Renderers for the catalogue health strip and the Tools & Rules cards ---
+  function inventoryPool() {
+    return [
+      ...state.admin.localItems.map((item) => ({ ...item, _source: 'local' })),
+      ...state.admin.publishedItems.map((item) => ({ ...item, _source: 'published' }))
+    ];
+  }
+
+  function renderInventoryHealth() {
+    const items = inventoryPool();
+    const health = computeInventoryHealth(items);
+    const set = (id, value) => { const el = $(id); if (el) el.textContent = String(value); };
+    set('inv-kpi-instock', health.inStock);
+    set('inv-kpi-low', health.lowStock);
+    set('inv-kpi-mto', health.madeToOrder);
+    set('inv-kpi-out', health.soldOut);
+    const sub = $('inventory-health-sub');
+    if (sub) {
+      sub.textContent = health.total
+        ? `${health.total} item(s) · ${health.unitsInStock} tracked piece(s) on hand · low-stock alerts fire at ${LOW_STOCK_THRESHOLD} pieces or fewer.`
+        : 'No items yet — publish a piece to start tracking stock.';
+    }
+    const host = $('inventory-lowstock-list');
+    if (!host) return;
+    if (!health.lowStockItems.length) {
+      host.innerHTML = '<p style="margin:0;"><strong>No low-stock alerts.</strong> Tracked items are above the alert threshold.</p>';
+      return;
+    }
+    host.innerHTML = `<p style="margin:0 0 0.35rem;"><strong>Low stock (${health.lowStockItems.length}):</strong></p><ul class="pwa-steps" style="margin:0;">${health.lowStockItems.map((item) => `<li>${escapeHtml(item.name)}${item.sku ? ` · <span class="mono">${escapeHtml(item.sku)}</span>` : ''} — ${item.stockQty} left</li>`).join('')}</ul>`;
+  }
+
+  function renderShopProfileCard() {
+    const status = $('shop-profile-status');
+    const hours = $('shop-profile-hours');
+    const list = $('shop-profile-missing');
+    if (!SJ_SHOP) {
+      if (status) status.textContent = 'shop-config.js did not load — contact details are unavailable.';
+      if (list) list.innerHTML = '';
+      return;
+    }
+    const missing = SJ_SHOP.missingFields();
+    if (status) {
+      status.textContent = missing.length
+        ? `${missing.length} field(s) still to fill in shop-config.js`
+        : 'All contact fields published';
+    }
+    if (hours) {
+      const stateNow = SJ_SHOP.openState();
+      const today = SJ_SHOP.hoursFor(SJ_SHOP.istNow().day);
+      const todayText = today ? `${today.open}–${today.close}` : 'closed today';
+      hours.textContent = `${stateNow.open ? 'Open now' : 'Closed now'} · ${todayText} IST`;
+    }
+    if (list) {
+      list.innerHTML = missing.length
+        ? missing.map((field) => `<li>${escapeHtml(PROFILE_FIELD_LABELS[field] || field)} <span class="mono" style="color:var(--text-dim);">(${escapeHtml(field)})</span></li>`).join('')
+        : '<li>Nothing missing. Phone, WhatsApp, email, street address, PIN and map pin are all published.</li>';
+    }
+  }
+
+  function renderBackupCard() {
+    const lastEl = $('backup-last-export');
+    const countEl = $('backup-order-count');
+    const draftEl = $('backup-draft-count');
+    if (countEl) countEl.textContent = String(state.orders.items.length);
+    if (draftEl) draftEl.textContent = String(state.admin.localItems.length);
+    if (!lastEl) return;
+    try {
+      const meta = JSON.parse(lsGet(ADMIN_BACKUP_META_KEY, 'null'));
+      if (meta && meta.importedAt) {
+        lastEl.textContent = `Restored ${new Date(meta.importedAt).toLocaleString('en-IN')} (${meta.orders} orders, ${meta.drafts} drafts)`;
+      } else {
+        lastEl.textContent = 'Never on this device';
+      }
+    } catch {
+      lastEl.textContent = 'Never on this device';
+    }
+  }
+
+  function renderClientDiagnosticsCard() {
+    const usageEl = $('diag-usage');
+    const vitalsEl = $('diag-vitals');
+    const errorsEl = $('diag-client-errors');
+    let usage = null;
+    let errors = [];
+    try {
+      usage = JSON.parse(lsGet(CLIENT_USAGE_KEY, 'null'));
+      const parsedErrors = JSON.parse(lsGet(CLIENT_ERRORS_KEY, '[]'));
+      errors = Array.isArray(parsedErrors) ? parsedErrors : [];
+    } catch { /* unreadable storage is treated as empty */ }
+    if (usageEl) {
+      const launches = usage && usage.events ? Number(usage.events.launch) || 0 : 0;
+      const days = usage && usage.days ? Object.keys(usage.days).length : 0;
+      usageEl.textContent = launches
+        ? `${launches} launch(es) across ${days} day(s) · last seen ${usage.lastSeen ? new Date(usage.lastSeen).toLocaleString('en-IN') : 'unknown'}`
+        : 'No sessions recorded yet';
+    }
+    if (vitalsEl) {
+      const vitals = (usage && usage.vitals) || {};
+      const parts = [];
+      if (Number(vitals.lcp) > 0) parts.push(`LCP ${Math.round(Number(vitals.lcp))} ms`);
+      if (Number(vitals.cls) > 0) parts.push(`CLS ${Number(vitals.cls).toFixed(3)}`);
+      vitalsEl.textContent = parts.length ? parts.join(' · ') : '—';
+    }
+    if (errorsEl) {
+      errorsEl.innerHTML = errors.length
+        ? errors.slice(0, 12).map((entry) => {
+            const when = entry.at ? new Date(entry.at) : null;
+            const stamp = when && !Number.isNaN(when.getTime()) ? when.toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '';
+            return `<p style="margin:0 0 0.3rem;"><strong>${escapeHtml(entry.kind || 'error')}</strong> <span class="mono" style="color:var(--text-dim);">${escapeHtml(stamp)}${entry.view ? ` · ${escapeHtml(entry.view)}` : ''}</span><br><span style="color:var(--text-2);">${escapeHtml(entry.message || '')}</span></p>`;
+          }).join('')
+        : 'No client errors recorded.';
+    }
+  }
+
+  function renderAdminInsights() {
+    renderInventoryHealth();
+    renderShopProfileCard();
+    renderBackupCard();
+    renderAuditLog();
+    renderClientDiagnosticsCard();
   }
 
   // Self-contained ISO/IEC 18004 QR Code SVG generator (Versions 1-6, ECC Level L, Byte mode).
@@ -1731,7 +2084,10 @@
     }
     if (subtab === 'orders') renderOrderBook();
     if (subtab === 'statutory') renderStatutoryPreview();
-    if (subtab === 'app') updateDiagnostics();
+    if (subtab === 'app') {
+      updateDiagnostics();
+      renderAdminInsights();
+    }
   }
 
   // =========================================================================
@@ -2605,6 +2961,7 @@
       repriceAndRender(true);
       renderStatutoryNotice();
       renderStatutoryPreview();
+      logAudit('Published statutory rates', `Duty ${check.payload.gold.importDutyPct}% · GST ${check.payload.gold.gstPct}% · placed live`);
       showToast('Published catalog/statutory-rates.json! Both Customer & Admin PWAs will use the new rates & spreads.', 'success');
     } catch (err) {
       showToast(err?.message || 'Could not publish statutory rates.', 'error');
@@ -2856,6 +3213,7 @@
       priceBasis: Number(item.price) > 0 ? (item.priceBasis === 'metal' ? 'metal' : 'metal_making_gst') : '',
       sku: item.sku || '',
       stockStatus: normalizeStockStatus(item.stockStatus),
+      stockQty: normalizeStockQty(item.stockQty),
       featured: Boolean(item.featured),
       note: item.note || '',
       media: publishedMedia,
@@ -2870,6 +3228,7 @@
     if (remote.sha) putPayload.sha = remote.sha;
     await ghContentsRequest('PUT', CATALOG_MANIFEST_REPO_PATH, putPayload);
     setUploadProgress(true, 'Published live!', 100);
+    logAudit('Published item live', `${record.name}${record.sku ? ` · ${record.sku}` : ''}${record.price ? ` · ${fmtINR(record.price)}` : ''}`);
 
     const previewMedia = publishedMedia.map((m, idx) => ({ ...m, _previewBlob: mediaBlobs[idx]?.blob || null }));
     state.admin.publishedItems = [
@@ -2898,6 +3257,7 @@
           : '',
         sku: updatedFields.sku,
         stockStatus: normalizeStockStatus(updatedFields.stockStatus ?? x.stockStatus),
+        stockQty: normalizeStockQty(updatedFields.stockQty ?? x.stockQty),
         featured: updatedFields.featured !== undefined ? Boolean(updatedFields.featured) : Boolean(x.featured),
         note: updatedFields.note
       };
@@ -2998,6 +3358,7 @@
       priceBasis: price > 0 ? ($('f-price')?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : '',
       sku: ($('f-sku')?.value || '').trim(),
       stockStatus: normalizeStockStatus($('f-stock')?.value),
+      stockQty: normalizeStockQty($('f-stock-qty')?.value),
       featured: Boolean($('f-featured')?.checked),
       note: ($('f-note')?.value || '').trim(),
       createdAt: new Date().toISOString()
@@ -3061,6 +3422,7 @@
     if (!grid) return;
     revokeItemObjectUrls();
     updateAdminKpis();
+    renderInventoryHealth();
 
     const all = [
       ...state.admin.localItems.map((x) => ({ ...x, _source: 'local' })),
@@ -3121,6 +3483,8 @@
       if (item.sku) specs.push(`<span class="spec-tag mono">${escapeHtml(item.sku)}</span>`);
       if (stock === 'made_to_order') specs.push('<span class="pill pill-blue" style="padding:0.1rem 0.42rem;font-size:0.62rem;">Made to Order</span>');
       else if (isSoldOut) specs.push('<span class="pill pill-red" style="padding:0.1rem 0.42rem;font-size:0.62rem;">Sold Out</span>');
+      if (isLowStockItem(item)) specs.push(`<span class="pill pill-gold" style="padding:0.1rem 0.42rem;font-size:0.62rem;">Low stock · ${normalizeStockQty(item.stockQty)} left</span>`);
+      else if (stock === 'in_stock' && normalizeStockQty(item.stockQty) > LOW_STOCK_THRESHOLD) specs.push(`<span class="pill" style="padding:0.1rem 0.42rem;font-size:0.62rem;">${normalizeStockQty(item.stockQty)} in stock</span>`);
 
       // Render the stored ₹ exactly as the storefront does (formatShopPrice) and state the same
       // basis the customer card claims, so the admin never reads a price the customer cannot see.
@@ -3181,6 +3545,8 @@
     }
     $('edit-sku').value = item.sku || '';
     $('edit-stock').value = normalizeStockStatus(item.stockStatus);
+    const editQtyEl = $('edit-stock-qty');
+    if (editQtyEl) editQtyEl.value = normalizeStockQty(item.stockQty) || '';
     $('edit-featured').checked = Boolean(item.featured);
     $('edit-note').value = item.note || '';
     $('edit-modal-sub').textContent = src === 'local' ? 'Updates this local draft in IndexedDB.' : 'Publishes updated details straight to catalog/products.json on GitHub.';
@@ -3917,6 +4283,7 @@
     $('admin-app')?.classList.add('hidden');
     $('auth-gate')?.classList.remove('hidden');
     $('auth-error')?.classList.add('hidden');
+    logAudit('Admin desk locked', clearToken ? 'Session closed and stored token removed' : 'Token cleared from inputs');
   }
 
   async function tryAutoRestoreSession() {
@@ -3948,7 +4315,124 @@
   // =========================================================================
   // EVENT BINDINGS
   // =========================================================================
+  function setImportStatus(message) {
+    const el = $('import-backup-status');
+    if (el) el.textContent = message;
+  }
+
+  function buildBackupPayload() {
+    return {
+      app: 'SJ Admin Desk',
+      version: ADMIN_APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      gstin: SHOP_GSTIN,
+      orders: state.orders.items,
+      // Draft photos live in IndexedDB blobs and cannot ride inside JSON; the draft record
+      // still restores so the price/spec work is never lost.
+      drafts: state.admin.localItems.map((draft) => {
+        const copy = { ...draft };
+        delete copy.media;
+        return { ...copy, media: [] };
+      })
+    };
+  }
+
+  function handleBackupFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setImportStatus('Could not read that file. Try the original .json backup.');
+      showToast('Could not read the backup file.', 'error');
+    };
+    reader.onload = () => {
+      const result = validateBackupPayload(String(reader.result || ''));
+      if (!result.orders.length && !result.drafts.length) {
+        setImportStatus(`Import failed: ${result.errors.join(' ') || 'no records found.'}`);
+        showToast('Backup rejected — nothing to restore.', 'error');
+        return;
+      }
+      const warnings = result.errors.length ? `<br><br><strong>Warnings:</strong> ${escapeHtml(result.errors.join(' '))}` : '';
+      openConfirm(
+        'Restore This Backup?',
+        `Import ${result.orders.length} order(s) and ${result.drafts.length} local draft(s)? Existing records with the same ID are replaced; published website items are never touched.${warnings}`,
+        'Restore',
+        async () => {
+          closeConfirm();
+          const applied = await applyBackupImport(result);
+          const note = result.errors.length ? ` (${result.errors.length} warning${result.errors.length === 1 ? '' : 's'})` : '';
+          setImportStatus(`Restored ${applied.orders} order(s) and ${applied.drafts} draft(s)${note}.`);
+          showToast(`Backup restored: ${applied.orders} order(s), ${applied.drafts} draft(s)${note}.`, 'success');
+        }
+      );
+    };
+    reader.readAsText(file);
+  }
+
+  function bindAdminInsightEvents() {
+    $('btn-print-inventory')?.addEventListener('click', () => {
+      const items = inventoryPool();
+      if (!items.length) return showToast('No inventory items to print.', 'alert');
+      printHtmlInSlipSheet(buildInventoryPrintHtml(items));
+      logAudit('Printed inventory sheet', `${items.length} item(s)`);
+    });
+    $('btn-export-lowstock')?.addEventListener('click', () => {
+      const items = lowStockItems(inventoryPool());
+      if (!items.length) return showToast('No low-stock items right now.', 'info');
+      downloadTextFile(`sj-low-stock-${todayIstIso()}.csv`, catalogItemsToCsv(items), 'text/csv;charset=utf-8');
+      logAudit('Exported low-stock CSV', `${items.length} item(s)`);
+      showToast(`Exported ${items.length} low-stock item(s).`, 'success');
+    });
+    $('btn-export-audit')?.addEventListener('click', () => {
+      const entries = readAuditLog();
+      if (!entries.length) return showToast('Audit log is empty.', 'alert');
+      downloadTextFile(`sj-admin-audit-${todayIstIso()}.csv`, auditEntriesToCsv(entries), 'text/csv;charset=utf-8');
+      showToast(`Exported ${entries.length} audit entr${entries.length === 1 ? 'y' : 'ies'}.`, 'success');
+    });
+    $('btn-clear-audit')?.addEventListener('click', () => {
+      if (!readAuditLog().length) return showToast('Audit log is already empty.', 'info');
+      openConfirm('Clear Audit Log?', 'This removes every recorded admin action stored on this device. Export a copy first if you need it.', 'Clear Log', () => {
+        closeConfirm();
+        lsRemove(ADMIN_AUDIT_KEY);
+        renderAuditLog();
+        showToast('Audit log cleared on this device.', 'success');
+      });
+    });
+    $('btn-import-backup')?.addEventListener('click', () => $('import-backup-input')?.click());
+    $('import-backup-input')?.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      handleBackupFile(file);
+    });
+    $('btn-export-backup-here')?.addEventListener('click', () => {
+      downloadTextFile(`sj-admin-backup-${todayIstIso()}.json`, `${JSON.stringify(buildBackupPayload(), null, 2)}\n`, 'application/json;charset=utf-8');
+      lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({ exportedAt: new Date().toISOString(), orders: state.orders.items.length, drafts: state.admin.localItems.length }));
+      renderBackupCard();
+      logAudit('Downloaded JSON backup', `${state.orders.items.length} order(s), ${state.admin.localItems.length} draft(s)`);
+      showToast('Fresh JSON backup downloaded.', 'success');
+    });
+    $('btn-open-customer-shop')?.addEventListener('click', () => {
+      window.open('../index.html#shop', '_blank', 'noopener,noreferrer');
+    });
+    $('btn-refresh-profile')?.addEventListener('click', () => {
+      renderShopProfileCard();
+      showToast('Shop profile re-checked from shop-config.js.', 'info');
+    });
+    $('btn-refresh-diagnostics')?.addEventListener('click', () => {
+      renderClientDiagnosticsCard();
+      showToast('Customer diagnostics refreshed.', 'info');
+    });
+    $('btn-clear-client-errors')?.addEventListener('click', () => {
+      openConfirm('Clear Customer Error Log?', 'Removes the locally stored crash reports recorded by the customer price desk on this device.', 'Clear Errors', () => {
+        closeConfirm();
+        lsRemove(CLIENT_ERRORS_KEY);
+        renderClientDiagnosticsCard();
+        showToast('Customer error log cleared.', 'success');
+      });
+    });
+  }
+
   function bindEvents() {
+    bindAdminInsightEvents();
     // Auth Gate
     $('btn-auth-toggle-vis')?.addEventListener('click', () => {
       const inp = $('auth-token-input');
@@ -4069,7 +4553,7 @@
     $('btn-share-wa')?.addEventListener('click', () => {
       const text = buildRatesShareText();
       if (!text) return showToast('Waiting for live rates…', 'alert');
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      window.open(whatsappShareHref(text), '_blank', 'noopener,noreferrer');
     });
     $('btn-native-share')?.addEventListener('click', async () => {
       const text = buildRatesShareText();
@@ -4166,6 +4650,7 @@
           try {
             const count = await repriceAllPublishedOnGitHub();
             renderCatalog();
+            logAudit('Batch reprice', `${count} live item(s) repriced from the live board`);
             showToast(`Repriced ${count} item${count === 1 ? '' : 's'} live on GitHub!`, 'success');
           } catch (err) {
             showToast(err?.message || 'Batch reprice failed.', 'error');
@@ -4207,6 +4692,7 @@
         $('upload-form').reset();
         clearPendingFiles();
         renderCatalog();
+        logAudit('Saved local draft', `${item.name}${item.sku ? ` · ${item.sku}` : ''}`);
         showToast('Saved as Local Draft (stored offline on this device).', 'success');
       } catch (err) {
         showToast(err?.message || 'Could not save draft.', 'error');
@@ -4297,7 +4783,7 @@
         const item = findItem(wa.dataset.waItem, wa.dataset.srcType);
         if (!item) return;
         const msg = `Satyanarayan Jewellers, Cuttack\n${item.name}${item.purity ? ` (${item.purity})` : ''}${item.weight ? ` · ${item.weight}g` : ''}\n${item.price > 0 ? `Price: ${fmtINR(item.price)}` : 'Price on request'}${item.note ? `\n${item.note}` : ''}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        window.open(whatsappShareHref(msg), '_blank', 'noopener,noreferrer');
         return;
       }
 
@@ -4351,6 +4837,7 @@
                 showToast(`Removed "${item.name}" from live catalogue.`, 'success');
               }
               renderCatalog();
+              logAudit('Deleted item', `${item.name} (${src === 'local' ? 'draft' : 'live'})`);
             } catch (err) {
               showToast(err?.message || 'Delete failed.', 'error');
             } finally {
@@ -4409,6 +4896,7 @@
         priceBasis: price > 0 ? (editPriceEl?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : '',
         sku: $('edit-sku').value.trim(),
         stockStatus: normalizeStockStatus($('edit-stock').value),
+        stockQty: normalizeStockQty($('edit-stock-qty')?.value),
         featured: Boolean($('edit-featured').checked),
         note: $('edit-note').value.trim()
       };
@@ -4578,7 +5066,7 @@
     $('btn-wa-quote')?.addEventListener('click', () => {
       const t = buildQuoteText();
       if (!t) return;
-      window.open(`https://wa.me/?text=${encodeURIComponent(t)}`, '_blank', 'noopener,noreferrer');
+      window.open(whatsappShareHref(t), '_blank', 'noopener,noreferrer');
     });
 
     // GST Estimate & Bill Slip Maker
@@ -4959,6 +5447,16 @@
       buildOrderWhatsAppText,
       catalogItemsToCsv,
       generateQrSvg,
+      normalizeStockQty,
+      isLowStockItem,
+      computeInventoryHealth,
+      sanitizeAuditEntry,
+      auditEntriesToCsv,
+      sanitizeBackupDraft,
+      validateBackupPayload,
+      buildInventoryPrintHtml,
+      whatsappShareHref,
+      PROFILE_FIELD_LABELS,
       state
     };
   }

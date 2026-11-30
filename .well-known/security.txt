@@ -1,0 +1,9 @@
+# Security contact for the Satyanarayan Jewellers Price Desk.
+# See RFC 9116. Please report suspected vulnerabilities privately — never in a public issue.
+Contact: https://github.com/satyanarayanjewellery/shop/security/advisories/new
+Contact: https://github.com/satyanarayanjewellery/shop/issues
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: en, or, hi
+Canonical: https://satyanarayanjewellery.github.io/shop/.well-known/security.txt
+Policy: https://github.com/satyanarayanjewellery/shop/blob/main/SECURITY_TESTING.md
+Acknowledgments: https://github.com/satyanarayanjewellery/shop/graphs/contributors
