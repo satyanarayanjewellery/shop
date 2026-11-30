@@ -440,8 +440,6 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
           await new Promise((res) => setTimeout(res, 200));
         }
         mark(`${target.id}-ready:${readyState}`);
-        await new Promise((res) => setTimeout(res, 600));
-        mark(`${target.id}-after-idle`);
 
         const evalVal = async (expression) => (await pageCdp.send('Runtime.evaluate', { expression, returnByValue: true }))?.result?.value;
         const title = await evalVal('document.title');
