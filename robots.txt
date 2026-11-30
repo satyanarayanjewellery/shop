@@ -1,0 +1,9 @@
+# robots.txt — Satyanarayan Jewellers — Live Gold & Silver Price Desk
+# https://satyanarayanjewellery.github.io/shop/
+
+User-agent: *
+Allow: /
+# The Admin Desk PWA is private and noindex; keep it out of crawls.
+Disallow: /shop/admin/
+
+Sitemap: https://satyanarayanjewellery.github.io/shop/sitemap.xml
