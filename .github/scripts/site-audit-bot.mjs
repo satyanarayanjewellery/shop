@@ -328,6 +328,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
   let child;
   let cdp;
 
+  let stderrBuf = '';
   try {
     const devToolsPortPath = path.join(profileDir, 'DevToolsActivePort');
     const wsUrl = await new Promise((resolve, reject) => {
@@ -336,10 +337,11 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-gpu',
+        '--disable-gpu-compositing',
+        '--disable-software-rasterizer',
         '--disable-dev-shm-usage',
         '--no-first-run',
         '--no-default-browser-check',
-        '--disable-background-networking',
         '--disable-extensions',
         '--mute-audio',
         '--remote-debugging-port=0',
@@ -347,7 +349,6 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         'about:blank'
       ], { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' });
 
-      let stderrBuf = '';
       let settled = false;
       const done = (fn, val) => {
         if (settled) return;
@@ -389,6 +390,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     for (const target of targets) {
       mark(`${target.id}-create`);
       const { targetId } = await cdp.send('Target.createTarget', { url: target.url });
+      await cdp.send('Target.activateTarget', { targetId }).catch(() => {});
       mark(`${target.id}-connect`);
       const pageCdp = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
       mark(`${target.id}-connected`);
@@ -461,7 +463,12 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
     return { available: true, ok: pages.every((p) => p.ok), pages };
   } catch (err) {
-    return { available: true, ok: false, error: `${err?.message || String(err)} [trace: ${trace.join(' -> ')}]`, pages: [] };
+    return {
+      available: true,
+      ok: false,
+      error: `${err?.message || String(err)} [trace: ${trace.join(' -> ')}] [stderr: ${stderrBuf.slice(-250).replace(/\s+/g, ' ')}]`,
+      pages: []
+    };
   } finally {
     try { cdp?.close(); } catch {}
     try { child?.stderr?.destroy(); } catch {}
