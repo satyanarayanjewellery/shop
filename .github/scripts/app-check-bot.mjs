@@ -133,4 +133,170 @@ export async function reportRun({ github, context, core, apiKey = process.env.AP
       core.warning('PR feedback is unavailable. The report is in this run summary.');
     }
   }
+  // Main-branch (push) failures get a persistent tracking issue so they are not
+  // lost in run summaries; a later success closes it as recovered.
+  if (sameRepo && run.event === 'push') {
+    try {
+      if (needsAttention(run.conclusion)) {
+        await upsertMarkerIssue(github, repo, MAIN_FAILURE_MARKER, '🤖 App Check Bot — Main branch failure', report);
+      } else if (run.conclusion === 'success') {
+        await closeMarkerIssue(github, repo, MAIN_FAILURE_MARKER, '✅ Main branch recovered — latest run passed. Closing this alert.');
+      }
+    } catch (error) {
+      if (error.status !== 403 && error.status !== 404) throw error;
+      core.warning('Main-failure tracking is unavailable. The report is in this run summary.');
+    }
+  }
+}
+
+// --- Advanced features: health checks, weekly digest, main-branch failure tracking ---
+
+const DIGEST_MARKER = '<!-- shop-app-check:digest -->';
+const HEALTH_MARKER = '<!-- shop-app-check:health -->';
+const MAIN_FAILURE_MARKER = '<!-- shop-app-check:main-failure -->';
+
+// Live price feeds + pages the shop depends on. Each check is isolated: one
+// dead feed must never mask the others, and no check may throw.
+const HEALTH_FEEDS = [
+  { id: 'gold-xau', label: 'Gold spot (XAU)', url: 'https://api.gold-api.com/price/XAU',
+    validate: (json) => typeof json?.price === 'number' && json.price > 0 },
+  { id: 'silver-xag', label: 'Silver spot (XAG)', url: 'https://api.gold-api.com/price/XAG',
+    validate: (json) => typeof json?.price === 'number' && json.price > 0 },
+  { id: 'fx-usd-inr', label: 'USD→INR (Frankfurter)', url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR',
+    validate: (json) => typeof json?.rates?.INR === 'number' && json.rates.INR > 0 },
+  { id: 'site-customer', label: 'Customer storefront (live)', url: 'https://satyanarayanjewellery.github.io/shop/', validate: null },
+  { id: 'site-admin', label: 'Admin desk (live)', url: 'https://satyanarayanjewellery.github.io/shop/admin/', validate: null }
+];
+
+export async function checkHealth({ fetchImpl = fetch } = {}) {
+  const results = [];
+  for (const feed of HEALTH_FEEDS) {
+    const started = Date.now();
+    try {
+      const res = await fetchImpl(feed.url, {
+        method: 'GET',
+        redirect: feed.validate ? 'error' : 'follow',
+        signal: AbortSignal.timeout(10000)
+      });
+      const ms = Date.now() - started;
+      if (!res.ok) {
+        results.push({ id: feed.id, label: feed.label, ok: false, detail: `HTTP ${res.status}`, ms });
+        continue;
+      }
+      if (feed.validate) {
+        const json = await res.json().catch(() => null);
+        if (!feed.validate(json)) {
+          results.push({ id: feed.id, label: feed.label, ok: false, detail: 'Unexpected response shape', ms });
+          continue;
+        }
+      }
+      results.push({ id: feed.id, label: feed.label, ok: true, detail: `${ms} ms`, ms });
+    } catch {
+      results.push({ id: feed.id, label: feed.label, ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started });
+    }
+  }
+  return results;
+}
+
+async function findMarkerIssue(github, repo, marker) {
+  for await (const { data } of github.paginate.iterator(github.rest.issues.listForRepo, { ...repo, state: 'open', per_page: 100 })) {
+    const found = data.find((item) => !item.pull_request && item.user?.login === 'github-actions[bot]' && item.body?.startsWith(marker));
+    if (found) return found;
+  }
+  return null;
+}
+
+async function upsertMarkerIssue(github, repo, marker, title, body) {
+  const existing = await findMarkerIssue(github, repo, marker);
+  const full = `${marker}\n${body}`;
+  if (existing) {
+    if (existing.body !== full) await github.rest.issues.update({ ...repo, issue_number: existing.number, body: full });
+    return existing;
+  }
+  const { data } = await github.rest.issues.create({ ...repo, title, body: full });
+  return data;
+}
+
+async function closeMarkerIssue(github, repo, marker, note) {
+  const existing = await findMarkerIssue(github, repo, marker);
+  if (!existing) return null;
+  await github.rest.issues.createComment({ ...repo, issue_number: existing.number, body: note });
+  await github.rest.issues.update({ ...repo, issue_number: existing.number, state: 'closed' });
+  return existing;
+}
+
+export async function runHealth({ github, context, core, fetchImpl = fetch }) {
+  const repo = context.repo;
+  const results = await checkHealth({ fetchImpl });
+  const degraded = results.filter((item) => !item.ok);
+  const lines = [
+    '## App Check Bot · Health Check', '',
+    degraded.length ? `**Degraded:** ${degraded.length}/${results.length} checks failing` : `**Healthy:** ${results.length}/${results.length} checks passing`, '',
+    '| Check | Result | Detail |', '| --- | --- | --- |',
+    ...results.map((item) => `| ${item.label} | ${item.ok ? '✅ Healthy' : '❌ Down'} | ${item.detail} |`)
+  ];
+  if (degraded.length) {
+    lines.push('', '### Action', '', 'Price feeds or the live site need attention. Check the failing URLs above; if all price feeds are down, the board will show stale rates until a feed recovers.');
+  }
+  const report = lines.join('\n');
+  await core.summary.addRaw(report).write();
+  try {
+    if (degraded.length) {
+      await upsertMarkerIssue(github, repo, HEALTH_MARKER, '🤖 App Check Bot — Health Alert', report);
+    } else {
+      await closeMarkerIssue(github, repo, HEALTH_MARKER, '✅ Health recovered — all checks passing. Closing this alert.');
+    }
+  } catch (error) {
+    if (error.status !== 403 && error.status !== 404) throw error;
+    core.warning('Health issue sync is unavailable. The report is in this run summary.');
+  }
+}
+
+export async function runDigest({ github, context, core, fetchImpl = fetch }) {
+  const repo = context.repo;
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const stats = {};
+  for (const workflow of ['ci.yml', 'security.yml']) {
+    const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { ...repo, workflow_id: workflow, per_page: 100 });
+    const recent = runs.filter((item) => item.created_at >= weekAgo);
+    stats[workflow] = {
+      total: recent.length,
+      passed: recent.filter((item) => item.conclusion === 'success').length,
+      failed: recent.filter((item) => needsAttention(item.conclusion)).length
+    };
+  }
+  let version = 'unknown';
+  try {
+    const { data } = await github.rest.repos.getContent({ ...repo, path: 'package.json' });
+    version = `v${JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')).version}`;
+  } catch { /* keep unknown; the digest is still useful without it */ }
+  const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: 'open', per_page: 100 });
+  // PR titles are untrusted input: list number + age only, never the title.
+  const ageDays = (pr) => Math.floor((now - new Date(pr.created_at)) / 86400000);
+  const stale = prs.filter((pr) => ageDays(pr) > 7);
+  const health = await checkHealth({ fetchImpl });
+  const healthDown = health.filter((item) => !item.ok);
+  const lines = [
+    '## App Check Bot · Weekly Digest', '',
+    `Week of ${weekAgo} → ${now.toISOString().slice(0, 10)} · Version ${version}`, '',
+    '### CI & Security (last 7 days)', '',
+    '| Workflow | Runs | Passed | Failed |', '| --- | --- | --- | --- |',
+    `| CI | ${stats['ci.yml'].total} | ${stats['ci.yml'].passed} | ${stats['ci.yml'].failed} |`,
+    `| Security | ${stats['security.yml'].total} | ${stats['security.yml'].passed} | ${stats['security.yml'].failed} |`, '',
+    '### Open pull requests', '',
+    prs.length ? prs.map((pr) => `- #${pr.number} (${ageDays(pr)}d old)`).join('\n') : 'None open.', '',
+    stale.length ? `⚠️ Stale (>7 days): ${stale.map((pr) => `#${pr.number}`).join(', ')}` : 'No stale PRs.', '',
+    '### Health snapshot', '',
+    healthDown.length ? `❌ Degraded: ${healthDown.map((item) => item.label).join(', ')}` : '✅ All price feeds and live pages healthy.', '',
+    ...health.map((item) => `- ${item.ok ? '✅' : '❌'} ${item.label} — ${item.detail}`)
+  ];
+  const report = lines.join('\n');
+  await core.summary.addRaw(report).write();
+  try {
+    await upsertMarkerIssue(github, repo, DIGEST_MARKER, '🤖 App Check Bot — Weekly Digest', report);
+  } catch (error) {
+    if (error.status !== 403 && error.status !== 404) throw error;
+    core.warning('Digest issue sync is unavailable. The report is in this run summary.');
+  }
 }

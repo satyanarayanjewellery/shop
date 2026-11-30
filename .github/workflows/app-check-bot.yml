@@ -1,26 +1,42 @@
 name: App Check Bot
-run-name: 'Report: ${{ github.event.workflow_run.name }} #${{ github.event.workflow_run.run_number }} (${{ github.event.workflow_run.conclusion }})'
+run-name: 'App Check Bot · ${{ github.event.workflow_run.name || github.event_name }}'
 on:
   workflow_run:
     workflows: [CI, Security]
     types: [completed]
+  schedule:
+    # Weekly digest: Monday 04:00 UTC (09:30 IST)
+    - cron: '0 4 * * 1'
+    # Health check: every 6 hours
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'What to run'
+        required: true
+        default: 'digest'
+        type: choice
+        options: [digest, health]
 
 permissions: {}
 
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     permissions:
       actions: read
       contents: read
+      issues: write
       pull-requests: write
     concurrency:
-      group: app-check-${{ github.event.workflow_run.workflow_id }}-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
+      group: app-check-${{ github.event.workflow_run.workflow_id || github.event_name }}
       cancel-in-progress: false
     steps:
       # workflow_run is privileged. github.sha here is the default-branch SHA,
       # NOT the SHA that triggered CI. Never load PR code, caches or artifacts.
+      # Schedule/dispatch runs execute on the default branch, so the same
+      # checkout is safe for digest and health reports.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -34,5 +50,13 @@ jobs:
           APP_CHECK_MODEL: ${{ vars.APP_CHECK_MODEL }}
         with:
           script: |
-            const { reportRun } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/app-check-bot.mjs`);
-            await reportRun({ github, context, core });
+            const bot = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/app-check-bot.mjs`);
+            if (context.eventName === 'workflow_run') {
+              await bot.reportRun({ github, context, core });
+            } else if (context.eventName === 'workflow_dispatch' && context.payload.inputs?.mode === 'health') {
+              await bot.runHealth({ github, context, core });
+            } else if (context.eventName === 'schedule' && context.payload.schedule !== '0 4 * * 1') {
+              await bot.runHealth({ github, context, core });
+            } else {
+              await bot.runDigest({ github, context, core });
+            }
