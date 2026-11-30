@@ -90,13 +90,13 @@
 
     <section id="data" aria-labelledby="data-h">
       <h2 id="data-h">2. What this app stores on your device</h2>
-      <p>Everything below lives in your browser's local storage, session storage or IndexedDB. You can clear it at any time from your browser settings, or with “Clear app data” in the app's Tools tab.</p>
+      <p>Everything below lives in your browser's local storage, session storage or IndexedDB. You can clear it at any time from your browser's site data settings.</p>
       <table>
         <thead><tr><th>Key / store</th><th>Purpose</th><th>Lifetime</th></tr></thead>
         <tbody>
           <tr><td><code>satyanarayan_last_rates_v1</code>, <code>satyanarayan_customer_rates_v1</code></td><td>Last known gold/silver board so the app opens instantly and works offline</td><td>Until cleared</td></tr>
           <tr><td><code>satyanarayan_city_v1</code></td><td>Your chosen city for the retail rate board</td><td>Until cleared</td></tr>
-          <tr><td><code>satyanarayan_saved_items_v1</code></td><td>Pieces you saved (wishlist)</td><td>Until cleared</td></tr>
+          <tr><td><code>satyanarayan-shop-wishlist-v1</code></td><td>Pieces you saved (wishlist)</td><td>Until cleared</td></tr>
           <tr><td><code>sj_lang_v1</code></td><td>Your language choice (English / Odia / Hindi)</td><td>Until cleared</td></tr>
           <tr><td><code>satyanarayan_client_errors_v1</code>, <code>satyanarayan_usage_v1</code></td><td>Local-only crash log and usage counters used by the showroom to fix faults</td><td>Ring buffer, last 50 entries</td></tr>
           <tr><td><code>aurumai_gemini_api_key</code></td><td>Only if you paste your own Gemini key for Mintu</td><td>Until you clear it</td></tr>
@@ -177,15 +177,31 @@
       if (addressLine) addressLine.textContent = shop.addressLines().join(', ');
       var links = document.getElementById('legal-contact-links');
       if (links) {
-        var parts = [];
-        var tel = shop.telHref();
-        if (tel) parts.push('<a href="' + tel + '">' + profile.phone + '</a>');
-        var mail = shop.mailtoHref('Grievance \u2014 Satyanarayan Jewellers');
-        if (mail) parts.push('<a href="' + mail + '">' + profile.email + '</a>');
-        var wa = shop.whatsappHref('Hello Satyanarayan Jewellers, I have a question about your policy.');
-        if (shop.whatsappNumber()) parts.push('<a href="' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp enquiry</a>');
-        parts.push('<a href="' + shop.mapsHref() + '" target="_blank" rel="noopener noreferrer">Directions</a>');
-        links.innerHTML = parts.join(' &middot; ');
+        links.textContent = '';
+        var items = [];
+        var addSafeLink = function (href, label, external, allowedPrefix) {
+          var cleanHref = String(href || '').trim();
+          var cleanLabel = String(label || '').trim();
+          if (!cleanHref || !cleanLabel || cleanHref.indexOf(allowedPrefix) !== 0) return;
+          var a = document.createElement('a');
+          a.setAttribute('href', cleanHref);
+          if (external) {
+            a.setAttribute('target', '_blank');
+            a.setAttribute('rel', 'noopener noreferrer');
+          }
+          a.textContent = cleanLabel;
+          items.push(a);
+        };
+        addSafeLink(shop.telHref(), profile.phone, false, 'tel:');
+        addSafeLink(shop.mailtoHref('Grievance \u2014 Satyanarayan Jewellers'), profile.email, false, 'mailto:');
+        if (shop.whatsappNumber()) {
+          addSafeLink(shop.whatsappHref('Hello Satyanarayan Jewellers, I have a question about your policy.'), 'WhatsApp enquiry', true, 'https://');
+        }
+        addSafeLink(shop.mapsHref(), 'Directions', true, 'https://');
+        for (var i = 0; i < items.length; i += 1) {
+          if (i > 0) links.appendChild(document.createTextNode(' \u00b7 '));
+          links.appendChild(items[i]);
+        }
       }
     })();
   </script>

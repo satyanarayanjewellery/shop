@@ -578,3 +578,127 @@ test('Bug Fix 7: Late FX upgrade, Spot INR 999-fineness, dynamic bill GST & pric
   const batchSrc = html.slice(batchStart, batchEnd);
   assert.ok(batchSrc.includes('manageBatch: true') && batchSrc.includes('if (!ok) break;'));
 });
+
+test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, IST timestamps, static-page hardening & SW shop-config freshness', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const adminJs = await readFile(new URL('../admin/app.js', import.meta.url), 'utf8');
+  const adminHtml = await readFile(new URL('../admin/index.html', import.meta.url), 'utf8');
+  const adminCss = await readFile(new URL('../admin/styles.css', import.meta.url), 'utf8');
+  const legalHtml = await readFile(new URL('../legal.html', import.meta.url), 'utf8');
+  const notFoundHtml = await readFile(new URL('../404.html', import.meta.url), 'utf8');
+  const rootSw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const adminSw = await readFile(new URL('../admin/sw.js', import.meta.url), 'utf8');
+
+  const storeMap = new Map();
+  const domNodes = new Map([
+    ['backup-last-export', { textContent: '' }],
+    ['backup-order-count', { textContent: '' }],
+    ['backup-draft-count', { textContent: '' }]
+  ]);
+  const { ctx } = loadAdminApi({
+    localStorage: {
+      getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+      setItem: (k, v) => { storeMap.set(k, String(v)); },
+      removeItem: (k) => { storeMap.delete(k); }
+    }
+  });
+  vm.runInContext(adminJs, ctx);
+  ctx.document = { getElementById: (id) => domNodes.get(id) || null };
+  const api = ctx.__ADMIN_PWA_API__;
+
+  // 1. Foreign GSTIN backup with non-empty orders/drafts must be rejected outright (never populate records)
+  const foreignBackup = api.validateBackupPayload({
+    gstin: '27AAAAA0000A1Z5',
+    orders: [{ id: 'ord-foreign', customerName: 'Intruder', item: 'Chain' }],
+    drafts: [{ id: 'prod-foreign', name: 'Intruder Ring', price: 50000 }]
+  });
+  assert.equal(foreignBackup.ok, false);
+  assert.equal(foreignBackup.fatal, true);
+  assert.deepEqual([...foreignBackup.orders], [], 'Foreign GSTIN backup must never yield importable orders');
+  assert.deepEqual([...foreignBackup.drafts], [], 'Foreign GSTIN backup must never yield importable drafts');
+
+  // 2. Confirm modal warnings use plain text (never raw <br>/<strong> tags in textContent) + pre-line CSS
+  assert.ok(!adminJs.includes('<br><br><strong>Warnings:</strong>'), 'openConfirm uses textContent; warnings must be plain text');
+  assert.match(adminCss, /#confirm-msg\s*\{[^}]*white-space:\s*pre-line/);
+
+  // 3. CSV exports neutralize pipe-prefixed formulas and ASCII control chars
+  const pipeCsv = api.catalogItemsToCsv([
+    { id: 'p1', name: ' |cmd', category: 'Gold', purity: '22K', weight: 1, makingPct: 10, price: 1000, note: 'ok\x00note' }
+  ]);
+  assert.match(pipeCsv, /' \|cmd/);
+  assert.ok(!pipeCsv.includes('\x00'));
+  const pipeAuditCsv = api.auditEntriesToCsv([
+    { at: '2026-11-30T06:30:00.000Z', action: '|calc', detail: 'ok', by: 'owner' }
+  ]);
+  assert.match(pipeAuditCsv, /'\|calc/);
+
+  // 4. Discounted bill share text & inline HTML show pre-discount subtotal + discount BEFORE post-discount taxable value
+  const billTotals = api.computeBillTotals({
+    includeGst: true,
+    discount: 500,
+    lines: [{ desc: '22K Ring', metal: '22K', weight: 5, ratePerGram: 9000, makingVal: 10, makingType: 'pct' }]
+  });
+  const shareTxt = api.buildBillShareText({ docType: 'GST Estimate', billNo: 'SJ-1', customerName: 'Meera' }, billTotals);
+  const discIdx = shareTxt.indexOf('Less Special Discount');
+  const taxIdx = shareTxt.indexOf('Taxable Subtotal');
+  assert.ok(discIdx > 0 && taxIdx > discIdx, 'Discount must appear before post-discount Taxable Subtotal in Admin bill share text');
+
+  const inlineBillStart = html.indexOf('    function buildInlineBillHtml(b, t) {');
+  const inlineBillEnd = html.indexOf('    function populateInlineBillPicker()', inlineBillStart);
+  assert.ok(inlineBillStart >= 0 && inlineBillEnd > inlineBillStart);
+  const { buildInlineBillHtml, buildInlineBillShareText } = vm.runInNewContext(
+    `${html.slice(inlineBillStart, inlineBillEnd)}\n({ buildInlineBillHtml, buildInlineBillShareText })`,
+    {
+      SHOP_GSTIN: '21AFNPP7926E1ZC',
+      escapeHtml: (s) => String(s ?? ''),
+      formatShopPrice: (n) => `₹${Math.round(Number(n) || 0)}`,
+      todayIstIsoInline: () => '2026-11-30'
+    }
+  );
+  const inlineHtml = buildInlineBillHtml({ docType: 'GST Estimate', billNo: 'SJ-1', customerName: 'Meera' }, billTotals);
+  assert.ok(inlineHtml.indexOf('Less Special Discount') < inlineHtml.indexOf('Taxable Value'),
+    'Inline bill HTML must display Less Special Discount before post-discount Taxable Value');
+  const inlineShare = buildInlineBillShareText({ docType: 'GST Estimate', billNo: 'SJ-1', customerName: 'Meera' }, billTotals);
+  assert.ok(inlineShare.includes('Special Discount') && inlineShare.indexOf('Special Discount') < inlineShare.indexOf('Taxable:'),
+    'Inline bill WhatsApp share text must include Special Discount before Taxable');
+
+  // 5. fmtTime formats in Asia/Kolkata (IST) regardless of host OS timezone
+  const utcMidnight = new Date('2026-11-30T00:00:00.000Z'); // 05:30:00 am IST
+  assert.match(api.fmtTime(utcMidnight), /0?5:30:00/);
+
+  // 6. Cuttack preset uses +1.5% Gold and +1.55% Silver (matching v2 statutory rates), never stale 0% Silver
+  assert.ok(adminJs.includes("$('st-silver-spread').value = '1.55'"));
+  assert.ok(adminHtml.includes('+1.5% Au · +1.55% Ag'));
+
+  // 7. Order-to-bill never silently invents 10g when order weight is 0, and backups include drafts
+  assert.ok(!adminJs.includes('weight: Number(ord.weight) || 10'), 'Admin order-to-bill must not invent 10g weight');
+  assert.ok(!html.includes('weight: Number(ord.weight) || 10'), 'Inline order-to-bill must not invent 10g weight');
+  assert.ok(html.includes('drafts,') && adminJs.includes('const base = buildBackupPayload();'), 'JSON backups in both apps must include local drafts');
+
+  // 8. Backup card renders exportedAt timestamps on devices that exported a backup
+  storeMap.set('satyanarayan_admin_backup_meta_v1', JSON.stringify({
+    exportedAt: '2026-11-30T08:00:00.000Z',
+    orders: 4,
+    drafts: 2
+  }));
+  api.renderBackupCard();
+  assert.match(domNodes.get('backup-last-export').textContent, /^Exported .* \(4 orders, 2 drafts\)$/);
+
+  // 9. publishItemToGitHub strips leading non-alphanumerics so media paths always pass sanitizeCatalogMediaUrl
+  assert.ok(html.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
+  assert.ok(adminJs.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
+
+  // 10. Static pages & storefront security: renderShopContact escapes hours, sendBeacon checks HTTPS/same-origin, legal.html avoids innerHTML, 404.html has CSP & valid #tools deep link
+  assert.ok(html.includes('<dt>${escapeHtml(dayLabel)}</dt><dd>${escapeHtml(value)}</dd>'));
+  assert.ok(html.includes("parsed.origin !== window.location.origin && parsed.protocol !== 'https:'"));
+  assert.ok(!legalHtml.includes('links.innerHTML ='), 'legal.html must construct contact links via safe DOM nodes instead of innerHTML');
+  assert.ok(notFoundHtml.includes('http-equiv="Content-Security-Policy"'));
+  assert.ok(notFoundHtml.includes('name="referrer" content="strict-origin-when-cross-origin"'));
+  assert.ok(notFoundHtml.includes('href="/shop/#tools"'), '404.html tools button must deep-link to #tools');
+  assert.ok(!notFoundHtml.includes('#6E5B60'), '404.html footer text must meet WCAG AA contrast');
+
+  // 11. Both Service Workers fetch shop-config.js network-first with precache offline fallback
+  assert.match(rootSw, /url\.pathname\.endsWith\('\/shop-config\.js'\)/);
+  assert.match(adminSw, /url\.pathname\.endsWith\('\/shop-config\.js'\)/);
+});
+

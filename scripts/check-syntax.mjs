@@ -28,7 +28,7 @@ export function checkHtml(html, filename) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-  for (const file of ['index.html', 'admin/index.html']) checkHtml(read(file), file);
+  for (const file of ['index.html', 'admin/index.html', 'legal.html', 'offline.html', '404.html']) checkHtml(read(file), file);
   for (const file of ['shop-config.js', 'sw.js', 'admin/app.js', 'admin/sw.js']) new Script(read(file), { filename: file });
   for (const file of ['manifest.webmanifest', 'admin/manifest.webmanifest', 'catalog/products.json', 'catalog/statutory-rates.json']) {
     parseJson(read(file), file);

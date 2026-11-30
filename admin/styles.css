@@ -949,6 +949,9 @@ img, svg { display: block; max-width: 100%; }
   padding: 1.25rem;
   box-shadow: 0 28px 65px rgba(0, 0, 0, 0.9);
 }
+#confirm-msg {
+  white-space: pre-line;
+}
 .lightbox-stage {
   background: #050304;
   border-radius: 0.75rem;

@@ -80,6 +80,12 @@ test('startShopStaticServer serves Customer & Admin PWAs and blocks path travers
 
     const traversalRes = await fetch(`${server.baseUrl}/../package.json`);
     assert.equal(traversalRes.status, 404);
+
+    const badUriRes = await fetch(`${server.baseUrl}/%E0%A4%A`);
+    assert.equal(badUriRes.status, 400, 'Malformed percent-encoding must return 400 instead of throwing URIError');
+
+    const legalRes = await fetch(`${server.baseUrl}/legal.html`);
+    assert.equal(legalRes.status, 200);
   } finally {
     await server.close();
   }
