@@ -1,0 +1,559 @@
+// Site & Asset Audit Bot:
+// 1. Verifies all local assets, PWA icons/shortcuts, Service Worker SHELL precaches,
+//    catalog media paths, and documentation relative links exist on disk.
+// 2. Runs a real-browser headless Chrome audit against /shop/ and /shop/admin/
+//    (when Chrome is available or REQUIRE_BROWSER=1) checking runtime exceptions,
+//    PWA DOM hooks, and broken local images.
+// 3. Checks pinned CLI tools in security.yml (e.g. gitleaks) against upstream releases.
+
+import { appendFileSync, closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const MIME_TYPES = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.js', 'application/javascript; charset=utf-8'],
+  ['.mjs', 'application/javascript; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'],
+  ['.webmanifest', 'application/manifest+json; charset=utf-8'],
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.webp', 'image/webp'],
+  ['.svg', 'image/svg+xml'],
+  ['.ico', 'image/x-icon']
+]);
+
+function isLocalRef(ref) {
+  const value = String(ref || '').trim();
+  if (!value) return false;
+  if (
+    value.startsWith('#') ||
+    value.startsWith('http://') ||
+    value.startsWith('https://') ||
+    value.startsWith('data:') ||
+    value.startsWith('blob:') ||
+    value.startsWith('mailto:') ||
+    value.startsWith('tel:') ||
+    value.startsWith('//') ||
+    value.includes('${')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function resolveLocalAsset(rootDir, baseDir, ref) {
+  const clean = String(ref || '').split('#')[0].split('?')[0].trim();
+  if (!clean) return null;
+  const resolved = clean.startsWith('/shop/')
+    ? path.resolve(rootDir, clean.slice('/shop/'.length))
+    : clean.startsWith('/')
+      ? path.resolve(rootDir, clean.slice(1))
+      : path.resolve(baseDir, clean);
+  const rootPrefix = rootDir.endsWith(path.sep) ? rootDir : `${rootDir}${path.sep}`;
+  if (resolved !== rootDir && !resolved.startsWith(rootPrefix)) return null;
+  return resolved;
+}
+
+export function auditRepoAssets(rootDir) {
+  const missing = [];
+  const checked = [];
+
+  const verify = (sourceLabel, baseDir, ref) => {
+    if (!isLocalRef(ref)) return;
+    const target = resolveLocalAsset(rootDir, baseDir, ref);
+    checked.push({ source: sourceLabel, ref });
+    if (!target || !existsSync(target)) {
+      missing.push({ source: sourceLabel, ref });
+    }
+  };
+
+  // 1. Manifests (icons + shortcuts)
+  for (const manifestRel of ['manifest.webmanifest', 'admin/manifest.webmanifest']) {
+    const abs = path.join(rootDir, manifestRel);
+    if (!existsSync(abs)) {
+      missing.push({ source: manifestRel, ref: manifestRel });
+      continue;
+    }
+    const baseDir = path.dirname(abs);
+    const data = JSON.parse(readFileSync(abs, 'utf8'));
+    for (const icon of data.icons || []) {
+      verify(`${manifestRel} (icon)`, baseDir, icon.src);
+    }
+    for (const sc of data.shortcuts || []) {
+      verify(`${manifestRel} (shortcut)`, baseDir, sc.url);
+      for (const icon of sc.icons || []) {
+        verify(`${manifestRel} (shortcut icon)`, baseDir, icon.src);
+      }
+    }
+  }
+
+  // 2. Service Worker SHELL precache entries
+  for (const swRel of ['sw.js', 'admin/sw.js']) {
+    const abs = path.join(rootDir, swRel);
+    if (!existsSync(abs)) {
+      missing.push({ source: swRel, ref: swRel });
+      continue;
+    }
+    const baseDir = path.dirname(abs);
+    const src = readFileSync(abs, 'utf8');
+    const shellMatch = src.match(/const SHELL = \[([\s\S]*?)\];/);
+    if (shellMatch) {
+      for (const item of shellMatch[1].matchAll(/'([^']+)'|"([^"]+)"/g)) {
+        verify(`${swRel} (SHELL)`, baseDir, item[1] || item[2]);
+      }
+    }
+  }
+
+  // 3. HTML local script/link/img assets
+  for (const htmlRel of ['index.html', 'admin/index.html']) {
+    const abs = path.join(rootDir, htmlRel);
+    const baseDir = path.dirname(abs);
+    const html = readFileSync(abs, 'utf8');
+    for (const match of html.matchAll(/<(?:script|img|link)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi)) {
+      verify(htmlRel, baseDir, match[1]);
+    }
+  }
+
+  // 4. Catalog media paths
+  const catalogPath = path.join(rootDir, 'catalog', 'products.json');
+  if (existsSync(catalogPath)) {
+    const products = JSON.parse(readFileSync(catalogPath, 'utf8'));
+    if (Array.isArray(products)) {
+      for (const item of products) {
+        if (typeof item?.image === 'string') verify('catalog/products.json', rootDir, item.image);
+        if (Array.isArray(item?.media)) {
+          for (const media of item.media) {
+            if (typeof media === 'string') verify('catalog/products.json', rootDir, media);
+            else if (typeof media?.src === 'string') verify('catalog/products.json', rootDir, media.src);
+          }
+        }
+      }
+    }
+  }
+
+  // 5. Documentation relative links
+  for (const docRel of ['AGENTS.md', 'SECURITY_TESTING.md']) {
+    const abs = path.join(rootDir, docRel);
+    if (!existsSync(abs)) continue;
+    const baseDir = path.dirname(abs);
+    const md = readFileSync(abs, 'utf8');
+    for (const match of md.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+      verify(docRel, baseDir, match[1]);
+    }
+  }
+
+  return { ok: missing.length === 0, checkedCount: checked.length, missing };
+}
+
+export function extractGitleaksVersion(securityWorkflowText) {
+  const match = String(securityWorkflowText || '').match(/gitleaks\/releases\/download\/(v\d+\.\d+\.\d+)\//);
+  return match ? match[1] : null;
+}
+
+export async function checkPinnedBinaryUpdates({ rootDir, fetchImpl = fetch }) {
+  const secPath = path.join(rootDir, '.github', 'workflows', 'security.yml');
+  const current = extractGitleaksVersion(readFileSync(secPath, 'utf8'));
+  if (!current) return { tool: 'gitleaks', current: null, latest: null, upToDate: true, status: 'not-found' };
+  try {
+    const res = await fetchImpl('https://api.github.com/repos/gitleaks/gitleaks/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'shop-site-audit-bot' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) {
+      return { tool: 'gitleaks', current, latest: null, upToDate: true, status: `http-${Number(res.status)}` };
+    }
+    const json = await res.json();
+    const semver = typeof json?.tag_name === 'string' ? json.tag_name.trim().match(/^v(\d+)\.(\d+)\.(\d+)$/) : null;
+    const latest = semver ? `v${Number(semver[1])}.${Number(semver[2])}.${Number(semver[3])}` : null;
+    return {
+      tool: 'gitleaks',
+      current,
+      latest,
+      upToDate: !latest || latest === current,
+      status: !latest ? 'unknown' : latest === current ? 'up-to-date' : 'update-available'
+    };
+  } catch {
+    return { tool: 'gitleaks', current, latest: null, upToDate: true, status: 'unreachable' };
+  }
+}
+
+export function findChromeBinary(env = process.env) {
+  const candidates = [
+    env.CHROME_BIN,
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  ].filter(Boolean);
+  return candidates.find((candidate) => existsSync(candidate)) || null;
+}
+
+function readLocalFileAtomic(target) {
+  let fd;
+  try {
+    fd = openSync(target, 'r');
+    const st = fstatSync(fd);
+    if (!st.isFile()) return null;
+    return readFileSync(fd);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch {}
+    }
+  }
+}
+
+export function startShopStaticServer(rootDir) {
+  return new Promise((resolve, reject) => {
+    const server = createServer((req, res) => {
+      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+      let pathname = decodeURIComponent(reqUrl.pathname);
+      if (pathname === '/shop' || pathname === '/shop/') pathname = '/shop/index.html';
+      if (pathname === '/shop/admin' || pathname === '/shop/admin/') pathname = '/shop/admin/index.html';
+      if (!pathname.startsWith('/shop/')) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const rel = pathname.slice('/shop/'.length);
+      const target = path.resolve(rootDir, rel);
+      const rootPrefix = rootDir.endsWith(path.sep) ? rootDir : `${rootDir}${path.sep}`;
+      if (target !== rootDir && !target.startsWith(rootPrefix)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+      const content = readLocalFileAtomic(target);
+      if (!content) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(target).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME_TYPES.get(ext) || 'application/octet-stream' });
+      res.end(content);
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({
+        baseUrl: `http://127.0.0.1:${addr.port}/shop`,
+        close: () => {
+          server.closeAllConnections?.();
+          let timer;
+          return Promise.race([
+            new Promise((done) => server.close(() => { clearTimeout(timer); done(); })),
+            new Promise((done) => { timer = setTimeout(done, 1000); timer.unref?.(); })
+          ]);
+        }
+      });
+    });
+  });
+}
+
+async function createCdpClient(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  await Promise.race([
+    new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('CDP WebSocket open timeout')), 10000))
+  ]);
+  let seq = 0;
+  const pending = new Map();
+  const listeners = new Map();
+  const failPending = (reason) => {
+    for (const [id, entry] of pending.entries()) {
+      clearTimeout(entry.timer);
+      pending.delete(id);
+      entry.reject(new Error(reason));
+    }
+  };
+  ws.addEventListener('close', (ev) => {
+    failPending(`CDP WebSocket closed (code=${ev.code}, reason=${ev.reason || 'none'})`);
+  });
+  ws.addEventListener('error', () => {
+    failPending('CDP WebSocket error');
+  });
+  ws.addEventListener('message', (event) => {
+    const msg = JSON.parse(String(event.data));
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject, timer } = pending.get(msg.id);
+      clearTimeout(timer);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || 'CDP error'));
+      else resolve(msg.result);
+    } else if (msg.method && listeners.has(msg.method)) {
+      for (const fn of listeners.get(msg.method)) fn(msg.params, msg.sessionId);
+    }
+  });
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`CDP timeout on ${method}`));
+    }, 25000);
+    pending.set(id, { resolve, reject, timer });
+    const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
+    ws.send(JSON.stringify(payload));
+  });
+  const on = (method, fn) => {
+    if (!listeners.has(method)) listeners.set(method, new Set());
+    listeners.get(method).add(fn);
+    return () => listeners.get(method)?.delete(fn);
+  };
+  return { send, on, close: () => { try { ws.close(); } catch {} } };
+}
+
+export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(), requireBrowser = false } = {}) {
+  if (!chromeBin) {
+    if (requireBrowser) {
+      throw new Error('Chrome binary not found while REQUIRE_BROWSER is enabled.');
+    }
+    return { available: false, ok: true, pages: [] };
+  }
+
+  const server = await startShopStaticServer(rootDir);
+  const profileDir = mkdtempSync(path.join(tmpdir(), 'shop-chrome-'));
+  const t0 = Date.now();
+  const trace = [];
+  const mark = (step) => trace.push(`${Date.now() - t0}ms:${step}`);
+  let child;
+  let cdp;
+
+  let stderrBuf = '';
+  try {
+    const devToolsPortPath = path.join(profileDir, 'DevToolsActivePort');
+    const wsUrl = await new Promise((resolve, reject) => {
+      child = spawn(chromeBin, [
+        '--headless=new',
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-gpu',
+        '--disable-dev-shm-usage',
+        '--disable-background-timer-throttling',
+        '--disable-renderer-backgrounding',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-ipc-flooding-protection',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--mute-audio',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${profileDir}`,
+        'about:blank'
+      ], {
+        stdio: ['ignore', 'ignore', 'pipe'],
+        detached: process.platform !== 'win32',
+        env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: '/dev/null' }
+      });
+
+      let settled = false;
+      const done = (fn, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        clearInterval(portPoller);
+        fn(val);
+      };
+      const timer = setTimeout(() => {
+        done(reject, new Error(`Timed out waiting for headless Chrome DevTools. stderr: ${stderrBuf.slice(-400)}`));
+      }, 15000);
+      const portPoller = setInterval(() => {
+        if (!existsSync(devToolsPortPath)) return;
+        try {
+          const [port, wsPath] = readFileSync(devToolsPortPath, 'utf8').trim().split(/\r?\n/);
+          if (port && wsPath) done(resolve, `ws://127.0.0.1:${port}${wsPath}`);
+        } catch {}
+      }, 150);
+      child.stderr.on('data', (chunk) => {
+        stderrBuf += chunk.toString('utf8');
+        const match = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (match) done(resolve, match[1]);
+      });
+      child.once('exit', (code) => {
+        done(reject, new Error(`Chrome exited prematurely (${code}). stderr: ${stderrBuf.slice(-400)}`));
+      });
+    });
+    mark('chrome-ws-ready');
+
+    cdp = await createCdpClient(wsUrl);
+    mark('browser-cdp-connected');
+    const { port } = new URL(wsUrl);
+    const pages = [];
+    const targets = [
+      { id: 'customer', label: 'Customer Storefront', url: `${server.baseUrl}/` },
+      { id: 'admin', label: 'Admin Desk PWA', url: `${server.baseUrl}/admin/` }
+    ];
+
+    for (const target of targets) {
+      mark(`${target.id}-create`);
+      const { targetId } = await cdp.send('Target.createTarget', { url: target.url });
+      await cdp.send('Target.activateTarget', { targetId }).catch(() => {});
+      mark(`${target.id}-connect`);
+      const pageCdp = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
+      mark(`${target.id}-connected`);
+      const exceptions = [];
+
+      const offException = pageCdp.on('Runtime.exceptionThrown', (params) => {
+        const text = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'Uncaught exception';
+        exceptions.push(text);
+      });
+      const offCrash = pageCdp.on('Inspector.targetCrashed', () => {
+        mark(`${target.id}-crashed`);
+        exceptions.push('Renderer target crashed');
+      });
+
+      try {
+        await pageCdp.send('Runtime.enable');
+        mark(`${target.id}-enabled`);
+
+        let evalRes;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          try {
+            evalRes = await pageCdp.send('Runtime.evaluate', {
+              expression: `(async () => {
+                const end = Date.now() + 12000;
+                while (document.readyState === 'loading' && Date.now() < end) {
+                  await new Promise(r => setTimeout(r, 100));
+                }
+                await new Promise(r => setTimeout(r, 250));
+                return JSON.stringify({
+                  readyState: document.readyState,
+                  title: document.title,
+                  lang: document.documentElement.lang || '',
+                  hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
+                  hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
+                  brokenLocalImages: [...document.images]
+                    .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
+                    .map(img => img.getAttribute('src'))
+                });
+              })()`,
+              awaitPromise: true,
+              returnByValue: true
+            });
+            break;
+          } catch (evalErr) {
+            if (attempt < 5 && /navigated or closed|context was destroyed|Cannot find context/i.test(evalErr?.message || '')) {
+              await new Promise((res) => setTimeout(res, 150));
+              continue;
+            }
+            throw evalErr;
+          }
+        }
+        mark(`${target.id}-evaluated`);
+
+        const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
+        const ok = exceptions.length === 0
+          && Boolean(metrics.title)
+          && Boolean(metrics.hasManifest)
+          && Boolean(metrics.hasViewport)
+          && Array.isArray(metrics.brokenLocalImages)
+          && metrics.brokenLocalImages.length === 0;
+
+        pages.push({ id: target.id, label: target.label, ok, exceptions, ...metrics });
+      } finally {
+        offException();
+        offCrash();
+        pageCdp.close();
+        await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
+      }
+    }
+
+    return { available: true, ok: pages.every((p) => p.ok), pages };
+  } catch (err) {
+    return {
+      available: true,
+      ok: false,
+      error: `${err?.message || String(err)} [trace: ${trace.join(' -> ')}] [stderr: ${stderrBuf.slice(-250).replace(/\s+/g, ' ')}]`,
+      pages: []
+    };
+  } finally {
+    try { cdp?.close(); } catch {}
+    try { child?.stderr?.destroy(); } catch {}
+    if (child?.pid) {
+      try {
+        if (process.platform !== 'win32') process.kill(-child.pid, 'SIGKILL');
+        else child.kill('SIGKILL');
+      } catch {}
+    }
+    await server.close();
+    rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrowser = false, fetchImpl = fetch } = {}) {
+  const assets = auditRepoAssets(rootDir);
+  const browser = enableBrowser
+    ? await runBrowserAudit(rootDir, { requireBrowser })
+    : { available: false, ok: true, pages: [] };
+  const binaryCheck = await checkPinnedBinaryUpdates({ rootDir, fetchImpl });
+
+  const lines = [
+    '## Site & Asset Audit Bot', '',
+    `- **Local Asset & Link Integrity:** ${assets.ok ? `✅ Passed (${assets.checkedCount} refs checked)` : `❌ ${assets.missing.length} missing ref(s)`}`
+  ];
+  if (!assets.ok) {
+    lines.push('', ...assets.missing.map((m) => `  - Missing \`${m.ref}\` referenced by \`${m.source}\``));
+  }
+  if (browser.available) {
+    if (browser.error) {
+      lines.push('', `- **Headless Browser Check:** ❌ ${browser.error}`);
+    } else {
+      lines.push('', '### Headless Browser PWA Smoke Check', '', '| Surface | Result | Title | Manifest | Broken Local Images | JS Exceptions |', '| --- | --- | --- | --- | --- | --- |');
+      for (const page of browser.pages) {
+        lines.push(`| ${page.label} | ${page.ok ? '✅ Passed' : '❌ Failed'} | ${page.title || '_none_'} | ${page.hasManifest ? 'Yes' : 'No'} | ${page.brokenLocalImages?.length ?? 0} | ${page.exceptions.length} |`);
+        for (const err of page.exceptions || []) {
+          lines.push(`  - Exception on ${page.label}: \`${String(err).split('\n')[0].slice(0, 200)}\``);
+        }
+      }
+    }
+  } else {
+    lines.push('- **Headless Browser Check:** Skipped (disabled or Chrome binary not installed)');
+  }
+  lines.push(
+    '',
+    `- **Pinned Tooling Check (\`gitleaks\`):** \`${binaryCheck.current || 'unknown'}\` (${binaryCheck.upToDate ? 'up to date' : '⚠️ update available in upstream releases'})`
+  );
+
+  return {
+    ok: assets.ok && browser.ok,
+    assets,
+    browser,
+    binaryCheck,
+    summaryMarkdown: lines.join('\n')
+  };
+}
+
+const isDirectExecution = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectExecution) {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const requireBrowser = process.env.REQUIRE_BROWSER === '1';
+  const result = await runSiteAudit({ rootDir, requireBrowser });
+  console.log(result.summaryMarkdown);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
+  }
+  if (!result.ok) {
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      if (!result.assets.ok) {
+        console.log(`::error::Asset integrity failed: ${result.assets.missing.map((m) => `${m.source}->${m.ref}`).join(', ')}`);
+      }
+      if (!result.browser.ok) {
+        const msg = result.browser.error || result.browser.pages
+          .filter((p) => !p.ok)
+          .map((p) => `${p.id}:title=${Boolean(p.title)},manifest=${Boolean(p.hasManifest)},viewport=${Boolean(p.hasViewport)},broken=${(p.brokenLocalImages || []).join(',')},ex=${(p.exceptions || []).join('; ')}`)
+          .join(' | ');
+        console.log(`::error::Browser audit failed: ${msg.replace(/\r?\n/g, ' ').slice(0, 800)}`);
+      }
+    }
+    process.exitCode = 1;
+  }
+}

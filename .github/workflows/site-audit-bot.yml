@@ -1,0 +1,31 @@
+name: Site & Asset Audit Bot
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Every Monday 03:45 UTC (09:15 IST)
+    - cron: '45 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  audit:
+    name: Asset integrity & headless PWA audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Run Site & Asset Audit Bot
+        env:
+          REQUIRE_BROWSER: '1'
+        run: node .github/scripts/site-audit-bot.mjs
