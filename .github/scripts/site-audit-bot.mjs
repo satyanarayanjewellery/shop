@@ -489,6 +489,18 @@ if (isDirectExecution) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
   }
   if (!result.ok) {
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      if (!result.assets.ok) {
+        console.log(`::error::Asset integrity failed: ${result.assets.missing.map((m) => `${m.source}->${m.ref}`).join(', ')}`);
+      }
+      if (!result.browser.ok) {
+        const msg = result.browser.error || result.browser.pages
+          .filter((p) => !p.ok)
+          .map((p) => `${p.id}:title=${Boolean(p.title)},manifest=${Boolean(p.hasManifest)},viewport=${Boolean(p.hasViewport)},broken=${(p.brokenLocalImages || []).join(',')},ex=${(p.exceptions || []).join('; ')}`)
+          .join(' | ');
+        console.log(`::error::Browser audit failed: ${msg.replace(/\r?\n/g, ' ').slice(0, 800)}`);
+      }
+    }
     process.exitCode = 1;
   }
 }
