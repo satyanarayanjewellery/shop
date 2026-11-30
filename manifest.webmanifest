@@ -9,11 +9,92 @@
   "orientation": "portrait",
   "background_color": "#090607",
   "theme_color": "#090607",
-  "categories": ["finance", "shopping"],
+  "categories": [
+    "shopping",
+    "finance",
+    "business"
+  ],
   "lang": "en-IN",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Live Gold & Silver Rates",
+      "short_name": "Rates",
+      "description": "Cuttack retail board, ex-GST and incl. 3% GST",
+      "url": "./index.html#rates",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Jewellery Collection",
+      "short_name": "Shop",
+      "description": "Hallmarked gold, silver and diamond pieces",
+      "url": "./index.html#shop",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Bullion Charts",
+      "short_name": "Charts",
+      "description": "All-time gold vs silver growth charts",
+      "url": "./index.html#charts",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Calculator & Exchange",
+      "short_name": "Tools",
+      "description": "Jewellery calculator and old gold exchange",
+      "url": "./index.html#tools",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

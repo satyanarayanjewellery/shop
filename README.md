@@ -15,14 +15,19 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Customer storefront — live rates board, charts, tools, catalogue, news & Mintu |
-| `admin/` | Admin Desk PWA — counter billing, inventory, upload studio, accuracy & statutory settings |
+| `index.html` | Customer storefront — live rates board, charts, tools, catalogue, news, Mintu, showroom contact & language switch |
+| `shop-config.js` | **Shop profile** — the single editable source for phone, WhatsApp, email, address, hours & languages |
+| `legal.html` | Privacy policy, terms of use, pricing, returns/exchange, shipping and grievance contact |
+| `offline.html` | Dedicated offline shell used when a navigation fails with no network |
+| `admin/` | Admin Desk PWA — counter billing, inventory, upload studio, audit log, backup restore, accuracy & statutory settings |
 | `catalog/products.json` | Published jewellery catalogue manifest (managed from the Admin Upload Studio) |
+| `catalog/media/` | Published jewellery photos/videos referenced by the catalogue |
+| `.well-known/security.txt` | RFC 9116 vulnerability-disclosure contact |
 | `catalog/statutory-rates.json` | Data-driven import duty, GST & Cuttack retail board spread — editable without a code change |
 | `sw.js`, `admin/sw.js` | Offline app-shell service workers (isolated scopes & cache namespaces) |
 | `manifest.webmanifest`, `admin/manifest.webmanifest` | PWA manifests (two disjoint apps) |
 | `scripts/` | Version bumper & syntax checker |
-| `test/` | Node test suite (`node --test`, 120+ tests) |
+| `test/` | Node test suite (`node --test`, 160+ tests) |
 | `.github/` | CI, security, release & audit automation |
 | `AGENTS.md` | Repository guidelines, incl. the mandatory `+1` version rule |
 | `SECURITY_TESTING.md` | Security testing notes & procedures |
@@ -38,7 +43,46 @@ the Mintu chat assistant. Fully installable and usable offline as a PWA.
 **Admin desk** — counter billing & GST bill slips, smart inventory with auto-pricing,
 order book with advance rate-locks, photo/video upload studio, exchange comparison
 against 100+ bullion markets, market accuracy & price parity calibration, statutory
-duty & GST editor, showroom QR price tags, and daily rate broadcast.
+duty & GST editor, showroom QR price tags, and daily rate broadcast. Operations extras:
+low-stock alerts with a printable inventory sheet, a device-local audit log of every
+publish/delete/reprice/restore, JSON backup **restore**, and on-device customer crash/usage
+diagnostics (LCP & CLS).
+
+**Contact, trust & accessibility** — showroom card with live open/closed status in IST,
+opening-hours table, directions, call/WhatsApp/email actions (rendered only when the
+number is published), privacy & terms pages, English / ଓଡ଼ିଆ / हिन्दी language switch,
+deep-linkable views (`#shop`, `#charts`, `#news`, `#tools`) and four PWA shortcuts.
+
+> **Catalogue note:** `catalog/products.json` ships with clearly-flagged sample pieces
+> (`"sample": true`) and AI-generated product photography so the shop grid is never empty.
+> Replace them from the Admin Upload Studio; the `sample` flag makes them easy to find.
+
+## Shop profile (`shop-config.js`)
+
+Every contact detail lives in one file so no phone number is ever hardcoded in either PWA:
+
+```js
+whatsapp: '',                       // TODO 10-digit mobile that receives enquiries
+phone: '',                          // TODO display/callable number
+email: '',                          // TODO enquiry mailbox
+address: { street: '', locality: 'Cuttack', region: 'Odisha', postalCode: '', country: 'IN' },
+geo: null,                          // TODO { lat, lng } for an exact map pin
+hours: [ /* 0 = Sunday … 6 = Saturday */ ]
+```
+
+Fill a value in and it flows automatically to: the customer contact card, opening-hours
+table and open/closed pill, WhatsApp enquiry messages from product cards, `tel:`/`mailto:`
+actions, the `JewelryStore` JSON-LD (telephone, e-mail, hours, map), the legal-page contact
+block, and the Admin *Shop Profile* completeness check. Until a value is set the UI hides the
+action rather than showing a broken or invented number.
+
+## Privacy & data
+
+The app has no accounts, no cookies and no third-party analytics. Wishlist, language, saved
+rates and a 50-entry local crash log stay in `localStorage`; the storefront's diagnostics are
+readable from the Admin desk (Tools & Rules → PWA & Security) and are never uploaded unless a
+`analyticsEndpoint` is explicitly set in `shop-config.js`. Full disclosure lives at
+[`legal.html`](legal.html).
 
 ## Architecture
 
@@ -71,6 +115,13 @@ npm test              # full test suite (pricing math, PWAs, security, bots, ver
 npm run check         # version sync + syntax + full suite (what CI runs)
 npm run test:security # security & session regression suites only
 ```
+
+## What is intentionally out of scope
+
+This is a static GitHub Pages app, so it has no server-side cart, payment gateway, customer
+accounts or cross-device sync. Orders are captured at the counter / on WhatsApp and billed in
+the Admin desk; an online payment flow would need a backend (and PCI-compliant handling) and is
+deliberately not faked here.
 
 ## Releases & versioning
 

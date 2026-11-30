@@ -5,5 +5,7 @@ User-agent: *
 Allow: /
 # The Admin Desk PWA is private and noindex; keep it out of crawls.
 Disallow: /shop/admin/
+# Machine-readable security contact (RFC 9116) is public.
+Allow: /shop/.well-known/security.txt
 
 Sitemap: https://satyanarayanjewellery.github.io/shop/sitemap.xml

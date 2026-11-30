@@ -51,7 +51,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <p class="auth-eyebrow">Private Admin App</p>
-            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
+            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
           </div>
           <h1 id="auth-title" class="auth-title">Satyanarayan Jewellers</h1>
           <p class="auth-sub">Cuttack · GSTIN 21AFNPP7926E1ZC</p>
@@ -113,7 +113,7 @@
 
       <div class="auth-version-row">
         <span>SJ Admin Desk</span>
-        <span data-admin-version class="mono">v1.0.18 Beta</span>
+        <span data-admin-version class="mono">v1.0.19 Beta</span>
       </div>
     </div>
   </section>
@@ -131,7 +131,7 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
@@ -437,6 +437,41 @@
       <!-- VIEW 2: JEWELLERY CATALOGUE & UPLOAD STUDIO                       -->
       <!-- ================================================================= -->
       <section id="view-catalog" class="view hidden" aria-label="Jewellery Catalogue Studio">
+        <div id="inventory-health-card" class="card no-print" style="border-color:rgba(212,175,55,0.26);">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Inventory Health &amp; Low-Stock Alerts</h2>
+              <p id="inventory-health-sub" class="section-sub">Live counts refresh whenever the catalogue reloads.</p>
+            </div>
+            <div class="actions-row">
+              <button id="btn-print-inventory" type="button" class="btn btn-ghost btn-sm">Print Inventory Sheet</button>
+              <button id="btn-export-lowstock" type="button" class="btn btn-ghost btn-sm">Export Low Stock CSV</button>
+            </div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">In Stock</span>
+              <span id="inv-kpi-instock" class="kpi-val tabular">0</span>
+              <span class="kpi-sub">Ready at the counter</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Low Stock</span>
+              <span id="inv-kpi-low" class="kpi-val tabular">0</span>
+              <span class="kpi-sub">≤ 2 pieces left</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Made to Order</span>
+              <span id="inv-kpi-mto" class="kpi-val tabular">0</span>
+              <span class="kpi-sub">Awaiting making</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Sold Out</span>
+              <span id="inv-kpi-out" class="kpi-val tabular">0</span>
+              <span class="kpi-sub">Hidden as unavailable</span>
+            </div>
+          </div>
+          <div id="inventory-lowstock-list" class="info-box" style="margin-top:0.7rem;"></div>
+        </div>
         <div class="card" style="border-color:rgba(212,175,55,0.34);">
           <div class="section-head">
             <div>
@@ -516,6 +551,10 @@
                   <option value="made_to_order">Made to Order</option>
                   <option value="sold_out">Sold Out</option>
                 </select>
+              </label>
+              <label class="field md-span-1">
+                <span class="field-label">Pieces in stock</span>
+                <input id="f-stock-qty" class="input tabular" type="number" min="0" step="1" placeholder="0" />
               </label>
               <label class="field span-2 md-span-4">
                 <span class="field-label">Short Note</span>
@@ -1177,7 +1216,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.18 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.19 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1189,13 +1228,67 @@
                 <button id="btn-sec-disconnect" type="button" class="btn btn-red btn-sm">Disconnect Token</button>
               </div>
             </div>
+
+            <div id="shop-profile-card" class="card">
+              <h3 class="section-title" style="margin-bottom:0.2rem;">Shop Profile (Contact &amp; Hours)</h3>
+              <p class="section-sub" style="margin-bottom:0.85rem;">Phone, WhatsApp, email, address and opening hours are published from a single file.</p>
+              <div class="info-box" style="margin-bottom:0.85rem;">
+                <p><strong>Source of truth:</strong> <span class="mono">shop-config.js</span> (repository root)</p>
+                <p style="margin-top:0.25rem;"><strong>Status:</strong> <span id="shop-profile-status">Checking…</span></p>
+                <p style="margin-top:0.25rem;"><strong>Customer contact card:</strong> <span id="shop-profile-hours">—</span></p>
+              </div>
+              <ul id="shop-profile-missing" class="pwa-steps" aria-live="polite"></ul>
+              <div class="actions-row" style="margin-top:0.6rem;">
+                <button id="btn-open-customer-shop" type="button" class="btn btn-gold-outline btn-sm">Preview Customer Contact Card</button>
+                <button id="btn-refresh-profile" type="button" class="btn btn-ghost btn-sm">Re-check Profile</button>
+              </div>
+            </div>
+
+            <div id="backup-restore-card" class="card">
+              <h3 class="section-title" style="margin-bottom:0.2rem;">Backup, Restore &amp; Import</h3>
+              <p class="section-sub" style="margin-bottom:0.85rem;">Restore orders and local drafts from a JSON backup. Published items stay in the repository and are never overwritten by an import.</p>
+              <div class="info-box" style="margin-bottom:0.85rem;">
+                <p><strong>Last export:</strong> <span id="backup-last-export">Never on this device</span></p>
+                <p style="margin-top:0.25rem;"><strong>Orders in book:</strong> <span id="backup-order-count" class="tabular">0</span> · <strong>Local drafts:</strong> <span id="backup-draft-count" class="tabular">0</span></p>
+              </div>
+              <input id="import-backup-input" type="file" accept="application/json,.json" class="hidden" />
+              <div class="actions-row">
+                <button id="btn-import-backup" type="button" class="btn btn-gold btn-sm">Restore from Backup JSON</button>
+                <button id="btn-export-backup-here" type="button" class="btn btn-ghost btn-sm">Download Fresh Backup</button>
+              </div>
+              <p id="import-backup-status" class="section-sub" style="margin-top:0.6rem;" role="status" aria-live="polite">No backup imported in this session.</p>
+            </div>
+
+            <div id="audit-log-card" class="card">
+              <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Audit Log</h3>
+              <p class="section-sub" style="margin-bottom:0.85rem;">Every publish, delete, reprice, bill and restore is stamped on this device (last 200 actions).</p>
+              <div id="audit-log-list" class="info-box" style="max-height:15rem;overflow:auto;"></div>
+              <div class="actions-row" style="margin-top:0.6rem;">
+                <button id="btn-export-audit" type="button" class="btn btn-ghost btn-sm">Export Audit CSV</button>
+                <button id="btn-clear-audit" type="button" class="btn btn-ghost btn-sm">Clear Audit Log</button>
+              </div>
+            </div>
+
+            <div id="client-diagnostics-card" class="card">
+              <h3 class="section-title" style="margin-bottom:0.2rem;">Customer App Diagnostics</h3>
+              <p class="section-sub" style="margin-bottom:0.85rem;">Crash reports and usage counters recorded on this device by the customer price desk.</p>
+              <div class="info-box" style="margin-bottom:0.75rem;">
+                <p><strong>Local usage:</strong> <span id="diag-usage">No sessions recorded yet</span></p>
+                <p style="margin-top:0.25rem;"><strong>Web vitals:</strong> <span id="diag-vitals" class="mono">—</span></p>
+              </div>
+              <div id="diag-client-errors" class="info-box" style="max-height:12rem;overflow:auto;">No client errors recorded.</div>
+              <div class="actions-row" style="margin-top:0.6rem;">
+                <button id="btn-refresh-diagnostics" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+                <button id="btn-clear-client-errors" type="button" class="btn btn-ghost btn-sm">Clear Error Log</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
       </footer>
     </main>
 
@@ -1236,7 +1329,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1288,6 +1381,10 @@
               <option value="made_to_order">Made to Order</option>
               <option value="sold_out">Sold Out</option>
             </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Pieces in stock</span>
+            <input id="edit-stock-qty" class="input tabular" type="number" min="0" step="1" placeholder="0" />
           </label>
           <label class="field">
             <span class="field-label">Short Note</span>
@@ -1350,7 +1447,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.18 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>
@@ -1367,6 +1464,7 @@
   <!-- Dedicated Print Slip / Tag Container -->
   <div id="admin-print-sheet" class="print-slip-sheet" aria-hidden="true"></div>
 
+  <script src="../shop-config.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
