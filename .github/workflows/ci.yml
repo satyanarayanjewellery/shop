@@ -28,4 +28,16 @@ jobs:
       - name: Validate app syntax
         run: npm run check:syntax
       - name: Run test suite
-        run: npm test
+        run: |
+          node -e '
+            import("node:child_process").then(({ spawnSync }) => {
+              const r = spawnSync("npm", ["test"], { encoding: "utf8" });
+              process.stdout.write(r.stdout || "");
+              process.stderr.write(r.stderr || "");
+              if (r.status !== 0) {
+                const lines = (r.stdout || "").split(/\r?\n/).filter((l) => /^not ok |Error:|AssertionError|ERR_/.test(l.trim())).slice(0, 12);
+                console.log("::error::CI test failure: " + lines.join(" | ").slice(0, 800));
+                process.exit(r.status || 1);
+              }
+            });
+          '

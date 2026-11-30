@@ -286,7 +286,7 @@ async function createCdpClient(wsUrl) {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(`CDP timeout on ${method}`));
-    }, 10000);
+    }, 25000);
     pending.set(id, { resolve, reject, timer });
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
     ws.send(JSON.stringify(payload));
@@ -325,6 +325,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         '--no-default-browser-check',
         '--disable-background-networking',
         '--disable-extensions',
+        '--disable-features=site-per-process',
         '--mute-audio',
         '--remote-debugging-port=0',
         `--user-data-dir=${profileDir}`,
@@ -387,7 +388,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         await cdp.send('Page.enable', {}, sessionId);
         await cdp.send('Runtime.enable', {}, sessionId);
         await cdp.send('Page.navigate', { url: target.url }, sessionId);
-        await Promise.race([domReady, new Promise((res) => setTimeout(res, 5000))]);
+        await Promise.race([domReady, new Promise((res) => setTimeout(res, 15000))]);
         await new Promise((res) => setTimeout(res, 600));
 
         const evalRes = await cdp.send('Runtime.evaluate', {
