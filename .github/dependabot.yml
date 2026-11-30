@@ -1,4 +1,4 @@
-# Keeps the GitHub Actions used by CI and the Security workflow patched.
+# Keeps the GitHub Actions used by CI, Security, and Bot workflows patched.
 # The app itself is zero-dependency, so there is no npm supply chain to audit.
 version: 2
 updates:
@@ -7,8 +7,28 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      time: '08:30'
+      timezone: Asia/Kolkata
+    # Wait 7 days after a release is published before proposing an update
+    # so yanked or newly compromised releases are skipped automatically.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github_actions
+    assignees:
+      - satyanarayanjewellery
     commit-message:
       prefix: ci
+      include: scope
     groups:
-      actions:
+      actions-minor-and-patch:
         patterns: ['*']
+        update-types:
+          - minor
+          - patch
+      actions-major:
+        patterns: ['*']
+        update-types:
+          - major

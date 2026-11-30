@@ -27,7 +27,8 @@ The reporter runs trusted **default-branch** code on `workflow_run`. It reads jo
 | Security regression tests | `security.yml` | Same as CodeQL | Token verification and storage, session handling, escaping and service-worker caching |
 | Existing passive OWASP ZAP baseline | `security.yml` | Pushes to `main`, weekly (Mon 09:00 IST), manual; skipped on PRs | `zap-baseline-reports` artifact for the deployed customer and admin pages |
 | App Check Bot | `app-check-bot.yml` | After CI or Security completes | Run summary; on a current same-repo PR, failure/recovery comment |
-| Dependabot | `dependabot.yml` | Weekly | Outdated/vulnerable GitHub Actions |
+| Dependabot | `dependabot.yml` | Weekly (Mon 08:30 IST, 7-day cooldown) | Outdated/vulnerable SHA-pinned GitHub Actions, split into minor/patch and major groups |
+| Dependabot Triage & Auto-Merge | `dependabot-auto-merge.yml` | Dependabot PRs | Auto-approves workflow-only minor/patch PRs (and enables squash auto-merge if repo allows it); flags major updates for manual review |
 
 A green scanner job means the tool completed, not that the site is vulnerability-free. Inspect the Security tab and the **Security workflow's** artifacts for actual findings. A gitleaks detection fails its own scan step. No scanner log or matched value is copied into bot comments or AI notes. `.gitleaks.toml` allowlists browser-storage key *names*, not credentials.
 
