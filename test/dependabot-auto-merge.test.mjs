@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   TRIAGE_MARKER,
   isDependabotPr,
@@ -167,9 +167,12 @@ test('dependabot.yml and workflow files follow advanced security configuration',
   assert.match(dependabotYml, /actions-minor-and-patch:/);
   assert.match(dependabotYml, /actions-major:/);
 
-  for (const wf of ['ci.yml', 'security.yml', 'app-check-bot.yml', 'dependabot-auto-merge.yml']) {
-    const content = readFileSync(new URL(`../.github/workflows/${wf}`, import.meta.url), 'utf8');
-    const usesMatches = [...content.matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
+  const workflowsDir = new URL('../.github/workflows/', import.meta.url);
+  const workflows = readdirSync(workflowsDir).filter((file) => file.endsWith('.yml') || file.endsWith('.yaml'));
+  assert.ok(workflows.length >= 4, 'Expected workflow files');
+  for (const wf of workflows) {
+    const content = readFileSync(new URL(wf, workflowsDir), 'utf8');
+    const usesMatches = [...content.matchAll(/^[ \t]*(?!#)(?:-\s*)?uses:\s*([^\s#]+)/gm)].map((m) => m[1]);
     assert.ok(usesMatches.length > 0, `${wf} should define uses: entries`);
     for (const ref of usesMatches) {
       assert.match(ref, /@[0-9a-f]{40}$/, `${wf} action "${ref}" must be pinned to a 40-char commit SHA`);
