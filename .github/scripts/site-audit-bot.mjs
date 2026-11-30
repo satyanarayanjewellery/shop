@@ -269,6 +269,19 @@ async function createCdpClient(wsUrl) {
   let seq = 0;
   const pending = new Map();
   const listeners = new Map();
+  const failPending = (reason) => {
+    for (const [id, entry] of pending.entries()) {
+      clearTimeout(entry.timer);
+      pending.delete(id);
+      entry.reject(new Error(reason));
+    }
+  };
+  ws.addEventListener('close', (ev) => {
+    failPending(`CDP WebSocket closed (code=${ev.code}, reason=${ev.reason || 'none'})`);
+  });
+  ws.addEventListener('error', () => {
+    failPending('CDP WebSocket error');
+  });
   ws.addEventListener('message', (event) => {
     const msg = JSON.parse(String(event.data));
     if (msg.id && pending.has(msg.id)) {
@@ -407,7 +420,13 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
           await new Promise((res) => setTimeout(res, 200));
         }
         mark(`${target.id}-ready:${readyState}`);
+        await pageCdp.send('Runtime.evaluate', {
+          expression: 'document.title',
+          returnByValue: true
+        });
+        mark(`${target.id}-quick-eval`);
         await new Promise((res) => setTimeout(res, 600));
+        mark(`${target.id}-after-idle`);
 
         const evalRes = await pageCdp.send('Runtime.evaluate', {
           expression: `(() => ({
