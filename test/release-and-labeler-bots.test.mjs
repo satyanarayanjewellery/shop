@@ -95,7 +95,8 @@ test('buildReleaseBody includes both live URLs and generated notes', () => {
   });
   assert.match(body, /Customer Storefront.*`v1\.0\.99`/);
   assert.match(body, /Admin Desk.*`v1\.0\.99 Beta`/);
-  assert.match(body, /https:\/\/satyanarayanjewellery\.github\.io\/shop\/admin\//);
+  assert.ok(body.includes('- Customer: https://satyanarayanjewellery.github.io/shop/'));
+  assert.ok(body.includes('- Admin: https://satyanarayanjewellery.github.io/shop/admin/'));
   assert.match(body, /\* Example change/);
 });
 
