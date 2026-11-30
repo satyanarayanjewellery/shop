@@ -43,9 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+        # JS/TS is already scanned with security-extended in security.yml;
+        # keep actions here so workflow files are scanned without duplicate JS/TS runs.
         - language: actions
-          build-mode: none
-        - language: javascript-typescript
           build-mode: none
         # CodeQL supports the following values keywords for 'language': 'actions', 'c-cpp', 'csharp', 'go', 'java-kotlin', 'javascript-typescript', 'python', 'ruby', 'rust', 'swift'
         # Use `c-cpp` to analyze code written in C, C++ or both

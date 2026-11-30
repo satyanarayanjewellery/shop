@@ -31,6 +31,7 @@ The reporter runs trusted **default-branch** code on `workflow_run`. It reads jo
 | Dependabot Triage & Auto-Merge | `dependabot-auto-merge.yml` | Dependabot PRs | Auto-approves workflow-only minor/patch PRs (and enables squash auto-merge if repo allows it); flags major updates for manual review |
 | Release Bot | `release-bot.yml` | Pushes to `main`, manual | Creates a tagged GitHub Release (`vX.Y.Z`) with Customer/Admin PWA & Service Worker cache details whenever a new version lands on `main` |
 | PR Area Labeler | `pr-labeler.yml` | PRs | Auto-applies area labels (`customer-pwa`, `admin-pwa`, `catalog`, `tests`, `documentation`, `github_actions`) from changed files |
+| Site & Asset Audit Bot | `site-audit-bot.yml` | PRs, pushes to `main`, weekly, manual | Verifies local assets/icons/catalog media/doc links, runs headless Chrome smoke checks on both PWAs, and checks pinned CLI tooling (`gitleaks`) |
 
 A green scanner job means the tool completed, not that the site is vulnerability-free. Inspect the Security tab and the **Security workflow's** artifacts for actual findings. A gitleaks detection fails its own scan step. No scanner log or matched value is copied into bot comments or AI notes. `.gitleaks.toml` allowlists browser-storage key *names*, not credentials.
 
