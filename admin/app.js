@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.22 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.23 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -42,8 +42,8 @@
   const TROY_OZ_TO_GRAMS = 31.1034768;
   const DEFAULT_STATUTORY_RATES = {
     gold: {
-      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.5, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
-      note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.5% Cuttack retail board spread',
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
+      note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.6% Cuttack retail board spread',
       sources: ['https://www.cbic.gov.in/entities/view-sticky/38', 'https://www.indiabudget.gov.in/']
     },
     silver: {
@@ -55,7 +55,7 @@
   const STATUTORY_REVIEW_DAYS = 180;
   // Retail/landing premiums — kept identical to the Customer Desk constants of the same name so the
   // two PWAs price off the exact same model (see computeCityPrices below).
-  const GOLD_RETAIL_PREMIUM = 1.0150; // Default Cuttack retail board spread (+1.5%; data-overridable via catalog/statutory-rates.json)
+  const GOLD_RETAIL_PREMIUM = 1.0160; // Default Cuttack retail board spread (+1.6%; data-overridable via catalog/statutory-rates.json)
   const SILVER_MCX_PREMIUM = 1.0000; // Official landed parity (MCX wholesale benchmark)
   const SILVER_RETAIL_PREMIUM = 1.0155; // Default Cuttack retail board spread (+1.55%, AIB-aligned; data-overridable via catalog/statutory-rates.json)
   const SPOT_BANDS = { gold: { min: 200, max: 30000 }, silver: { min: 2, max: 1000 } };
@@ -5342,10 +5342,10 @@
       'st-silver-duty', 'st-silver-gst', 'st-silver-spread', 'st-silver-eff', 'st-silver-ver', 'st-silver-note']
       .forEach((id) => $(id)?.addEventListener('input', renderStatutoryPreview));
     $('btn-st-preset-cuttack')?.addEventListener('click', () => {
-      if ($('st-gold-spread')) $('st-gold-spread').value = '1.5';
+      if ($('st-gold-spread')) $('st-gold-spread').value = '1.6';
       if ($('st-silver-spread')) $('st-silver-spread').value = '1.55';
       renderStatutoryPreview();
-      showToast('Loaded Cuttack retail board spread (+1.5% Gold, +1.55% Silver). Click Publish to save.', 'info');
+      showToast('Loaded Cuttack retail board spread (+1.6% Gold, +1.55% Silver). Click Publish to save.', 'info');
     });
     $('btn-st-preset-parity')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '0';
