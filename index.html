@@ -2328,7 +2328,7 @@
     const SILVER_MCX_PREMIUM = 1.0000; // Official landed parity (MCX wholesale benchmark)
     const SILVER_RETAIL_PREMIUM = 1.0155; // Default Cuttack retail board spread (+1.55%, AIB-aligned; data-overridable via catalog/statutory-rates.json)
     const FX_REFRESH_MS = 15 * 60 * 1000; // Daily-reference FX: refresh at most every 15 minutes
-    const FX_LIVE_REFRESH_MS = 60 * 1000; // Live mid-market FX: refresh every minute (it ticks intraday)
+    const FX_LIVE_REFRESH_MS = 1000; // Live mid-market FX: refresh every 1000 ms (it ticks intraday)
     const FX_DAILY_HEDGE_MS = 700; // On a cold load, start the daily FX backstop this soon if live FX is silent
     const WS_PROVIDERS = [
       {
@@ -3922,16 +3922,8 @@
         const accepted = acceptSpot(midPrice, 'gold', state.ws.rawGold || state.live.spotGold);
         if (!accepted.ok) return;
         state.ws.rawGold = accepted.value;
-        if (state.ws.basisGold === null) {
-          if (Number.isFinite(state.live.spotGold) && state.live.spotGold > 0) {
-            const diff = state.live.spotGold - accepted.value;
-            state.ws.basisGold = Math.abs(diff) < state.live.spotGold * 0.05 ? roundSpot(diff) : 0;
-          } else if ((state.live.restFailStreak || 0) === 0) {
-            // Wait for the in-flight physical spot REST response instead of painting an uncalibrated perp.
-            return;
-          }
-        }
-        const nextGold = roundSpot(accepted.value + (state.ws.basisGold || 0));
+        state.ws.basisGold = 0;
+        const nextGold = accepted.value;
         if (nextGold !== state.live.spotGold) {
           state.live.spotGold = nextGold;
           state.ws.lastTickTs = Date.now();
@@ -3941,15 +3933,8 @@
         const accepted = acceptSpot(midPrice, 'silver', state.ws.rawSilver || state.live.spotSilver);
         if (!accepted.ok) return;
         state.ws.rawSilver = accepted.value;
-        if (state.ws.basisSilver === null) {
-          if (Number.isFinite(state.live.spotSilver) && state.live.spotSilver > 0) {
-            const diff = state.live.spotSilver - accepted.value;
-            state.ws.basisSilver = Math.abs(diff) < state.live.spotSilver * 0.08 ? roundSpot(diff) : 0;
-          } else if ((state.live.restFailStreak || 0) === 0) {
-            return;
-          }
-        }
-        const nextSilver = roundSpot(accepted.value + (state.ws.basisSilver || 0));
+        state.ws.basisSilver = 0;
+        const nextSilver = accepted.value;
         if (nextSilver !== state.live.spotSilver) {
           state.live.spotSilver = nextSilver;
           state.ws.lastTickTs = Date.now();

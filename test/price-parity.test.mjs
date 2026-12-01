@@ -344,24 +344,20 @@ test('Price Parity 12: Admin Desk basis-calibrates crypto perpetual WS ticks and
   // Out-of-band basis (>5% Au / >8% Ag) clamps to 0 instead of hiding a broken feed.
   assert.equal(api.calibrateWsBasis(3650.0, 4000.0, 'gold'), 0);
 
-  // Cold-start protection while REST is in-flight: raw Binance perp is remembered for basis, not painted raw.
+  // Live milliseconds WS feed paints immediately without waiting for REST basis calibration.
   api.state.live.spotGold = null;
   api.state.live.spotSilver = null;
   api.state.live.usdInr = 93.0227;
   api.state.live.restFailStreak = 0;
-  assert.equal(api.applyWsTick('gold', 3660.01, 'Binance', wedOpen), false);
+  assert.equal(api.applyWsTick('gold', 3660.01, 'Binance', wedOpen), true);
   assert.equal(api.state.live.wsRawGold, 3660.01);
-  assert.equal(api.state.live.spotGold, null, 'must wait for physical REST spot instead of painting raw perp');
+  assert.equal(api.state.live.spotGold, 3660.01, 'must paint live WS feed directly');
 
-  // Once REST delivers physical spot ($3,650.00 Au / $43.23 Ag), WS ticks apply basis-calibrated deltas only.
-  api.state.live.spotGold = 3650.0;
-  api.state.live.spotSilver = 43.23;
-  api.state.live.wsBasisGold = api.calibrateWsBasis(3650.0, 3660.01, 'gold');
-  api.state.live.wsBasisSilver = api.calibrateWsBasis(43.23, 43.7, 'silver');
+  // Subsequent WS ticks update spotGold and spotSilver directly without basis offset.
   assert.equal(api.applyWsTick('gold', 3661.51, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.spotGold, 3651.5, 'Admin WS gold must track physical spot +$1.50, not raw perp $3661.51');
+  assert.equal(api.state.live.spotGold, 3661.51, 'Admin WS gold must track live WS feed directly');
   assert.equal(api.applyWsTick('silver', 43.8, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.spotSilver, 43.33, 'Admin WS silver must track physical spot +$0.10, not raw perp $43.80');
+  assert.equal(api.state.live.spotSilver, 43.8, 'Admin WS silver must track live WS feed directly');
 
   // Weekend / closed Global Spot: 24/7 crypto perpetuals are ignored so official close stays frozen.
   api.state.live.spotGold = 3650.0;
