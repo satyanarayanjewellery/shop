@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.23 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.24 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -2494,41 +2494,10 @@
     state.live.wsBasisSilver = null;
   }
 
+  // Perpetual futures are not physical spot, even after applying a fixed basis.
+  // Never let a derivative tick change spot or renew a quote's freshness.
   function applyWsTick(sym, mid, providerName = '', now = new Date()) {
-    if (!Number.isFinite(mid) || mid <= 0) return false;
-    // Never let 24/7 crypto perpetuals (Binance/OKX/Bybit) drift the desk while Global Spot is closed.
-    if (!isGlobalSpotOpen(now)) return false;
-
-    const isGold = sym === 'gold';
-    const metal = isGold ? 'gold' : 'silver';
-    const rawPrev = isGold ? state.live.wsRawGold : state.live.wsRawSilver;
-    const spotPrev = isGold ? state.live.spotGold : state.live.spotSilver;
-    const raw = acceptSpot(mid, metal, rawPrev || spotPrev);
-    if (!raw.ok) return false;
-
-    // Store the raw derivative tick so the next physical REST quote can calibrate it, but never
-    // let an uncalibrated XAUUSDT/XAGUSDT price overwrite the customer-facing physical spot.
-    if (isGold) state.live.wsRawGold = raw.value;
-    else state.live.wsRawSilver = raw.value;
-
-    const basis = isGold ? state.live.wsBasisGold : state.live.wsBasisSilver;
-    if (!Number.isFinite(basis)) return false;
-    const calibrated = acceptSpot(raw.value + basis, metal, spotPrev);
-    if (!calibrated.ok) return false;
-
-    if (isGold) {
-      state.live.spotGold = calibrated.value;
-    } else {
-      state.live.spotSilver = calibrated.value;
-    }
-
-    state.live.connected = true;
-    state.live.lastSync = new Date();
-    state.live.lastLiveTs = Date.now();
-    state.live.hydratedFromCache = false;
-    state.live.cachedTs = null;
-    repriceAndRender(true);
-    return true;
+    return false;
   }
 
   function ensureRestSyncTimer() {
@@ -2543,11 +2512,8 @@
         connectLiveWebSockets();
       }
       const restAge = Date.now() - (state.live.lastRestSync || 0);
-      // Even while WS is live, recalibrate spot basis against Swissquote/gold-api every 30s
-      // (matching Customer Desk's BASIS_SYNC_MS) so perpetual premiums never drift Admin away.
-      const targetMs = !spotOpen
-        ? 60000
-        : (state.live.wsConnected ? BASIS_SYNC_MS : REST_FALLBACK_MS);
+      // Use only actual spot quotes; no derivative tick can update the board.
+      const targetMs = !spotOpen ? 60000 : REST_FALLBACK_MS;
       if (restAge >= targetMs) {
         syncMetalsRest(false);
       }
@@ -2555,65 +2521,8 @@
   }
 
   function connectLiveWebSockets() {
+    // Keep REST polling alive without connecting to crypto-perpetual feeds.
     ensureRestSyncTimer();
-    if (typeof WebSocket === 'undefined') return;
-    disconnectLiveWebSockets();
-    // Pause 24/7 crypto perpetual streams while Global Spot (XAU/XAG) is closed for weekend/break.
-    if (!isGlobalSpotOpen()) return;
-
-    const providers = [
-      { name: 'Binance', url: 'wss://fstream.binance.com/public/stream?streams=xauusdt@bookTicker/xagusdt@bookTicker', type: 'binance' },
-      { name: 'OKX', url: 'wss://ws.okx.com:8443/ws/v5/public', type: 'okx' },
-      { name: 'Bybit', url: 'wss://stream.bybit.com/v5/public/linear', type: 'bybit' }
-    ];
-
-    providers.forEach((p) => {
-      try {
-        const ws = new WebSocket(p.url);
-        state.live.wsSockets.push(ws);
-        ws.onopen = () => {
-          if (p.type === 'okx') {
-            ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'tickers', instId: 'XAU-USDT-SWAP' }, { channel: 'tickers', instId: 'XAG-USDT-SWAP' }] }));
-          } else if (p.type === 'bybit') {
-            ws.send(JSON.stringify({ op: 'subscribe', args: ['tickers.XAUUSDT'] }));
-          }
-        };
-        ws.onmessage = (ev) => {
-          try {
-            const msg = JSON.parse(ev.data);
-            let sym = null;
-            let mid = NaN;
-            if (p.type === 'binance' && msg.data && msg.data.s) {
-              sym = msg.data.s.startsWith('XAU') ? 'gold' : msg.data.s.startsWith('XAG') ? 'silver' : null;
-              mid = (Number(msg.data.b) + Number(msg.data.a)) / 2;
-            } else if (p.type === 'okx' && Array.isArray(msg.data) && msg.data[0]) {
-              const d = msg.data[0];
-              sym = d.instId === 'XAU-USDT-SWAP' ? 'gold' : d.instId === 'XAG-USDT-SWAP' ? 'silver' : null;
-              mid = (Number(d.bidPx) + Number(d.askPx)) / 2;
-            } else if (p.type === 'bybit' && msg.data && msg.topic === 'tickers.XAUUSDT') {
-              sym = 'gold';
-              mid = (Number(msg.data.bid1Price) + Number(msg.data.ask1Price)) / 2;
-            }
-            if (!sym || !Number.isFinite(mid)) return;
-            if (!state.live.wsConnected) {
-              state.live.wsConnected = true;
-              state.live.wsWinner = p.name;
-              state.live.wsSockets.forEach((other) => { if (other !== ws) try { other.close(); } catch { /* ignore */ } });
-              state.live.wsSockets = [ws];
-            }
-            applyWsTick(sym, mid, p.name);
-          } catch { /* ignore malformed tick */ }
-        };
-        ws.onerror = () => { try { ws.close(); } catch { /* ignore */ } };
-        ws.onclose = () => {
-          state.live.wsSockets = state.live.wsSockets.filter((s) => s !== ws);
-          if (state.live.wsSockets.length === 0) {
-            state.live.wsConnected = false;
-            state.live.wsWinner = '';
-          }
-        };
-      } catch { /* ignore */ }
-    });
   }
 
   function repriceAndRender(saveCache = true) {

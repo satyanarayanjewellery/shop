@@ -313,13 +313,13 @@ test('Price Parity 11: Customer and Admin computeCityPrices stay identical acros
   }
 });
 
-test('Price Parity 12: Admin Desk basis-calibrates crypto perpetual WS ticks and pauses WS when Global Spot is closed', () => {
+test('Price Parity 12: crypto perpetual ticks never overwrite spot prices', () => {
   const store = new Map();
   const sandbox = {
     console, Date, Math, Number, String, Array, Object, JSON, Intl, RegExp, Error, Promise, URL,
     TextEncoder, TextDecoder, setTimeout, clearTimeout, setInterval, clearInterval,
     localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      getItem: (k) => store.has(k) ? store.get(k) : null,
       setItem: (k, v) => store.set(k, String(v)),
       removeItem: (k) => store.delete(k)
     },
@@ -327,61 +327,29 @@ test('Price Parity 12: Admin Desk basis-calibrates crypto perpetual WS ticks and
     atob: (s) => Buffer.from(s, 'base64').toString('binary')
   };
   sandbox.globalThis = sandbox;
-  vm.runInNewContext(adminJs, sandbox, { filename: 'admin/app.js' });
+  vm.runInNewContext(adminJs, sandbox);
   const api = sandbox.__ADMIN_PWA_API__;
-
-  // Exact Global Spot hours: Sat Nov 28 2026 23:52 IST (weekend closed), Wed daily break (closed), Wed live (open).
-  const satWeekend = new Date('2026-11-28T18:22:00Z');
-  const wedBreak = new Date('2026-11-25T22:30:00Z');
-  const wedOpen = new Date('2026-11-25T15:00:00Z');
-  assert.equal(api.isGlobalSpotOpen(satWeekend), false, 'Saturday night must be treated as Global Spot closed');
-  assert.equal(api.isGlobalSpotOpen(wedBreak), false, '5-6 PM ET daily break must be treated as Global Spot closed');
-  assert.equal(api.isGlobalSpotOpen(wedOpen), true, 'Wednesday midday ET must be Global Spot open');
-
-  // Basis math mirrors Customer Desk: REST physical spot minus raw Binance perpetual.
-  assert.equal(api.calibrateWsBasis(3650.0, 3660.01, 'gold'), -10.01);
-  assert.equal(api.calibrateWsBasis(43.23, 43.7, 'silver'), -0.47);
-  // An implausible basis means the derivative stream is unusable — never silently turn its raw
-  // price into spot by substituting a zero offset.
-  assert.equal(api.calibrateWsBasis(3650.0, 4000.0, 'gold'), null);
-
-  // A raw perpetual tick is retained for the next REST calibration but cannot paint spot on its
-  // own. This prevents the XAUUSDT premium/discount from becoming the customer-facing XAU/USD rate.
-  api.state.live.spotGold = 3650.0;
+  api.state.live.spotGold = 3650;
   api.state.live.spotSilver = 43.23;
-  api.state.live.usdInr = 93.0227;
-  api.state.live.restFailStreak = 0;
-  assert.equal(api.applyWsTick('gold', 3660.01, 'Binance', wedOpen), false);
-  assert.equal(api.state.live.wsRawGold, 3660.01, 'raw derivative tick is retained for calibration');
-  assert.equal(api.state.live.spotGold, 3650.0, 'uncalibrated WS tick must not overwrite physical spot');
-
-  // Once REST calibration exists, every WS tick applies the same physical basis.
-  api.state.live.wsBasisGold = api.calibrateWsBasis(3650.0, 3660.01, 'gold');
-  assert.equal(api.applyWsTick('gold', 3661.51, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.spotGold, 3651.5, 'Admin WS gold must retain the physical-spot basis');
-  api.state.live.wsRawSilver = 43.7;
-  api.state.live.wsBasisSilver = api.calibrateWsBasis(43.23, 43.7, 'silver');
-  assert.equal(api.applyWsTick('silver', 43.8, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.spotSilver, 43.33, 'Admin WS silver must retain the physical-spot basis');
-
-  // Weekend / closed Global Spot: 24/7 crypto perpetuals are ignored so official close stays frozen.
-  api.state.live.spotGold = 3650.0;
-  api.state.live.spotSilver = 43.23;
-  assert.equal(api.applyWsTick('gold', 3675.0, 'Binance', satWeekend), false);
-  assert.equal(api.applyWsTick('silver', 44.5, 'Binance', satWeekend), false);
-  assert.equal(api.state.live.spotGold, 3650.0, 'Weekend Binance perp tick must not move official Friday close');
+  api.state.live.wsBasisGold = -10;
+  api.state.live.wsBasisSilver = -0.47;
+  api.state.live.lastLiveTs = 123;
+  assert.equal(api.applyWsTick('gold', 3680, 'Binance'), false);
+  assert.equal(api.applyWsTick('silver', 44, 'Binance'), false);
+  assert.equal(api.state.live.spotGold, 3650);
   assert.equal(api.state.live.spotSilver, 43.23);
-
-  // Structural guards across BOTH PWAs: periodic BASIS_SYNC_MS recalibration and closed-market WS pause.
-  assert.match(adminJs, /const BASIS_SYNC_MS = 30 \* 1000;/);
-  assert.match(adminJs, /if \(!isGlobalSpotOpen\(\)\) return;/);
-  assert.match(adminJs, /state\.live\.wsConnected \? BASIS_SYNC_MS : REST_FALLBACK_MS/);
-  assert.match(adminJs, /if \(!Number\.isFinite\(basis\)\) return false;/, 'Admin must reject uncalibrated derivatives');
-  assert.match(customerHtml, /if \(!getMarketSchedule\(new Date\(\)\)\.globalSpot\.isOpen\) return;/);
-  assert.match(customerHtml, /function calibrateWsBasis\(restSpot, rawWs, metal\)/, 'Customer Desk needs the same calibration rule');
-  assert.match(customerHtml, /if \(!Number\.isFinite\(state\.ws\.basisGold\)\) return;/, 'Customer Desk must reject uncalibrated XAUUSDT ticks');
-  assert.doesNotMatch(customerHtml, /state\.ws\.basisGold = 0;/, 'Customer Desk must not erase its physical-spot basis on every tick');
-  assert.doesNotMatch(adminJs, /state\.live\.wsBasisGold = 0;/, 'Admin Desk must not erase its physical-spot basis on every tick');
+  assert.equal(api.state.live.lastLiveTs, 123);
+  const start = customerHtml.indexOf('    function applyWsTick(');
+  const end = customerHtml.indexOf('    function clearWsTimers()', start);
+  assert.ok(start >= 0 && end > start);
+  const state = { live: { spotGold: 3650, spotSilver: 43.23, lastLiveTs: 123 }, ws: { basisGold: -10, basisSilver: -0.47 } };
+  const customer = { state };
+  vm.runInNewContext(customerHtml.slice(start, end) + '\nglobalThis.tick = applyWsTick;', customer);
+  assert.equal(customer.tick('XAU', 3680, 'Binance'), false);
+  assert.equal(customer.tick('XAG', 44, 'Binance'), false);
+  assert.equal(state.live.spotGold, 3650);
+  assert.equal(state.live.spotSilver, 43.23);
+  assert.equal(state.live.lastLiveTs, 123);
 });
 
 test('Price Parity 13: Admin parity audit reads Customer-only snapshot and both PWAs discard legacy uncalibrated WS cache', () => {
