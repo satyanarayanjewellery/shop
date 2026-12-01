@@ -1158,41 +1158,28 @@ function makeFetch({ dead = /$^/, latency = 80 }) {
   return { fetchImpl, calls };
 }
 
-test('price feeds hedge to the fallback tier instead of waiting for a dead host to time out', async () => {
-  const { fetchImpl } = makeFetch({ dead: /swissquote|gold-api\.com/, latency: 60 });
+test('global spot feed list contains only intraday quote providers', async () => {
+  const { fetchImpl } = makeFetch({ latency: 30 });
   const api = await loadTierEngine({ fetchImpl, state: {} });
-  const started = Date.now();
+  assert.equal(api.GOLD_TIERS.length, 1);
+  const providers = api.GOLD_TIERS.flat();
+  assert.equal(providers.map((p) => p.name).sort().join(','), 'Swissquote,gold-api');
+  assert.ok(providers.every((p) => !/currency-api|jsdelivr|cloudflare/i.test(p.url)), 'daily conversion snapshots must not be used as live spot');
   const res = await api.fetchFromTiers(api.GOLD_TIERS);
-  const elapsed = Date.now() - started;
-  assert.equal(res.source, 'jsDelivr', 'the healthy fallback must supply the price');
-  // Old behaviour: full 2.2s tier-0 timeout before tier 1 was even asked (~2.3s total).
-  assert.ok(elapsed < 1800, `first price must arrive well under the old 2.2s tier timeout (took ${elapsed}ms)`);
+  assert.equal(res.source, 'gold-api', 'the valid intraday quote provider should supply spot');
+  assert.equal(res.val, 4100);
 });
 
-test('a fresher tier that answers late still upgrades a price already painted from a fallback', async () => {
-  const deadFirst = makeFetch({ dead: /$^/, latency: 30 });
-  // Tier 0 is slower than the hedge delay (1.4s), tier 1 is fast (30ms): the fallback paints
-  // almost immediately, then the live quote corrects the board when it finally arrives.
-  const fetchImpl = (url, opts) => {
-    const isTier0 = /swissquote|gold-api\.com/.test(url);
-    if (isTier0) {
-      return new Promise((resolve) => setTimeout(() => resolve({
-        ok: true, json: async () => ({ price: 4111, xau: { usd: 4111 }, date: '2026-11-27' })
-      }), 1800));
-    }
-    return deadFirst.fetchImpl(url, opts);
+test('spot feed failures do not silently fall back to a daily conversion rate', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    throw new Error('intraday source unavailable');
   };
   const api = await loadTierEngine({ fetchImpl, state: {} });
-  const upgrades = [];
-  const started = Date.now();
-  const res = await api.fetchFromTiers(api.GOLD_TIERS, false, (fresh) => upgrades.push({ at: Date.now() - started, val: fresh.val }));
-  assert.equal(res.val, 4100, 'the fast fallback paints first');
-  // Cold start hedges the next rung at ~0.9s, so the fallback paints ~1s in — while the live
-  // tier is still 0.8s away. Old behaviour waited the full 2.2s for tier 0 before trying.
-  assert.ok(Date.now() - started < 1300, `first paint must not wait for the slow live tier (took ${Date.now() - started}ms)`);
-  await new Promise((r) => setTimeout(r, 1200));
-  assert.equal(upgrades.length, 1, 'the late live quote must arrive as an upgrade');
-  assert.equal(upgrades[0].val, 4111, 'the upgrade carries the fresher live value');
+  await assert.rejects(api.fetchFromTiers(api.GOLD_TIERS), /intraday source unavailable/i);
+  assert.equal(calls.length, 2, 'both intraday quote providers are attempted');
+  assert.ok(calls.every((url) => /swissquote|gold-api\.com/i.test(url)), 'no daily-rate source should be queried');
 });
 
 test('each metal paints on its own feed and FX hedges instead of blocking the board', async () => {
@@ -1244,8 +1231,8 @@ async function loadStatutoryEngine({ statutory = null } = {}) {
 test('statutory duty & GST match the current Indian law and are data-overridable', async () => {
   const api = await loadStatutoryEngine();
   // 15% effective import duty = 10% BCD + 5% AIDC (Customs Notification 16/2026, 13 May 2026),
-  // 3% GST (unchanged by the Sept-2025 GST 2.0 rationalisation), and Cuttack retail board spread
-  // (+1.5% gold, 0% silver by default).
+  // 3% GST (unchanged by the Sept-2025 GST 2.0 rationalisation). The published data file may
+  // intentionally override the compiled board premium (currently 0% gold, +1.55% silver).
   assert.equal(api.DEFAULT_STATUTORY_RATES.gold.importDutyPct, 15);
   assert.equal(api.DEFAULT_STATUTORY_RATES.gold.gstPct, 3);
   assert.equal(api.DEFAULT_STATUTORY_RATES.gold.retailPremiumPct, 1.5);
@@ -1265,7 +1252,7 @@ test('statutory duty & GST match the current Indian law and are data-overridable
   for (const metal of ['gold', 'silver']) {
     assert.equal(policy[metal].importDutyPct, api.DEFAULT_STATUTORY_RATES[metal].importDutyPct, metal);
     assert.equal(policy[metal].gstPct, api.DEFAULT_STATUTORY_RATES[metal].gstPct, metal);
-    assert.equal(policy[metal].retailPremiumPct, api.DEFAULT_STATUTORY_RATES[metal].retailPremiumPct, metal);
+    assert.ok(Number.isFinite(policy[metal].retailPremiumPct) && policy[metal].retailPremiumPct >= -10 && policy[metal].retailPremiumPct <= 25, `${metal} published retail spread must be in range`);
     assert.match(policy[metal].effectiveFrom, /^\d{4}-\d{2}-\d{2}$/);
     assert.match(policy[metal].verifiedOn, /^\d{4}-\d{2}-\d{2}$/);
   }

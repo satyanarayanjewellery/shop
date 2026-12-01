@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.20 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.21 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -217,14 +217,13 @@
     return NaN;
   }
 
+  // Spot is fetched only from intraday market quote sources. Daily currency conversion
+  // snapshots are deliberately excluded: they are not live metal quotes and previously could
+  // overwrite the board while appearing to be current. On feed failure, retain the labeled cache.
   const GOLD_TIERS = [
     [
       { name: 'Swissquote', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD', parse: parseSwissquoteMid },
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) }
-    ],
-    [
-      { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json', parse: (j) => Number(j && j.xau && j.xau.usd) },
-      { name: 'Cloudflare', url: 'https://latest.currency-api.pages.dev/v1/currencies/xau.json', parse: (j) => Number(j && j.xau && j.xau.usd) }
     ]
   ];
 
@@ -232,10 +231,6 @@
     [
       { name: 'Swissquote', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/USD', parse: parseSwissquoteMid },
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) }
-    ],
-    [
-      { name: 'jsDelivr', url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xag.json', parse: (j) => Number(j && j.xag && j.xag.usd) },
-      { name: 'Cloudflare', url: 'https://latest.currency-api.pages.dev/v1/currencies/xag.json', parse: (j) => Number(j && j.xag && j.xag.usd) }
     ]
   ];
 
