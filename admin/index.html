@@ -51,7 +51,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <p class="auth-eyebrow">Private Admin App</p>
-            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
+            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.20 Beta</span>
           </div>
           <h1 id="auth-title" class="auth-title">Satyanarayan Jewellers</h1>
           <p class="auth-sub">Cuttack · GSTIN 21AFNPP7926E1ZC</p>
@@ -113,7 +113,7 @@
 
       <div class="auth-version-row">
         <span>SJ Admin Desk</span>
-        <span data-admin-version class="mono">v1.0.19 Beta</span>
+        <span data-admin-version class="mono">v1.0.20 Beta</span>
       </div>
     </div>
   </section>
@@ -131,7 +131,7 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.20 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
@@ -249,6 +249,7 @@
               <label for="desk-city" class="sr-only">City</label>
               <select id="desk-city" class="select" style="width:auto;padding:0.38rem 0.65rem;font-size:0.76rem;">
                 <option value="cuttack">Cuttack, OD</option>
+                <option value="bhubaneswar">Bhubaneswar, OD</option>
                 <option value="mumbai">Mumbai, MH</option>
                 <option value="delhi">Delhi, DL</option>
                 <option value="bengaluru">Bengaluru, KA</option>
@@ -275,7 +276,7 @@
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
                 <div>
                   <span class="pill pill-gold">GOLD · PER 10g &amp; 1g</span>
-                  <p id="gold-calib-note" style="font-size:0.68rem;color:var(--text-muted);margin-top:0.25rem;">Cuttack retail board (+1.5%) · excl. &amp; incl. GST</p>
+                  <p id="gold-calib-note" style="font-size:0.68rem;color:var(--text-muted);margin-top:0.25rem;">Cuttack retail board (+1.23%) · excl. &amp; incl. GST</p>
                 </div>
                 <span id="gold-source-badge" class="pill">--</span>
               </div>
@@ -300,6 +301,11 @@
                   <div id="r-g750-ex" class="tile-main tabular">₹--</div>
                   <div id="r-g750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
                 </div>
+              </div>
+              <div id="r-gold-ibja-breakdown" class="tabular" style="margin-top:0.65rem;padding-top:0.55rem;border-top:1px solid rgba(251,191,36,0.16);font-size:0.71rem;color:var(--text-muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.4rem;">
+                <span>IBJA 24K: ₹--/g</span>
+                <span style="color:#fcd34d;font-weight:600;">+ Local (+1.23%): ₹--/g</span>
+                <span style="color:#6ee7b7;font-weight:600;">= Cuttack 24K: ₹--/g</span>
               </div>
             </div>
 
@@ -1084,22 +1090,22 @@
           <div class="card">
             <div class="section-head">
               <div>
-                <h3 class="section-title">Statutory Tax &amp; Cuttack Retail Board Spread</h3>
-                <p class="section-sub">Publishes directly to <span class="mono">catalog/statutory-rates.json</span> — updates both Customer &amp; Admin PWAs on next load with zero code edit. Set spread to <span class="mono">0%</span> for IBJA landed parity or <span class="mono">+1.5%</span> for the Cuttack / Odisha retail board.</p>
+                <h3 class="section-title">Statutory Tax &amp; Cuttack Local Premium</h3>
+                <p class="section-sub">Publishes directly to <span class="mono">catalog/statutory-rates.json</span> — updates both Customer &amp; Admin PWAs on next load with zero code edit. Set spread to <span class="mono">0%</span> for All-India IBJA landed parity or <span class="mono">+1.23%</span> for the Cuttack / Odisha local bullion premium (~₹154/g).</p>
               </div>
               <button id="btn-reload-statutory" type="button" class="btn btn-ghost btn-sm">↻ Reload Live File</button>
             </div>
 
             <div class="actions-row" style="margin-bottom:0.85rem;">
               <span class="field-label" style="margin:0;">Quick Presets:</span>
-              <button id="btn-st-preset-cuttack" type="button" class="btn btn-ghost btn-sm">Cuttack Retail Board (+1.5% Au · 0% Ag)</button>
+              <button id="btn-st-preset-cuttack" type="button" class="btn btn-ghost btn-sm">Cuttack Local Premium (+1.23% Au · +1.55% Ag)</button>
               <button id="btn-st-preset-parity" type="button" class="btn btn-ghost btn-sm">IBJA Landed Parity (0% Spread)</button>
             </div>
 
             <form id="statutory-form" style="display:flex;flex-direction:column;gap:0.9rem;" novalidate>
               <div class="metals-grid">
                 <div class="info-box">
-                  <strong style="display:block;margin-bottom:0.6rem;">Gold Tax &amp; Cuttack Retail Board</strong>
+                  <strong style="display:block;margin-bottom:0.6rem;">Gold Tax &amp; Cuttack Local Premium</strong>
                   <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
                     <label class="field">
                       <span class="field-label">Import Duty (%)</span>
@@ -1110,8 +1116,8 @@
                       <input id="st-gold-gst" class="input tabular" type="number" min="0" max="30" step="0.25" required />
                     </label>
                     <label class="field span-2">
-                      <span class="field-label">Cuttack Retail Board Spread (%)</span>
-                      <input id="st-gold-spread" class="input tabular" type="number" min="-10" max="25" step="0.05" required />
+                      <span class="field-label">Cuttack Local Premium (%)</span>
+                      <input id="st-gold-spread" class="input tabular" type="number" min="-10" max="25" step="0.01" required />
                     </label>
                     <label class="field">
                       <span class="field-label">Effective From</span>
@@ -1216,7 +1222,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.19 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.20 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1288,7 +1294,7 @@
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.20 Beta</span>
       </footer>
     </main>
 
@@ -1329,7 +1335,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.20 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1447,7 +1453,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.19 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.20 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>

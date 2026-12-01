@@ -136,7 +136,7 @@ test('4. Admin app.js parses cleanly and matches Customer Desk bullion pricing m
   assert.ok(api, 'Expected __ADMIN_PWA_API__ to be exposed');
 
   const prices = api.computeCityPrices('cuttack', 3200, 34.5, 86.5);
-  const expectedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15 * 1.015;
+  const expectedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15 * 1.0123;
   assert.equal(prices.gold999ExGst, Math.round(expectedGoldPerG * 10));
   assert.equal(prices.gold999, Math.round(expectedGoldPerG * 10 * 1.03));
   assert.equal(prices.gold916ExGst, Math.round(expectedGoldPerG * 10 * (916 / 999)));
