@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.21 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.20 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -23,8 +23,8 @@
     // compares Admin's live board against what Customers actually saw, never against Admin's own cache.
     customerRates: 'satyanarayan_customer_rates_v1',
     rateOfDay: 'satyanarayan_rate_of_day_v1',
-    // v3: gold Cuttack local premium calibrated 1.5% -> 1.23% (~₹154/g over IBJA); matches Customer Desk key.
-    statutoryRates: 'satyanarayan_statutory_rates_v3',
+    // v2: silver retail board spread moved 0% -> 1.55% (AIB-aligned); matches the Customer Desk key.
+    statutoryRates: 'satyanarayan_statutory_rates_v2',
     orderBook: 'satyanarayan_admin_orders_v1',
     billSeq: 'satyanarayan_admin_bill_seq_v1',
     // City is a shared choice: both PWAs are same-origin, so switching city on one desk switches
@@ -42,8 +42,8 @@
   const TROY_OZ_TO_GRAMS = 31.1034768;
   const DEFAULT_STATUTORY_RATES = {
     gold: {
-      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.23, effectiveFrom: '2026-05-13', verifiedOn: '2026-12-01',
-      note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.23% Cuttack local premium over IBJA benchmark',
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.5, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
+      note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.5% Cuttack retail board spread',
       sources: ['https://www.cbic.gov.in/entities/view-sticky/38', 'https://www.indiabudget.gov.in/']
     },
     silver: {
@@ -55,7 +55,7 @@
   const STATUTORY_REVIEW_DAYS = 180;
   // Retail/landing premiums — kept identical to the Customer Desk constants of the same name so the
   // two PWAs price off the exact same model (see computeCityPrices below).
-  const GOLD_RETAIL_PREMIUM = 1.0123; // Default Cuttack local premium (+1.23% over IBJA benchmark; data-overridable via catalog/statutory-rates.json)
+  const GOLD_RETAIL_PREMIUM = 1.0150; // Default Cuttack retail board spread (+1.5%; data-overridable via catalog/statutory-rates.json)
   const SILVER_MCX_PREMIUM = 1.0000; // Official landed parity (MCX wholesale benchmark)
   const SILVER_RETAIL_PREMIUM = 1.0155; // Default Cuttack retail board spread (+1.55%, AIB-aligned; data-overridable via catalog/statutory-rates.json)
   const SPOT_BANDS = { gold: { min: 200, max: 30000 }, silver: { min: 2, max: 1000 } };
@@ -74,9 +74,8 @@
   const LIVE_TICK_FRESH_MS = 90 * 1000;
 
   const CITIES = {
-    cuttack:     { name: 'Cuttack',     state: 'Odisha',         factor: 1.0000 },
-    bhubaneswar: { name: 'Bhubaneswar', state: 'Odisha',         factor: 1.0000 },
-    mumbai:      { name: 'Mumbai',      state: 'Maharashtra',    factor: 1.0000 },
+    cuttack:   { name: 'Cuttack',   state: 'Odisha',         factor: 1.0000 },
+    mumbai:    { name: 'Mumbai',    state: 'Maharashtra',    factor: 1.0000 },
     kolkata:   { name: 'Kolkata',   state: 'West Bengal',    factor: 1.0000 },
     pune:      { name: 'Pune',      state: 'Maharashtra',    factor: 1.0000 },
     bengaluru: { name: 'Bengaluru', state: 'Karnataka',      factor: 1.0000 },
@@ -121,7 +120,7 @@
     { id: 'x-018', name: 'Madurai Bullion Market', city: 'Madurai', state: 'Tamil Nadu', country: 'India', currency: 'INR', metal: 'gold', basisPct: -0.03 },
     { id: 'x-019', name: 'Trichy Bullion Market', city: 'Tiruchirappalli', state: 'Tamil Nadu', country: 'India', currency: 'INR', metal: 'gold', basisPct: -0.02 },
     { id: 'x-020', name: 'Kochi Bullion Market', city: 'Kochi', state: 'Kerala', country: 'India', currency: 'INR', metal: 'gold', basisPct: 0.05 },
-    { id: 'x-021', name: 'Bhubaneswar Bullion Market', city: 'Bhubaneswar', state: 'Odisha', country: 'India', currency: 'INR', metal: 'gold', basisPct: 1.23 },
+    { id: 'x-021', name: 'Bhubaneswar Bullion Market', city: 'Bhubaneswar', state: 'Odisha', country: 'India', currency: 'INR', metal: 'gold', basisPct: 0.03 },
     { id: 'x-022', name: 'Patna Bullion Market', city: 'Patna', state: 'Bihar', country: 'India', currency: 'INR', metal: 'gold', basisPct: 0.07 },
     { id: 'x-023', name: 'Lucknow Bullion Market', city: 'Lucknow', state: 'Uttar Pradesh', country: 'India', currency: 'INR', metal: 'gold', basisPct: 0.09 },
     { id: 'x-024', name: 'Kanpur Bullion Market', city: 'Kanpur', state: 'Uttar Pradesh', country: 'India', currency: 'INR', metal: 'gold', basisPct: 0.06 },
@@ -706,26 +705,19 @@
     const goldPerGramLanded = ((spotGold * usdInr) / TROY_OZ_TO_GRAMS) * goldDuty;
     const silverPerGramLanded = ((spotSilver * usdInr) / TROY_OZ_TO_GRAMS) * silverDuty;
 
-    const gold24IbjaRaw = goldPerGramLanded * 10;
-    const goldIbja999 = Math.round(gold24IbjaRaw);
-    const gold24ExGstRaw = gold24IbjaRaw * goldRetail * city.factor;
+    const gold24ExGstRaw = goldPerGramLanded * 10 * goldRetail * city.factor;
     const gold24GstRaw = gold24ExGstRaw * goldGst;
-    const goldLocalPremiumPct = Number(((goldRetail * city.factor - 1) * 100).toFixed(4));
-    const gold999ExGst = Math.round(gold24ExGstRaw);
     const silverMCXRaw = silverPerGramLanded * 1000 * SILVER_MCX_PREMIUM;
     const silverMCXGstRaw = silverMCXRaw * silverGst;
-    const silverMCX = Math.round(silverMCXRaw);
     const silver999ExGstRaw = silverMCXRaw * silverRetail * city.factor;
     const silver999GstRaw = silver999ExGstRaw * silverGst;
-    const silverLocalPremiumPct = Number(((silverRetail * city.factor - 1) * 100).toFixed(4));
-    const silver999ExGst = Math.round(silver999ExGstRaw);
 
     return {
       spotGold,
       spotSilver,
       usdInr,
       cityId: city && city.id ? city.id : (cityId || 'cuttack'),
-      gold999ExGst,
+      gold999ExGst: Math.round(gold24ExGstRaw),
       gold995ExGst: Math.round(gold24ExGstRaw * (995 / 999)),
       gold916ExGst: Math.round(gold24ExGstRaw * (916 / 999)),
       gold18ExGst: Math.round(gold24ExGstRaw * (750 / 999)),
@@ -742,20 +734,9 @@
       gold995ExGstGram: (gold24ExGstRaw * (995 / 999)) / 10,
       gold916ExGstGram: (gold24ExGstRaw * (916 / 999)) / 10,
       gold18ExGstGram: (gold24ExGstRaw * (750 / 999)) / 10,
-      goldIbja999,
-      goldIbja999Gram: goldPerGramLanded,
-      goldIbja995Gram: goldPerGramLanded * (995 / 999),
-      goldIbja916Gram: goldPerGramLanded * (916 / 999),
-      goldIbja18Gram: goldPerGramLanded * (750 / 999),
-      goldLocalPremiumPct,
-      goldLocalPremium999: gold999ExGst - goldIbja999,
-      goldLocalPremium999Gram: (gold24ExGstRaw / 10) - goldPerGramLanded,
-      goldLocalPremium995Gram: ((gold24ExGstRaw * (995 / 999)) / 10) - (goldPerGramLanded * (995 / 999)),
-      goldLocalPremium916Gram: ((gold24ExGstRaw * (916 / 999)) / 10) - (goldPerGramLanded * (916 / 999)),
-      goldLocalPremium18Gram: ((gold24ExGstRaw * (750 / 999)) / 10) - (goldPerGramLanded * (750 / 999)),
-      silverMCX,
+      silverMCX: Math.round(silverMCXRaw),
       silverMCXGst: Math.round(silverMCXGstRaw),
-      silver999ExGst,
+      silver999ExGst: Math.round(silver999ExGstRaw),
       silver925ExGst: Math.round(silver999ExGstRaw * (925 / 999)),
       silver750ExGst: Math.round(silver999ExGstRaw * (750 / 999)),
       silver999: Math.round(silver999GstRaw),
@@ -768,10 +749,7 @@
       silverMCXGstGram: silverMCXGstRaw / 1000,
       silver999ExGstGram: silver999ExGstRaw / 1000,
       silver925ExGstGram: (silver999ExGstRaw * (925 / 999)) / 1000,
-      silver750ExGstGram: (silver999ExGstRaw * (750 / 999)) / 1000,
-      silverLocalPremiumPct,
-      silverLocalPremium999: silver999ExGst - silverMCX,
-      silverLocalPremium999Gram: (silver999ExGstRaw / 1000) - (silverMCXRaw / 1000)
+      silver750ExGstGram: (silver999ExGstRaw * (750 / 999)) / 1000
     };
   }
 
@@ -922,9 +900,6 @@
     const gGst = statutoryRatesFor('gold', overrideStatutory).gstPct;
     const sGst = statutoryRatesFor('silver', overrideStatutory).gstPct;
     const stamp = state.live.lastSync ? fmtTime(state.live.lastSync) : fmtTime(new Date());
-    const ibjaLine = Number.isFinite(prices.goldIbja999)
-      ? `• IBJA benchmark (999 ex-GST): ${fmtINR(prices.goldIbja999)}/10g · ${city.name} local premium: ${prices.goldLocalPremium999 >= 0 ? '+' : '−'}${fmtINR(Math.abs(prices.goldLocalPremium999))}/10g (${prices.goldLocalPremiumPct >= 0 ? '+' : '−'}${Number(Math.abs(prices.goldLocalPremiumPct || 0).toFixed(2))}%)`
-      : null;
     return [
       `Satyanarayan Jewellers — ${city.name}, ${city.state}`,
       `Live Bullion Rates (${stamp} IST · ${statutoryLabel('gold', overrideStatutory)})`,
@@ -934,7 +909,6 @@
       `• 995 Fine: ${fmtINR(prices.gold995ExGst)} / ${fmtINR(prices.gold995)}`,
       `• 916 (22K): ${fmtINR(prices.gold916ExGst)} / ${fmtINR(prices.gold916)}`,
       `• 750 (18K): ${fmtINR(prices.gold18ExGst)} / ${fmtINR(prices.gold18)}`,
-      ...(ibjaLine ? [ibjaLine] : []),
       '',
       `Silver (per kg, ex-GST / incl. ${sGst}% GST):`,
       `• 999 Fine: ${fmtINR(prices.silver999ExGst)} / ${fmtINR(prices.silver999)}`,
@@ -2708,16 +2682,6 @@
     setVal('r-g916-gst', `Incl. GST: ${fmtINR(p.gold916)} · 1g: ${fmtINR(p.gold916Gram, 2)}`);
     setVal('r-g750-ex', fmtINR(p.gold18ExGst), gDiff);
     setVal('r-g750-gst', `Incl. GST: ${fmtINR(p.gold18)} · 1g: ${fmtINR(p.gold18Gram, 2)}`);
-    const ibjaBreakEl = $('r-gold-ibja-breakdown');
-    if (ibjaBreakEl && Number.isFinite(p.goldIbja999Gram)) {
-      const city = CITIES[state.cityId] || CITIES.cuttack;
-      const pct = Number((p.goldLocalPremiumPct || 0).toFixed(2));
-      const sign = pct >= 0 ? '+' : '−';
-      ibjaBreakEl.innerHTML =
-        `<span>IBJA 24K: ${fmtINR(p.goldIbja999Gram, 2)}/g · 22K: ${fmtINR(p.goldIbja916Gram, 2)}/g</span>` +
-        `<span style="color:#fcd34d;font-weight:600;">${sign} Local (${sign}${Math.abs(pct)}%): ${sign}${fmtINR(Math.abs(p.goldLocalPremium999Gram), 2)}/g</span>` +
-        `<span style="color:#6ee7b7;font-weight:600;">= ${escapeHtml(city.name)} 24K: ${fmtINR(p.gold999ExGstGram, 2)}/g</span>`;
-    }
 
     setVal('r-s999-ex', fmtINR(p.silver999ExGst), sDiff);
     setVal('r-s999-gst', `Incl. GST: ${fmtINR(p.silver999)} · 1g: ${fmtINR(p.silver999Gram, 2)}`);
@@ -5392,10 +5356,10 @@
       'st-silver-duty', 'st-silver-gst', 'st-silver-spread', 'st-silver-eff', 'st-silver-ver', 'st-silver-note']
       .forEach((id) => $(id)?.addEventListener('input', renderStatutoryPreview));
     $('btn-st-preset-cuttack')?.addEventListener('click', () => {
-      if ($('st-gold-spread')) $('st-gold-spread').value = '1.23';
+      if ($('st-gold-spread')) $('st-gold-spread').value = '1.5';
       if ($('st-silver-spread')) $('st-silver-spread').value = '1.55';
       renderStatutoryPreview();
-      showToast('Loaded Cuttack local premium (+1.23% Gold · +1.55% Silver). Click Publish to save.', 'info');
+      showToast('Loaded Cuttack retail board spread (+1.5% Gold, +1.55% Silver). Click Publish to save.', 'info');
     });
     $('btn-st-preset-parity')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '0';

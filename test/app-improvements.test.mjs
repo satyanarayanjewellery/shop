@@ -453,7 +453,7 @@ test('computeCityPrices computes Cuttack and city-adjusted gold & silver rates a
   ].join('\n'), {});
 
   const cuttack = computeCityPrices('cuttack', 4100, 48, 85);
-  const expectedGoldBase = (4100 * 85 / 31.1034768) * 1.15 * 10 * 1.0123;
+  const expectedGoldBase = (4100 * 85 / 31.1034768) * 1.15 * 10 * 1.015;
   const expectedMcxBase = (48 * 85 / 31.1034768) * 1.15 * 1000 * 1.0000;
   // Silver retail board spread is +1.55% (aligned to the All India Bullion 999 silver board);
   // the MCX wholesale benchmark stays at pure landed parity.
@@ -945,7 +945,7 @@ test('live FX engine prices gold & silver from the live mid-market tier and repr
   // Only the live mid-market tier is raced — daily feeds are not consulted when live works.
   assert.equal(JSON.stringify(calls), JSON.stringify([[['currency-converter.live', 'fxapi.app']]]));
   // Gold & silver are repriced from the live rate right away (no metal sync needed).
-  const expectedGold = Math.round((4100 * 92.9 / 31.1034768) * 1.15 * 10 * 1.0123 * 1.03);
+  const expectedGold = Math.round((4100 * 92.9 / 31.1034768) * 1.15 * 10 * 1.015 * 1.03);
   const expectedSilver = Math.round((48 * 92.9 / 31.1034768) * 1.15 * 1000 * 1.0155 * 1.03);
   assert.equal(state.prices.gold999, expectedGold);
   assert.equal(state.prices.silver999, expectedSilver);
@@ -1244,11 +1244,11 @@ async function loadStatutoryEngine({ statutory = null } = {}) {
 test('statutory duty & GST match the current Indian law and are data-overridable', async () => {
   const api = await loadStatutoryEngine();
   // 15% effective import duty = 10% BCD + 5% AIDC (Customs Notification 16/2026, 13 May 2026),
-  // 3% GST (unchanged by the Sept-2025 GST 2.0 rationalisation), and Cuttack local premium
-  // (+1.23% gold ~₹154/g over IBJA benchmark, +1.55% silver by default).
+  // 3% GST (unchanged by the Sept-2025 GST 2.0 rationalisation), and Cuttack retail board spread
+  // (+1.5% gold, 0% silver by default).
   assert.equal(api.DEFAULT_STATUTORY_RATES.gold.importDutyPct, 15);
   assert.equal(api.DEFAULT_STATUTORY_RATES.gold.gstPct, 3);
-  assert.equal(api.DEFAULT_STATUTORY_RATES.gold.retailPremiumPct, 1.23);
+  assert.equal(api.DEFAULT_STATUTORY_RATES.gold.retailPremiumPct, 1.5);
   assert.equal(api.DEFAULT_STATUTORY_RATES.silver.importDutyPct, 15);
   assert.equal(api.DEFAULT_STATUTORY_RATES.silver.gstPct, 3);
   assert.equal(api.DEFAULT_STATUTORY_RATES.silver.retailPremiumPct, 1.55);
@@ -1257,7 +1257,7 @@ test('statutory duty & GST match the current Indian law and are data-overridable
   assert.equal(api.importDutyMultiplier('gold'), 1.15);
   assert.equal(api.importDutyMultiplier('silver'), 1.15);
   assert.equal(api.gstMultiplier('gold'), 1.03);
-  assert.equal(api.retailPremiumMultiplier('gold'), 1.0123);
+  assert.equal(api.retailPremiumMultiplier('gold'), 1.015);
   assert.equal(api.retailPremiumMultiplier('silver'), 1.0155);
 
   // The published data file must exist, parse, and agree with the compiled defaults.
@@ -1285,7 +1285,7 @@ test('statutory duty & GST match the current Indian law and are data-overridable
   const discounted = await loadStatutoryEngine({ statutory: { gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: -1.5 } } });
   assert.equal(discounted.retailPremiumMultiplier('gold'), 0.985);
   const badSpread = await loadStatutoryEngine({ statutory: { gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 90 } } });
-  assert.equal(badSpread.retailPremiumMultiplier('gold'), 1.0123, 'out-of-range spread must fall back to default');
+  assert.equal(badSpread.retailPremiumMultiplier('gold'), 1.015, 'out-of-range spread must fall back to default');
   // …and an out-of-range duty override is ignored rather than mispricing the shop.
   const garbage = await loadStatutoryEngine({ statutory: { gold: { importDutyPct: 0, gstPct: 3 } } });
   assert.equal(garbage.importDutyMultiplier('gold'), 1.15, 'a 0% duty is not a real Indian rate');
@@ -1294,10 +1294,10 @@ test('statutory duty & GST match the current Indian law and are data-overridable
   // A missing override must not be coerced to 0 (Number(null) === 0 regression guard).
   const empty = await loadStatutoryEngine({ statutory: {} });
   assert.equal(empty.importDutyMultiplier('gold'), 1.15);
-  assert.equal(empty.retailPremiumMultiplier('gold'), 1.0123);
+  assert.equal(empty.retailPremiumMultiplier('gold'), 1.015);
   assert.equal(empty.retailPremiumMultiplier('silver'), 1.0155, 'silver default board spread is +1.55%');
   assert.equal(empty.statutoryRatesFor('gold').importDutyPct, 15);
-  assert.equal(empty.statutoryRatesFor('gold').retailPremiumPct, 1.23);
+  assert.equal(empty.statutoryRatesFor('gold').retailPremiumPct, 1.5);
   assert.equal(empty.statutoryRatesFor('silver').gstPct, 3);
   assert.equal(empty.statutoryRatesFor('silver').retailPremiumPct, 1.55);
 });
@@ -1355,7 +1355,7 @@ test('price math applies duty then retail board spread then GST on top', async (
   const spotGold = 4100, spotSilver = 48, usdInr = 88;
   const p = computeCityPrices('cuttack', spotGold, spotSilver, usdInr);
   const landedGold = (spotGold * usdInr / 31.1034768) * 1.15;
-  const retailGold = landedGold * 1.0123;
+  const retailGold = landedGold * 1.015;
   const landedSilver = (spotSilver * usdInr / 31.1034768) * 1.15;
   const retailSilver = landedSilver * 1.0155; // +1.55% Cuttack retail board spread
   // ex-GST is the duty-paid landed value + Cuttack retail board spread; GST is 3% ON TOP of it.
@@ -1497,7 +1497,7 @@ test('the statutory duty/GST model flags a stale regime and refuses corrupt data
   });
   const legacy = box.out.readCachedStatutory();
   assert.equal(legacy.legacySchema, true);
-  assert.equal(legacy.rates.gold.retailPremiumPct, 1.23);
+  assert.equal(legacy.rates.gold.retailPremiumPct, 1.5);
   assert.equal(legacy.rates.silver.retailPremiumPct, 1.55);
 
   // Modern cache with explicit retailPremiumPct is preserved cleanly (including 0% and negative discounts).

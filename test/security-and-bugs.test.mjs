@@ -666,9 +666,9 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
   const utcMidnight = new Date('2026-11-30T00:00:00.000Z'); // 05:30:00 am IST
   assert.match(api.fmtTime(utcMidnight), /0?5:30:00/);
 
-  // 6. Cuttack preset uses +1.23% Gold and +1.55% Silver (matching v3 statutory rates), never stale 0% Silver
+  // 6. Cuttack preset uses +1.5% Gold and +1.55% Silver (matching v2 statutory rates), never stale 0% Silver
   assert.ok(adminJs.includes("$('st-silver-spread').value = '1.55'"));
-  assert.ok(adminHtml.includes('+1.23% Au · +1.55% Ag'));
+  assert.ok(adminHtml.includes('+1.5% Au · +1.55% Ag'));
 
   // 7. Order-to-bill never silently invents 10g when order weight is 0, and backups include drafts
   assert.ok(!adminJs.includes('weight: Number(ord.weight) || 10'), 'Admin order-to-bill must not invent 10g weight');
