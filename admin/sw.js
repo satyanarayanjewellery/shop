@@ -1,7 +1,7 @@
 // Offline-ready Service Worker for the Satyanarayan Jewellers Admin PWA (/admin/).
 // Scoped independently to ./ so the Admin PWA installs side-by-side with the customer
 // Price Desk PWA without interfering with customer caching or live GitHub API calls.
-const CACHE = 'sj-admin-desk-v26';
+const CACHE = 'sj-admin-desk-v27';
 const SHELL = [
   './index.html',
   './styles.css',
@@ -114,6 +114,24 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match(url.pathname).then((cached) => cached || Response.error()))
+    );
+    return;
+  }
+
+  // Keep shared shop-config.js network-first so updated showroom contact fields and holiday
+  // closures reflect in Admin profile health immediately while preserving offline precache fallback.
+  if (url.pathname.endsWith('/shop-config.js') || url.pathname === '/shop-config.js') {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (!isCacheable(res)) {
+            return caches.match('../shop-config.js').then((cached) => cached || caches.match(req)).then((cached) => cached || res);
+          }
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put('../shop-config.js', copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match('../shop-config.js').then((cached) => cached || caches.match(req)).then((cached) => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }

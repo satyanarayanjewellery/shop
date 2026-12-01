@@ -105,9 +105,10 @@
   }
 
   function mailtoHref(subject) {
-    if (!SHOP_PROFILE.email) return '';
+    var email = String(SHOP_PROFILE.email == null ? '' : SHOP_PROFILE.email).trim();
+    if (!email || !/^[^\s@<>?"'#\x00-\x1f\x7f]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) return '';
     var query = subject ? '?subject=' + encodeURIComponent(subject) : '';
-    return 'mailto:' + SHOP_PROFILE.email + query;
+    return 'mailto:' + email + query;
   }
 
   function mapsHref() {
@@ -129,8 +130,13 @@
   // IST wall clock for a given instant, independent of the visitor's own timezone.
   function istNow(date) {
     var now = date instanceof Date ? date : new Date();
-    var ist = new Date(now.getTime() + (IST_OFFSET_MINUTES + now.getTimezoneOffset()) * 60000);
-    return { day: ist.getDay(), minutes: ist.getHours() * 60 + ist.getMinutes(), date: ist };
+    var istEpoch = new Date(now.getTime() + IST_OFFSET_MINUTES * 60000);
+    return {
+      day: istEpoch.getUTCDay(),
+      minutes: istEpoch.getUTCHours() * 60 + istEpoch.getUTCMinutes(),
+      isoDate: istEpoch.toISOString().slice(0, 10),
+      date: istEpoch
+    };
   }
 
   function toMinutes(hhmm) {
@@ -146,15 +152,17 @@
     return hours[dayIndex] || null;
   }
 
-  function isClosedForHoliday(date) {
-    var stamp = (date instanceof Date ? date : new Date()).toISOString().slice(0, 10);
+  function isClosedForHoliday(dateOrStamp) {
+    var stamp = typeof dateOrStamp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOrStamp)
+      ? dateOrStamp
+      : istNow(dateOrStamp instanceof Date ? dateOrStamp : new Date()).isoDate;
     return (SHOP_PROFILE.holidayClosures || []).indexOf(stamp) !== -1;
   }
 
   function openState(date) {
     var now = istNow(date);
     var today = hoursFor(now.day);
-    if (isClosedForHoliday(now.date)) return { open: false, reason: 'holiday', today: today };
+    if (isClosedForHoliday(now.isoDate)) return { open: false, reason: 'holiday', today: today };
     if (!today) return { open: false, reason: 'closed', today: null };
     var open = toMinutes(today.open);
     var close = toMinutes(today.close);

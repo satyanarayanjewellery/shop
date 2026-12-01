@@ -111,6 +111,15 @@ test('opening hours resolve in IST, not the visitor timezone, and honour holiday
   const holiday = shop.openState(new Date('2026-11-30T06:30:00Z'));
   assert.equal(holiday.open, false);
   assert.equal(holiday.reason, 'holiday');
+  // 00:30 IST on 2026-11-30 is 2026-11-29T19:00:00Z in UTC — holiday closure must still match 2026-11-30 IST!
+  assert.equal(shop.istNow(new Date('2026-11-29T19:00:00Z')).isoDate, '2026-11-30');
+  assert.equal(shop.openState(new Date('2026-11-29T19:00:00Z')).reason, 'holiday');
+  // 01:00 IST on 2026-12-01 (2026-11-30T19:30:00Z in UTC) is the next IST day, so no longer the 2026-11-30 holiday.
+  assert.equal(shop.istNow(new Date('2026-11-30T19:30:00Z')).isoDate, '2026-12-01');
+  assert.equal(shop.openState(new Date('2026-11-30T19:30:00Z')).reason, 'outside');
+
+  shop.profile.email = 'bad?bcc=attacker@example.com';
+  assert.equal(shop.mailtoHref('Hi'), '', 'mailtoHref must reject query/header injection in email');
 });
 
 test('profile completeness lists exactly the unpublished contact fields', () => {

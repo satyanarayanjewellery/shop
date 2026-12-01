@@ -117,6 +117,9 @@ test('computeAreaLabels maps changed files accurately across all repo areas', ()
     'github_actions',
     'tests'
   ]);
+  for (const rootFile of ['shop-config.js', 'legal.html', 'offline.html', '404.html', 'robots.txt', 'sitemap.xml', '.well-known/security.txt']) {
+    assert.deepEqual(computeAreaLabels([{ filename: rootFile }]), ['customer-pwa'], `${rootFile} should label as customer-pwa`);
+  }
 });
 
 test('labelPullRequest creates missing area labels, adds matched ones, removes stale area labels, preserves manual labels', async () => {

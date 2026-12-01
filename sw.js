@@ -1,7 +1,7 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v37';
+const CACHE = 'sj-price-desk-v38';
 const SHELL = [
   './index.html',
   './shop-config.js',
@@ -89,6 +89,24 @@ self.addEventListener('fetch', event => {
           return res;
         })
         .catch(() => caches.match(url.pathname).then(cached => cached || Response.error()))
+    );
+    return;
+  }
+
+  // Keep shop-config.js network-first so updated contact details, timings and holiday closures
+  // reach visitors immediately while preserving precached offline fallback.
+  if (url.pathname.endsWith('/shop-config.js') || url.pathname === '/shop-config.js') {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then(res => {
+          if (!isCacheable(res)) {
+            return caches.match('./shop-config.js').then(cached => cached || res);
+          }
+          const copy = res.clone();
+          caches.open(CACHE).then(cache => cache.put('./shop-config.js', copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match('./shop-config.js').then(cached => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }
