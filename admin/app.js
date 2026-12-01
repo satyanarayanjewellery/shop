@@ -63,7 +63,7 @@
   const USD_INR_MIN = 60;
   const USD_INR_MAX = 120;
   const USD_INR_MAX_MOVE_PCT = 0.02;
-  const FX_LIVE_REFRESH_MS = 60 * 1000;
+  const FX_LIVE_REFRESH_MS = 1000;
   const FX_DAILY_REFRESH_MS = 15 * 60 * 1000;
   const FX_DAILY_HEDGE_MS = 700;
   // An FX quote is only labelled live while the provider's own published as-of is recent — the
@@ -2505,28 +2505,15 @@
 
     if (isGold) {
       state.live.wsRawGold = chk.value;
-      if (state.live.wsBasisGold === null) {
-        if (Number.isFinite(state.live.spotGold) && state.live.spotGold > 0) {
-          state.live.wsBasisGold = calibrateWsBasis(state.live.spotGold, chk.value, 'gold');
-        } else if ((state.live.restFailStreak || 0) === 0) {
-          // Wait for the in-flight physical spot REST response instead of painting an uncalibrated perp.
-          return false;
-        }
-      }
-      const nextGold = roundSpot(chk.value + (state.live.wsBasisGold || 0));
+      state.live.wsBasisGold = 0;
+      const nextGold = chk.value;
       if (!spotInBand(nextGold, 'gold')) return false;
       state.live.spotGold = nextGold;
       if (!state.live.goldSource && providerName) state.live.goldSource = `${providerName} WS`;
     } else {
       state.live.wsRawSilver = chk.value;
-      if (state.live.wsBasisSilver === null) {
-        if (Number.isFinite(state.live.spotSilver) && state.live.spotSilver > 0) {
-          state.live.wsBasisSilver = calibrateWsBasis(state.live.spotSilver, chk.value, 'silver');
-        } else if ((state.live.restFailStreak || 0) === 0) {
-          return false;
-        }
-      }
-      const nextSilver = roundSpot(chk.value + (state.live.wsBasisSilver || 0));
+      state.live.wsBasisSilver = 0;
+      const nextSilver = chk.value;
       if (!spotInBand(nextSilver, 'silver')) return false;
       state.live.spotSilver = nextSilver;
     }

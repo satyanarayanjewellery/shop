@@ -1062,7 +1062,7 @@ test('live FX heartbeat runs every minute independent of metal syncs and pauses 
   });
   engine.scheduleFxSync();
   assert.equal(timers.length, 1);
-  assert.equal(timers[0].ms, 60_000, 'heartbeat must tick at the live FX cadence (60s)');
+  assert.equal(timers[0].ms, 1_000, 'heartbeat must tick at the live FX cadence (1000 ms)');
   // Firing the heartbeat reschedules itself and refreshes the rate.
   timers[0].fn();
   assert.equal(timers.length, 2, 'heartbeat must reschedule itself');
