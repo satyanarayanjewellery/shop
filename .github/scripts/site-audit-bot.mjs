@@ -110,12 +110,18 @@ export function auditRepoAssets(rootDir) {
     }
   }
 
-  // 3. HTML local script/link/img assets
-  for (const htmlRel of ['index.html', 'admin/index.html']) {
+  // 3. HTML local script/link/img/anchor assets
+  for (const htmlRel of ['index.html', 'admin/index.html', 'legal.html', 'offline.html', '404.html']) {
     const abs = path.join(rootDir, htmlRel);
+    if (!existsSync(abs)) {
+      if (htmlRel === 'index.html' || htmlRel === 'admin/index.html') {
+        missing.push({ source: htmlRel, ref: htmlRel });
+      }
+      continue;
+    }
     const baseDir = path.dirname(abs);
     const html = readFileSync(abs, 'utf8');
-    for (const match of html.matchAll(/<(?:script|img|link)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi)) {
+    for (const match of html.matchAll(/<(?:script|img|link|a)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi)) {
       verify(htmlRel, baseDir, match[1]);
     }
   }
@@ -213,7 +219,14 @@ export function startShopStaticServer(rootDir) {
   return new Promise((resolve, reject) => {
     const server = createServer((req, res) => {
       const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
-      let pathname = decodeURIComponent(reqUrl.pathname);
+      let pathname;
+      try {
+        pathname = decodeURIComponent(reqUrl.pathname);
+      } catch {
+        res.writeHead(400);
+        res.end('Bad request');
+        return;
+      }
       if (pathname === '/shop' || pathname === '/shop/') pathname = '/shop/index.html';
       if (pathname === '/shop/admin' || pathname === '/shop/admin/') pathname = '/shop/admin/index.html';
       if (!pathname.startsWith('/shop/')) {
@@ -389,8 +402,14 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
     const { port } = new URL(wsUrl);
     const pages = [];
     const targets = [
-      { id: 'customer', label: 'Customer Storefront', url: `${server.baseUrl}/` },
-      { id: 'admin', label: 'Admin Desk PWA', url: `${server.baseUrl}/admin/` }
+      { id: 'customer', label: 'Customer Storefront', url: `${server.baseUrl}/`, expectManifest: true },
+      { id: 'admin', label: 'Admin Desk PWA', url: `${server.baseUrl}/admin/`, expectManifest: true },
+      ...(existsSync(path.join(rootDir, 'legal.html'))
+        ? [{ id: 'legal', label: 'Legal & Privacy Page', url: `${server.baseUrl}/legal.html`, expectManifest: false }]
+        : []),
+      ...(existsSync(path.join(rootDir, 'offline.html'))
+        ? [{ id: 'offline', label: 'Offline Fallback Page', url: `${server.baseUrl}/offline.html`, expectManifest: false }]
+        : [])
     ];
 
     for (const target of targets) {
@@ -453,7 +472,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
         const ok = exceptions.length === 0
           && Boolean(metrics.title)
-          && Boolean(metrics.hasManifest)
+          && (target.expectManifest === false || Boolean(metrics.hasManifest))
           && Boolean(metrics.hasViewport)
           && Array.isArray(metrics.brokenLocalImages)
           && metrics.brokenLocalImages.length === 0;

@@ -6,7 +6,7 @@ export const AREA_RULES = [
     name: 'customer-pwa',
     color: 'd4af37',
     description: 'Customer storefront PWA, manifest, or service worker',
-    pattern: /^(index\.html|sw\.js|manifest\.webmanifest|icons\/)/
+    pattern: /^(index\.html|shop-config\.js|legal\.html|offline\.html|404\.html|robots\.txt|sitemap\.xml|sw\.js|manifest\.webmanifest|icons\/|\.well-known\/)/
   },
   {
     name: 'admin-pwa',

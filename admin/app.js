@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.19 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.20 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -479,7 +479,17 @@
 
   function fmtTime(date) {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '--:--';
-    return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    try {
+      return date.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+    } catch {
+      return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    }
   }
 
   function formatFileBytes(bytes) {
@@ -1077,8 +1087,11 @@
       });
     }
     out.push('--------------------------------');
+    if (t.discount > 0) {
+      out.push(`Metal + Making Subtotal: ${fmtINR(t.metalSubtotal + t.makingSubtotal)}`);
+      out.push(`Less Special Discount: -${fmtINR(t.discount)}`);
+    }
     out.push(`Taxable Subtotal: ${fmtINR(t.taxableValue)}`);
-    if (t.discount > 0) out.push(`Special Discount: -${fmtINR(t.discount)}`);
     if (t.gstTotal > 0) out.push(`GST (CGST ${fmtINR(t.cgst)} + SGST ${fmtINR(t.sgst)}): +${fmtINR(t.gstTotal)}`);
     out.push(`Gross Bill Value: ${fmtINR(t.grossTotal)}`);
     if (t.oldExchange > 0) out.push(`Less Old Metal Exchange: -${fmtINR(t.oldExchange)}`);
@@ -1137,8 +1150,8 @@
   function catalogItemsToCsv(items = []) {
     const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'price_inr', 'stock_status', 'stock_qty', 'featured', 'sku', 'note', 'created_at'];
     const escCsv = (val) => {
-      let s = String(val == null ? '' : val).replace(/[\r\n]+/g, ' ');
-      if (/^[\s\t]*[=+\-@]/.test(s) || /^\t/.test(s)) s = `'${s}`;
+      let s = String(val == null ? '' : val).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/[\r\n]+/g, ' ');
+      if (/^[\s\t]*[=+\-@|]/.test(s) || /^\t/.test(s)) s = `'${s}`;
       if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
       return s;
     };
@@ -1243,8 +1256,8 @@
 
   function auditEntriesToCsv(entries = []) {
     const escCsv = (val) => {
-      let s = String(val == null ? '' : val).replace(/[\r\n]+/g, ' ');
-      if (/^[\s\t]*[=+\-@]/.test(s)) s = `'${s}`;
+      let s = String(val == null ? '' : val).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/[\r\n]+/g, ' ');
+      if (/^[\s\t]*[=+\-@|]/.test(s) || /^\t/.test(s)) s = `'${s}`;
       if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
       return s;
     };
@@ -1316,7 +1329,14 @@
     }
     const errors = [];
     if (data.gstin && String(data.gstin) !== SHOP_GSTIN) {
-      errors.push(`Backup GSTIN ${String(data.gstin).slice(0, 20)} does not match this showroom (${SHOP_GSTIN}).`);
+      return {
+        ok: false,
+        fatal: true,
+        errors: [`Backup GSTIN ${String(data.gstin).slice(0, 20)} does not match this showroom (${SHOP_GSTIN}).`],
+        orders: [],
+        drafts: [],
+        exportedAt: ''
+      };
     }
     if (!Array.isArray(data.orders) && !Array.isArray(data.drafts)) {
       errors.push('Backup has neither an "orders" nor a "drafts" array.');
@@ -1353,7 +1373,15 @@
       } catch { /* IndexedDB unavailable: the order restore still stands */ }
     }
     if (restoredDrafts) renderCatalog();
-    lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({ importedAt: new Date().toISOString(), orders: restoredOrders, drafts: restoredDrafts, exportedAt: result.exportedAt || '' }));
+    let prevMeta = {};
+    try { prevMeta = JSON.parse(lsGet(ADMIN_BACKUP_META_KEY, '{}')) || {}; } catch { prevMeta = {}; }
+    lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({
+      ...prevMeta,
+      importedAt: new Date().toISOString(),
+      orders: restoredOrders,
+      drafts: restoredDrafts,
+      sourceExportedAt: result.exportedAt || ''
+    }));
     logAudit('Backup restored', `${restoredOrders} order(s) and ${restoredDrafts} draft(s) imported`);
     renderBackupCard();
     return { orders: restoredOrders, drafts: restoredDrafts };
@@ -1458,8 +1486,12 @@
     if (!lastEl) return;
     try {
       const meta = JSON.parse(lsGet(ADMIN_BACKUP_META_KEY, 'null'));
-      if (meta && meta.importedAt) {
-        lastEl.textContent = `Restored ${new Date(meta.importedAt).toLocaleString('en-IN')} (${meta.orders} orders, ${meta.drafts} drafts)`;
+      const impTs = meta && meta.importedAt ? Date.parse(meta.importedAt) : NaN;
+      const expTs = meta && meta.exportedAt ? Date.parse(meta.exportedAt) : NaN;
+      if (Number.isFinite(expTs) && (!Number.isFinite(impTs) || expTs >= impTs)) {
+        lastEl.textContent = `Exported ${new Date(expTs).toLocaleString('en-IN')} (${Number(meta.orders) || 0} orders, ${Number(meta.drafts) || 0} drafts)`;
+      } else if (Number.isFinite(impTs)) {
+        lastEl.textContent = `Restored ${new Date(impTs).toLocaleString('en-IN')} (${Number(meta.orders) || 0} orders, ${Number(meta.drafts) || 0} drafts)`;
       } else {
         lastEl.textContent = 'Never on this device';
       }
@@ -3150,7 +3182,8 @@
   }
 
   async function publishItemToGitHub(item, mediaBlobs) {
-    const safeId = String(item.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const cleanedId = String(item.id || '').replace(/[^a-zA-Z0-9_-]/g, '').replace(/^[^a-zA-Z0-9]+/, '');
+    const safeId = cleanedId || `prod-${Date.now()}`;
     const totalSteps = mediaBlobs.length + 2;
     let done = 0;
     const publishedMedia = [];
@@ -4346,12 +4379,12 @@
     };
     reader.onload = () => {
       const result = validateBackupPayload(String(reader.result || ''));
-      if (!result.orders.length && !result.drafts.length) {
+      if (result.fatal || (!result.orders.length && !result.drafts.length)) {
         setImportStatus(`Import failed: ${result.errors.join(' ') || 'no records found.'}`);
         showToast('Backup rejected — nothing to restore.', 'error');
         return;
       }
-      const warnings = result.errors.length ? `<br><br><strong>Warnings:</strong> ${escapeHtml(result.errors.join(' '))}` : '';
+      const warnings = result.errors.length ? `\n\nWarnings: ${result.errors.join(' ')}` : '';
       openConfirm(
         'Restore This Backup?',
         `Import ${result.orders.length} order(s) and ${result.drafts.length} local draft(s)? Existing records with the same ID are replaced; published website items are never touched.${warnings}`,
@@ -4404,8 +4437,11 @@
       handleBackupFile(file);
     });
     $('btn-export-backup-here')?.addEventListener('click', () => {
-      downloadTextFile(`sj-admin-backup-${todayIstIso()}.json`, `${JSON.stringify(buildBackupPayload(), null, 2)}\n`, 'application/json;charset=utf-8');
-      lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({ exportedAt: new Date().toISOString(), orders: state.orders.items.length, drafts: state.admin.localItems.length }));
+      const payload = buildBackupPayload();
+      downloadTextFile(`sj-admin-backup-${todayIstIso()}.json`, `${JSON.stringify(payload, null, 2)}\n`, 'application/json;charset=utf-8');
+      let prevMeta = {};
+      try { prevMeta = JSON.parse(lsGet(ADMIN_BACKUP_META_KEY, '{}')) || {}; } catch { prevMeta = {}; }
+      lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({ ...prevMeta, exportedAt: payload.exportedAt, orders: state.orders.items.length, drafts: state.admin.localItems.length }));
       renderBackupCard();
       logAudit('Downloaded JSON backup', `${state.orders.items.length} order(s), ${state.admin.localItems.length} draft(s)`);
       showToast('Fresh JSON backup downloaded.', 'success');
@@ -4670,14 +4706,18 @@
     });
 
     $('btn-export-json')?.addEventListener('click', () => {
+      const base = buildBackupPayload();
       const payload = {
-        exportedAt: new Date().toISOString(),
-        gstin: SHOP_GSTIN,
-        published: state.admin.publishedItems,
-        orders: state.orders.items
+        ...base,
+        published: state.admin.publishedItems
       };
       downloadTextFile(`sj-admin-backup-${todayIstIso()}.json`, `${JSON.stringify(payload, null, 2)}\n`, 'application/json;charset=utf-8');
-      showToast('Downloaded JSON backup (Inventory + Orders).', 'success');
+      let prevMeta = {};
+      try { prevMeta = JSON.parse(lsGet(ADMIN_BACKUP_META_KEY, '{}')) || {}; } catch { prevMeta = {}; }
+      lsSet(ADMIN_BACKUP_META_KEY, JSON.stringify({ ...prevMeta, exportedAt: payload.exportedAt, orders: state.orders.items.length, drafts: state.admin.localItems.length }));
+      renderBackupCard();
+      logAudit('Downloaded JSON backup', `${state.admin.publishedItems.length} live, ${state.admin.localItems.length} draft(s), ${state.orders.items.length} order(s)`);
+      showToast('Downloaded JSON backup (Inventory + Drafts + Orders).', 'success');
     });
 
     $('btn-save-draft')?.addEventListener('click', async () => {
@@ -5086,9 +5126,17 @@
       if ($('bill-item-desc')) $('bill-item-desc').value = item.name || '';
       if ($('bill-item-metal')) $('bill-item-metal').value = inferMetalCode(item.category, item.purity);
       if ($('bill-item-huid')) $('bill-item-huid').value = item.sku || '';
-      if ($('bill-item-weight') && Number(item.weight) > 0) $('bill-item-weight').value = String(item.weight);
-      if ($('bill-item-making')) $('bill-item-making').value = String(Number(item.makingPct) > 0 ? item.makingPct : 10);
-      if ($('bill-item-making-type')) $('bill-item-making-type').value = 'pct';
+      if (Number(item.weight) > 0) {
+        if ($('bill-item-weight')) $('bill-item-weight').value = String(item.weight);
+        if ($('bill-item-making')) $('bill-item-making').value = String(Number(item.makingPct) > 0 ? item.makingPct : 10);
+        if ($('bill-item-making-type')) $('bill-item-making-type').value = 'pct';
+      } else {
+        if ($('bill-item-weight')) $('bill-item-weight').value = '0';
+        const gstPct = statutoryRatesFor(item.category === 'Silver' ? 'silver' : 'gold').gstPct;
+        const preGstFlat = Number(item.price) > 0 ? Math.round(Number(item.price) / (1 + gstPct / 100)) : 0;
+        if ($('bill-item-making')) $('bill-item-making').value = String(preGstFlat);
+        if ($('bill-item-making-type')) $('bill-item-making-type').value = 'flat';
+      }
       showToast(`Loaded "${item.name}" into item builder.`, 'info');
     });
 
@@ -5257,18 +5305,29 @@
         if ($('bill-cust-name')) $('bill-cust-name').value = ord.customerName;
         if ($('bill-cust-phone')) $('bill-cust-phone').value = ord.phone || '';
         if ($('bill-advance')) $('bill-advance').value = String(ord.advance || 0);
-        state.bill.lines.push({
-          id: `bl-${Date.now()}`,
-          desc: ord.item,
-          metal: ord.metal,
-          huid: '',
-          weight: Number(ord.weight) || 10,
-          ratePerGram: Number(ord.lockedRate) || 0,
-          makingVal: 10,
-          makingType: 'pct'
-        });
-        switchSubtab('bill');
-        showToast(`Loaded ${ord.customerName}'s order & advance into GST Bill Slip.`, 'success');
+        const ordWeight = Number(ord.weight) || 0;
+        if (ordWeight > 0) {
+          state.bill.lines.push({
+            id: `bl-${Date.now()}`,
+            desc: ord.item,
+            metal: ord.metal,
+            huid: '',
+            weight: ordWeight,
+            ratePerGram: Number(ord.lockedRate) || 0,
+            makingVal: 10,
+            makingType: 'pct'
+          });
+          switchSubtab('bill');
+          showToast(`Loaded ${ord.customerName}'s order & advance into GST Bill Slip.`, 'success');
+        } else {
+          if ($('bill-item-desc')) $('bill-item-desc').value = ord.item;
+          if ($('bill-item-metal')) $('bill-item-metal').value = ord.metal || '22K';
+          if ($('bill-item-weight')) $('bill-item-weight').value = '';
+          if ($('bill-item-rate')) $('bill-item-rate').value = ord.lockedRate > 0 ? String(ord.lockedRate) : '';
+          switchSubtab('bill');
+          $('bill-item-weight')?.focus();
+          showToast(`Loaded ${ord.customerName}'s details — enter finished net weight (g) and click Add.`, 'info');
+        }
         return;
       }
 
@@ -5298,9 +5357,9 @@
       .forEach((id) => $(id)?.addEventListener('input', renderStatutoryPreview));
     $('btn-st-preset-cuttack')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '1.5';
-      if ($('st-silver-spread')) $('st-silver-spread').value = '0';
+      if ($('st-silver-spread')) $('st-silver-spread').value = '1.55';
       renderStatutoryPreview();
-      showToast('Loaded Cuttack retail board spread (+1.5% Gold, 0% Silver). Click Publish to save.', 'info');
+      showToast('Loaded Cuttack retail board spread (+1.5% Gold, +1.55% Silver). Click Publish to save.', 'info');
     });
     $('btn-st-preset-parity')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '0';
@@ -5454,6 +5513,9 @@
       auditEntriesToCsv,
       sanitizeBackupDraft,
       validateBackupPayload,
+      buildBackupPayload,
+      renderBackupCard,
+      fmtTime,
       buildInventoryPrintHtml,
       whatsappShareHref,
       PROFILE_FIELD_LABELS,
