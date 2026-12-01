@@ -7,7 +7,7 @@
     "retailPremiumPct": 1.6,
     "effectiveFrom": "2026-05-13",
     "verifiedOn": "2026-11-28",
-    "note": "10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.5% Cuttack retail board spread",
+    "note": "10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.6% Cuttack retail board spread",
     "sources": [
       "https://www.cbic.gov.in/entities/view-sticky/38",
       "https://www.indiabudget.gov.in/"
@@ -19,7 +19,7 @@
     "retailPremiumPct": 1.55,
     "effectiveFrom": "2026-05-13",
     "verifiedOn": "2026-11-29",
-    "note": "10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.55% Cuttack retail board spread, aligned to the All India Bullion 999 silver board (landed cost x",
+    "note": "10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.55% Cuttack retail board spread, aligned to the All India Bullion 999 silver board (landed cost × 1.0155)",
     "sources": [
       "https://www.cbic.gov.in/entities/view-sticky/38",
       "https://www.indiabudget.gov.in/"
