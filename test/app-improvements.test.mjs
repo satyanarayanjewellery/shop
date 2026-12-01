@@ -1385,9 +1385,8 @@ test('out-of-domain and wild-jump quotes are rejected instead of repricing the b
   assert.equal(api.roundFxRate(92.1234567891), 92.123457);
 
   const html = await loadHtml();
-  // The guard must be wired into BOTH live paths and must be per-metal (concurrent ladders).
-  assert.ok(html.includes('acceptSpot(midPrice, \'gold\''), 'WS gold ticks must be guarded');
-  assert.ok(html.includes('acceptSpot(midPrice, \'silver\''), 'WS silver ticks must be guarded');
+  // Spot REST guards must remain independent for the concurrent metal ladders.
+  // Derivatives are never used to update the board, calibrated or otherwise.
   assert.ok(html.includes("const goldGuard = (val) => acceptSpot(val, 'gold'"), 'REST gold must be guarded');
   assert.ok(html.includes("const silverGuard = (val) => acceptSpot(val, 'silver'"), 'REST silver must be guarded');
   assert.ok(!html.includes('let spotGuard'), 'the guard must be a parameter, never shared module state');
