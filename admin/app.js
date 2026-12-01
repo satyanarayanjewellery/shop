@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.21 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.22 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -563,12 +563,13 @@
 
   // Spot-to-perpetual basis offset — exact mirror of Customer Desk's calibration so WS ticks
   // from Binance/OKX/Bybit stay locked to physical XAU/USD & XAG/USD instead of drifting by
-  // the crypto perpetual premium.
+  // the crypto perpetual premium. A zero basis is valid; null means the derivative stream is
+  // not safe to display as physical spot.
   function calibrateWsBasis(restSpot, rawWs, metal) {
-    if (!Number.isFinite(restSpot) || restSpot <= 0 || !Number.isFinite(rawWs) || rawWs <= 0) return null;
+    if (!spotInBand(restSpot, metal) || !spotInBand(rawWs, metal)) return null;
     const maxPct = metal === 'silver' ? 0.08 : 0.05;
-    const diff = roundSpot(restSpot) - rawWs;
-    return Math.abs(diff) < restSpot * maxPct ? roundSpot(diff) : 0;
+    const diff = roundSpot(restSpot) - roundSpot(rawWs);
+    return Math.abs(diff) < restSpot * maxPct ? roundSpot(diff) : null;
   }
 
   function validateUsdInr(v, prev) {
@@ -2442,10 +2443,11 @@
           state.live.lastLiveTs = Date.now();
           state.live.hydratedFromCache = false;
           state.live.cachedTs = null;
-          // Recalibrate spot-to-perpetual WS basis against physical Swissquote / gold-api spot.
-          if (Number.isFinite(state.live.wsRawGold) && state.live.wsRawGold > 0) {
-            state.live.wsBasisGold = calibrateWsBasis(state.live.spotGold, state.live.wsRawGold, 'gold');
-          }
+          // Recalibrate the derivative stream against physical Swissquote / gold-api spot.
+          // An unusable basis stays null so a crypto perpetual can never become the spot fallback.
+          state.live.wsBasisGold = Number.isFinite(state.live.wsRawGold) && state.live.wsRawGold > 0
+            ? calibrateWsBasis(state.live.spotGold, state.live.wsRawGold, 'gold')
+            : null;
           repriceAndRender(true);
         }
       }).catch(() => {
@@ -2463,9 +2465,9 @@
           state.live.lastLiveTs = Date.now();
           state.live.hydratedFromCache = false;
           state.live.cachedTs = null;
-          if (Number.isFinite(state.live.wsRawSilver) && state.live.wsRawSilver > 0) {
-            state.live.wsBasisSilver = calibrateWsBasis(state.live.spotSilver, state.live.wsRawSilver, 'silver');
-          }
+          state.live.wsBasisSilver = Number.isFinite(state.live.wsRawSilver) && state.live.wsRawSilver > 0
+            ? calibrateWsBasis(state.live.spotSilver, state.live.wsRawSilver, 'silver')
+            : null;
           repriceAndRender(true);
         }
       }).catch(() => {
@@ -2498,24 +2500,26 @@
     if (!isGlobalSpotOpen(now)) return false;
 
     const isGold = sym === 'gold';
+    const metal = isGold ? 'gold' : 'silver';
     const rawPrev = isGold ? state.live.wsRawGold : state.live.wsRawSilver;
     const spotPrev = isGold ? state.live.spotGold : state.live.spotSilver;
-    const chk = acceptSpot(mid, isGold ? 'gold' : 'silver', rawPrev || spotPrev);
-    if (!chk.ok) return false;
+    const raw = acceptSpot(mid, metal, rawPrev || spotPrev);
+    if (!raw.ok) return false;
+
+    // Store the raw derivative tick so the next physical REST quote can calibrate it, but never
+    // let an uncalibrated XAUUSDT/XAGUSDT price overwrite the customer-facing physical spot.
+    if (isGold) state.live.wsRawGold = raw.value;
+    else state.live.wsRawSilver = raw.value;
+
+    const basis = isGold ? state.live.wsBasisGold : state.live.wsBasisSilver;
+    if (!Number.isFinite(basis)) return false;
+    const calibrated = acceptSpot(raw.value + basis, metal, spotPrev);
+    if (!calibrated.ok) return false;
 
     if (isGold) {
-      state.live.wsRawGold = chk.value;
-      state.live.wsBasisGold = 0;
-      const nextGold = chk.value;
-      if (!spotInBand(nextGold, 'gold')) return false;
-      state.live.spotGold = nextGold;
-      if (!state.live.goldSource && providerName) state.live.goldSource = `${providerName} WS`;
+      state.live.spotGold = calibrated.value;
     } else {
-      state.live.wsRawSilver = chk.value;
-      state.live.wsBasisSilver = 0;
-      const nextSilver = chk.value;
-      if (!spotInBand(nextSilver, 'silver')) return false;
-      state.live.spotSilver = nextSilver;
+      state.live.spotSilver = calibrated.value;
     }
 
     state.live.connected = true;

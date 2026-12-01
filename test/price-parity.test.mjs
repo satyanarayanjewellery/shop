@@ -341,23 +341,28 @@ test('Price Parity 12: Admin Desk basis-calibrates crypto perpetual WS ticks and
   // Basis math mirrors Customer Desk: REST physical spot minus raw Binance perpetual.
   assert.equal(api.calibrateWsBasis(3650.0, 3660.01, 'gold'), -10.01);
   assert.equal(api.calibrateWsBasis(43.23, 43.7, 'silver'), -0.47);
-  // Out-of-band basis (>5% Au / >8% Ag) clamps to 0 instead of hiding a broken feed.
-  assert.equal(api.calibrateWsBasis(3650.0, 4000.0, 'gold'), 0);
+  // An implausible basis means the derivative stream is unusable — never silently turn its raw
+  // price into spot by substituting a zero offset.
+  assert.equal(api.calibrateWsBasis(3650.0, 4000.0, 'gold'), null);
 
-  // Live milliseconds WS feed paints immediately without waiting for REST basis calibration.
-  api.state.live.spotGold = null;
-  api.state.live.spotSilver = null;
+  // A raw perpetual tick is retained for the next REST calibration but cannot paint spot on its
+  // own. This prevents the XAUUSDT premium/discount from becoming the customer-facing XAU/USD rate.
+  api.state.live.spotGold = 3650.0;
+  api.state.live.spotSilver = 43.23;
   api.state.live.usdInr = 93.0227;
   api.state.live.restFailStreak = 0;
-  assert.equal(api.applyWsTick('gold', 3660.01, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.wsRawGold, 3660.01);
-  assert.equal(api.state.live.spotGold, 3660.01, 'must paint live WS feed directly');
+  assert.equal(api.applyWsTick('gold', 3660.01, 'Binance', wedOpen), false);
+  assert.equal(api.state.live.wsRawGold, 3660.01, 'raw derivative tick is retained for calibration');
+  assert.equal(api.state.live.spotGold, 3650.0, 'uncalibrated WS tick must not overwrite physical spot');
 
-  // Subsequent WS ticks update spotGold and spotSilver directly without basis offset.
+  // Once REST calibration exists, every WS tick applies the same physical basis.
+  api.state.live.wsBasisGold = api.calibrateWsBasis(3650.0, 3660.01, 'gold');
   assert.equal(api.applyWsTick('gold', 3661.51, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.spotGold, 3661.51, 'Admin WS gold must track live WS feed directly');
+  assert.equal(api.state.live.spotGold, 3651.5, 'Admin WS gold must retain the physical-spot basis');
+  api.state.live.wsRawSilver = 43.7;
+  api.state.live.wsBasisSilver = api.calibrateWsBasis(43.23, 43.7, 'silver');
   assert.equal(api.applyWsTick('silver', 43.8, 'Binance', wedOpen), true);
-  assert.equal(api.state.live.spotSilver, 43.8, 'Admin WS silver must track live WS feed directly');
+  assert.equal(api.state.live.spotSilver, 43.33, 'Admin WS silver must retain the physical-spot basis');
 
   // Weekend / closed Global Spot: 24/7 crypto perpetuals are ignored so official close stays frozen.
   api.state.live.spotGold = 3650.0;
@@ -371,7 +376,12 @@ test('Price Parity 12: Admin Desk basis-calibrates crypto perpetual WS ticks and
   assert.match(adminJs, /const BASIS_SYNC_MS = 30 \* 1000;/);
   assert.match(adminJs, /if \(!isGlobalSpotOpen\(\)\) return;/);
   assert.match(adminJs, /state\.live\.wsConnected \? BASIS_SYNC_MS : REST_FALLBACK_MS/);
+  assert.match(adminJs, /if \(!Number\.isFinite\(basis\)\) return false;/, 'Admin must reject uncalibrated derivatives');
   assert.match(customerHtml, /if \(!getMarketSchedule\(new Date\(\)\)\.globalSpot\.isOpen\) return;/);
+  assert.match(customerHtml, /function calibrateWsBasis\(restSpot, rawWs, metal\)/, 'Customer Desk needs the same calibration rule');
+  assert.match(customerHtml, /if \(!Number\.isFinite\(state\.ws\.basisGold\)\) return;/, 'Customer Desk must reject uncalibrated XAUUSDT ticks');
+  assert.doesNotMatch(customerHtml, /state\.ws\.basisGold = 0;/, 'Customer Desk must not erase its physical-spot basis on every tick');
+  assert.doesNotMatch(adminJs, /state\.live\.wsBasisGold = 0;/, 'Admin Desk must not erase its physical-spot basis on every tick');
 });
 
 test('Price Parity 13: Admin parity audit reads Customer-only snapshot and both PWAs discard legacy uncalibrated WS cache', () => {
