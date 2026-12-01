@@ -16,7 +16,7 @@ const adminJs = fs.readFileSync(new URL('admin/app.js', ROOT), 'utf8');
 const adminHtml = fs.readFileSync(new URL('admin/index.html', ROOT), 'utf8');
 
 const CITIES = [
-  'cuttack', 'bhubaneswar', 'mumbai', 'kolkata', 'pune', 'bengaluru', 'hyderabad',
+  'cuttack', 'mumbai', 'kolkata', 'pune', 'bengaluru', 'hyderabad',
   'chennai', 'ahmedabad', 'patna', 'delhi', 'jaipur', 'lucknow'
 ];
 
@@ -431,35 +431,3 @@ test('Price Parity 13: Admin parity audit reads Customer-only snapshot and both 
   assert.match(customerHtml, /customerRates: 'satyanarayan_customer_rates_v1'/);
   assert.match(customerHtml, /lsSet\(STORAGE_KEYS\.customerRates, serialized\)/);
 });
-
-test('Price Parity 14: Cuttack & Bhubaneswar share identical Odisha state-level rates and expose live IBJA + local premium breakdown', () => {
-  const customer = loadCustomerPricing();
-  const admin = loadAdminPricing();
-
-  // At ~₹12,537/g IBJA landed benchmark (e.g. XAU $3,767.42/oz, USD/INR ₹89.95, 15% duty),
-  // Cuttack's +1.23% local premium adds ~₹154/g on 24K and ~₹141/g on 22K.
-  const cuttackCust = customer('cuttack', 3767.42, 43.2, 89.95);
-  const bbsrCust = customer('bhubaneswar', 3767.42, 43.2, 89.95);
-  const cuttackAdmin = admin('cuttack', 3767.42, 43.2, 89.95);
-
-  assert.deepEqual(bbsrCust, cuttackCust, 'Cuttack and Bhubaneswar must quote identical Odisha state-level rates');
-  assert.equal(cuttackCust.goldLocalPremiumPct, 1.23);
-  assert.equal(cuttackAdmin.goldLocalPremiumPct, 1.23);
-  assert.ok(
-    Math.abs(cuttackCust.goldLocalPremium999Gram - 154.2) < 2,
-    `Expected ~₹154/g local premium at ~₹12,537/g IBJA base, got ₹${cuttackCust.goldLocalPremium999Gram.toFixed(2)}/g`
-  );
-  assert.equal(
-    cuttackCust.goldIbja999 + cuttackCust.goldLocalPremium999,
-    cuttackCust.gold999ExGst,
-    'IBJA 10g benchmark + local premium must equal Cuttack 10g retail ex-GST rate'
-  );
-  assert.ok(
-    Math.abs((cuttackCust.goldIbja999Gram + cuttackCust.goldLocalPremium999Gram) - cuttackCust.gold999ExGstGram) < 1e-9,
-    'IBJA per-gram + local premium per-gram must equal Cuttack retail per-gram'
-  );
-  assert.match(customerHtml, /id="gold-local-premium-panel"/, 'Customer Gold card must render the live Local Premium Breakdown');
-  assert.match(customerHtml, /id="quote-local-premium-line"/, 'Calculator quote must display IBJA + Local Premium breakdown');
-  assert.match(adminHtml, /id="r-gold-ibja-breakdown"/, 'Admin Gold card must render the live IBJA + Local Premium breakdown');
-});
-

@@ -369,7 +369,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">Satyanarayan Jewellers</h1>
-            <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.21</span>
+            <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.20</span>
             <label class="sr-only" for="app-language">App language</label>
             <select id="app-language" class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none" title="App language" aria-label="App language">
               <option value="en">EN</option>
@@ -400,7 +400,6 @@
           <label for="location-select" class="sr-only">Select City</label>
           <select id="location-select" class="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer pr-1">
             <option value="cuttack" class="bg-slate-900">Cuttack, OD</option>
-            <option value="bhubaneswar" class="bg-slate-900">Bhubaneswar, OD</option>
             <option value="mumbai" class="bg-slate-900">Mumbai, MH</option>
             <option value="delhi" class="bg-slate-900">Delhi, DL</option>
             <option value="bengaluru" class="bg-slate-900">Bengaluru, KA</option>
@@ -564,9 +563,8 @@
           </div>
 
           <!-- GOLD ROW 1 (RETAIL RATE · EX-GST) -->
-          <div class="mb-2 flex items-center justify-between gap-2">
+          <div class="mb-2 flex items-center justify-between">
             <span class="text-[11px] font-semibold text-amber-200/90">Retail</span>
-            <span id="gold-local-premium-badge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-500/30 tabular-nums whitespace-nowrap">IBJA +1.23% local premium</span>
           </div>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
             <!-- 999 -->
@@ -681,40 +679,6 @@
               </div>
             </div>
           </div>
-
-          <!-- GOLD ROW 4: LOCAL PREMIUM BREAKDOWN (ALL-INDIA IBJA + LOCAL PREMIUM = RETAIL EX-GST) -->
-          <div id="gold-local-premium-panel" class="mt-3 pt-2.5 border-t border-amber-500/15">
-            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-              <span class="text-[11px] font-semibold text-amber-200/90" data-i18n="local-premium-heading">Local Premium Breakdown (Ex-GST)</span>
-              <span id="gold-local-premium-city-tag" class="text-[10px] text-amber-200/80 tabular-nums">Cuttack vs All-India (IBJA)</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 sm:gap-2.5">
-              <div class="rate-tile rate-tile-gold rounded-xl px-1.5 py-2 sm:p-2.5 flex flex-col justify-between text-center">
-                <div>
-                  <p class="text-[9px] sm:text-[10px] font-semibold text-slate-300 truncate">All-India (IBJA)</p>
-                  <p id="gold-ibja-999-g" class="price-num text-[11px] sm:text-sm font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center mt-0.5"><span class="skeleton-gold h-4 w-12"></span></p>
-                  <p id="gold-ibja-916-g" class="text-[9px] sm:text-[10px] text-slate-300 tabular-nums mt-0.5 truncate">22K: --</p>
-                </div>
-                <span id="gold-ibja-999-10g" class="mt-1.5 block text-[9px] sm:text-[10px] text-slate-400 tabular-nums truncate">10g: --</span>
-              </div>
-              <div class="rate-tile rate-tile-gold-hi rounded-xl px-1.5 py-2 sm:p-2.5 flex flex-col justify-between text-center">
-                <div>
-                  <p id="gold-prem-label" class="text-[9px] sm:text-[10px] font-semibold text-amber-200 truncate">+ Local (+1.23%)</p>
-                  <p id="gold-prem-999-g" class="price-num text-[11px] sm:text-sm font-bold text-amber-300 tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center mt-0.5"><span class="skeleton-gold h-4 w-12"></span></p>
-                  <p id="gold-prem-916-g" class="text-[9px] sm:text-[10px] text-amber-200/80 tabular-nums mt-0.5 truncate">22K: --</p>
-                </div>
-                <span id="gold-prem-999-10g" class="mt-1.5 block text-[9px] sm:text-[10px] text-amber-200/75 tabular-nums truncate">10g: --</span>
-              </div>
-              <div class="rate-tile rate-tile-gold rounded-xl px-1.5 py-2 sm:p-2.5 flex flex-col justify-between text-center">
-                <div>
-                  <p id="gold-retail-city-label" class="text-[9px] sm:text-[10px] font-semibold text-emerald-300 truncate">= Cuttack Rate</p>
-                  <p id="gold-prem-retail-999-g" class="price-num text-[11px] sm:text-sm font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center mt-0.5"><span class="skeleton-gold h-4 w-12"></span></p>
-                  <p id="gold-prem-retail-916-g" class="text-[9px] sm:text-[10px] text-slate-300 tabular-nums mt-0.5 truncate">22K: --</p>
-                </div>
-                <span id="gold-prem-750-note" class="mt-1.5 block text-[9px] sm:text-[10px] text-slate-400 tabular-nums truncate">18K: --</span>
-              </div>
-            </div>
-          </div>
         </div>
 
         <!-- SILVER CARD -->
@@ -758,9 +722,8 @@
           </div>
 
           <!-- SILVER ROW 1 (RETAIL RATE · EX-GST) -->
-          <div class="mb-2 flex items-center justify-between gap-2">
+          <div class="mb-2 flex items-center justify-between">
             <span class="text-[11px] font-semibold text-slate-200/90">Retail</span>
-            <span id="silver-local-premium-badge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-200 border border-slate-600/40 tabular-nums whitespace-nowrap">MCX +1.55% local spread</span>
           </div>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
             <!-- 999 -->
@@ -1093,7 +1056,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.21 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.20 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1159,7 +1122,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.21 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.20 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -1685,10 +1648,6 @@
                     <span class="text-slate-400">Rate / Gram (Ex-GST)</span>
                     <span id="quote-rate-per-gram" class="font-medium text-amber-200 tabular-nums"><span class="skeleton h-4 w-20"></span></span>
                   </div>
-                  <div class="flex justify-between items-center text-xs">
-                    <span id="quote-ibja-label" class="text-slate-400">IBJA + Local Premium</span>
-                    <span id="quote-local-premium-line" class="font-mono text-[11px] text-amber-300/90 tabular-nums">--</span>
-                  </div>
                   <div class="flex justify-between items-center">
                     <span class="text-slate-400">Base Metal Value</span>
                     <span id="quote-base" class="font-medium text-slate-100 tabular-nums"><span class="skeleton h-4 w-24"></span></span>
@@ -1980,7 +1939,6 @@
 
       <div class="px-3 pt-2 pb-1 border-t border-slate-800/80 bg-slate-900/70 flex flex-wrap gap-1.5">
         <button type="button" data-prompt="What are today's live gold and silver rates?" class="ai-chip px-2.5 py-1 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-[11px] text-amber-200 transition-colors duration-150">Live Rates</button>
-        <button type="button" data-prompt="What is the local gold premium in Cuttack vs All-India IBJA rate?" class="ai-chip px-2.5 py-1 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-[11px] text-amber-200 transition-colors duration-150">Local Premium</button>
         <button type="button" data-prompt="Estimate 10g 22K gold jewellery with 10% making charges" class="ai-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 transition-colors duration-150">10g 22K Quote</button>
         <button type="button" data-prompt="Difference between 24K, 22K, and 18K gold for jewellery" class="ai-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 transition-colors duration-150">24K vs 22K vs 18K</button>
         <button type="button" data-prompt="How to check BIS Hallmark and HUID on gold jewellery?" class="ai-chip px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 transition-colors duration-150">BIS HUID Check</button>
@@ -2030,7 +1988,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.21</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.20</span>
     </div>
 
   </main>
@@ -2074,7 +2032,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.21 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.20 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2134,7 +2092,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.21 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.20 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2198,7 +2156,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.21 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.20 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2220,8 +2178,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.21';
-    const ADMIN_APP_VERSION = 'v1.0.21 Beta';
+    const APP_VERSION = 'v1.0.20';
+    const ADMIN_APP_VERSION = 'v1.0.20 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
@@ -2237,8 +2195,8 @@
     // numbers were last checked against a primary source (freshness of our data).
     const DEFAULT_STATUTORY_RATES = {
       gold: {
-        importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.23, effectiveFrom: '2026-05-13', verifiedOn: '2026-12-01',
-        note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.23% Cuttack local premium over IBJA benchmark'
+        importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.5, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
+        note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.5% Cuttack retail board spread'
       },
       silver: {
         importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29',
@@ -2341,7 +2299,7 @@
       if (Number.isFinite(gst) && gst >= 0 && gst <= 50) return 1 + gst / 100;
       return metal === 'silver' ? 1 + DEFAULT_STATUTORY_RATES.silver.gstPct / 100 : INDIA_GST_MULTIPLIER;
     }
-    // 1 + retailPremiumPct/100 (e.g. 1.0123 for +1.23% Cuttack local premium over IBJA landed parity).
+    // 1 + retailPremiumPct/100 (e.g. 1.015 for +1.5% Cuttack retail board spread over landed parity).
     function retailPremiumMultiplier(metal) {
       const key = metal === 'silver' ? 'silver' : 'gold';
       const found = (typeof state !== 'undefined' && state && state.statutory) ? state.statutory[key] : null;
@@ -2366,7 +2324,7 @@
       return Number.isFinite(ts) ? (now - ts) > STATUTORY_REVIEW_DAYS * 86400000 : true;
     }
 
-    const GOLD_RETAIL_PREMIUM = 1.0123; // Default Cuttack local premium (+1.23% over IBJA benchmark; data-overridable via catalog/statutory-rates.json)
+    const GOLD_RETAIL_PREMIUM = 1.0150; // Default Cuttack retail board spread (+1.5%; data-overridable via catalog/statutory-rates.json)
     const SILVER_MCX_PREMIUM = 1.0000; // Official landed parity (MCX wholesale benchmark)
     const SILVER_RETAIL_PREMIUM = 1.0155; // Default Cuttack retail board spread (+1.55%, AIB-aligned; data-overridable via catalog/statutory-rates.json)
     const FX_REFRESH_MS = 15 * 60 * 1000; // Daily-reference FX: refresh at most every 15 minutes
@@ -2524,7 +2482,6 @@
 
     const CITIES = {
       cuttack:     { name: 'Cuttack',     state: 'Odisha',        factor: 1.0000 },
-      bhubaneswar: { name: 'Bhubaneswar', state: 'Odisha',        factor: 1.0000 },
       mumbai:      { name: 'Mumbai',      state: 'Maharashtra',   factor: 1.0000 },
       kolkata:     { name: 'Kolkata',     state: 'West Bengal',   factor: 1.0000 },
       pune:        { name: 'Pune',        state: 'Maharashtra',   factor: 1.0000 },
@@ -2539,9 +2496,9 @@
     };
 
     const STATUTORY_RATES_PATH = 'catalog/statutory-rates.json';
-    // v3: gold Cuttack local premium calibrated 1.5% -> 1.23% (~₹154/g over IBJA benchmark).
-    // Bumping the key discards a cached v2 policy so offline loads never pin the old 1.5% spread.
-    const STATUTORY_RATES_CACHE_KEY = 'satyanarayan_statutory_rates_v3';
+    // v2: silver retail board spread moved 0% -> 1.55% (AIB-aligned). Bumping the key discards a
+    // cached v1 policy, which would otherwise pin the old 0% silver spread on an offline load.
+    const STATUTORY_RATES_CACHE_KEY = 'satyanarayan_statutory_rates_v2';
     const STATUTORY_MIN_REFRESH_MS = 6 * 60 * 60 * 1000; // Re-check the published rates every 6h
 
     const STORAGE_KEYS = {
@@ -2862,11 +2819,8 @@
       const goldPerGramLanded = ((spotGold * usdInr) / TROY_OZ_TO_GRAMS) * goldDuty;
       const silverPerGramLanded = ((spotSilver * usdInr) / TROY_OZ_TO_GRAMS) * silverDuty;
 
-      const gold24IbjaRaw = goldPerGramLanded * 10;
-      const goldIbja999 = Math.round(gold24IbjaRaw);
-      const gold24ExGstRaw = gold24IbjaRaw * goldRetail * city.factor;
+      const gold24ExGstRaw = goldPerGramLanded * 10 * goldRetail * city.factor;
       const gold24GstRaw = gold24ExGstRaw * goldGst;
-      const goldLocalPremiumPct = Number(((goldRetail * city.factor - 1) * 100).toFixed(4));
 
       const gold999ExGst = Math.round(gold24ExGstRaw);
       const gold995ExGst = Math.round(gold24ExGstRaw * (995 / 999));
@@ -2886,7 +2840,6 @@
 
       const silver999ExGstRaw = silverMCXRaw * silverRetail * city.factor;
       const silver999GstRaw = silver999ExGstRaw * silverGst;
-      const silverLocalPremiumPct = Number(((silverRetail * city.factor - 1) * 100).toFixed(4));
       const silver999ExGst = Math.round(silver999ExGstRaw);
       const silver925ExGst = Math.round(silver999ExGstRaw * (925 / 999));
       const silver750ExGst = Math.round(silver999ExGstRaw * (750 / 999));
@@ -2907,17 +2860,6 @@
         gold995ExGstGram: (gold24ExGstRaw * (995 / 999)) / 10,
         gold916ExGstGram: (gold24ExGstRaw * (916 / 999)) / 10,
         gold18ExGstGram: (gold24ExGstRaw * (750 / 999)) / 10,
-        goldIbja999,
-        goldIbja999Gram: goldPerGramLanded,
-        goldIbja995Gram: goldPerGramLanded * (995 / 999),
-        goldIbja916Gram: goldPerGramLanded * (916 / 999),
-        goldIbja18Gram: goldPerGramLanded * (750 / 999),
-        goldLocalPremiumPct,
-        goldLocalPremium999: gold999ExGst - goldIbja999,
-        goldLocalPremium999Gram: (gold24ExGstRaw / 10) - goldPerGramLanded,
-        goldLocalPremium995Gram: ((gold24ExGstRaw * (995 / 999)) / 10) - (goldPerGramLanded * (995 / 999)),
-        goldLocalPremium916Gram: ((gold24ExGstRaw * (916 / 999)) / 10) - (goldPerGramLanded * (916 / 999)),
-        goldLocalPremium18Gram: ((gold24ExGstRaw * (750 / 999)) / 10) - (goldPerGramLanded * (750 / 999)),
         silver999, silver925, silver750, silverMCX, silverMCXGst,
         silver999ExGst, silver925ExGst, silver750ExGst,
         silver999Gram: silver999GstRaw / 1000,
@@ -2927,10 +2869,7 @@
         silverMCXGstGram: silverMCXGstRaw / 1000,
         silver999ExGstGram: silver999ExGstRaw / 1000,
         silver925ExGstGram: (silver999ExGstRaw * (925 / 999)) / 1000,
-        silver750ExGstGram: (silver999ExGstRaw * (750 / 999)) / 1000,
-        silverLocalPremiumPct,
-        silverLocalPremium999: silver999ExGst - silverMCX,
-        silverLocalPremium999Gram: (silver999ExGstRaw / 1000) - (silverMCXRaw / 1000)
+        silver750ExGstGram: (silver999ExGstRaw * (750 / 999)) / 1000
       };
     }
 
@@ -4729,47 +4668,7 @@
         setText(sIntl750, fmtINR(silverIntl1gInr * (750 / 999), 2));
         setText(getEl('silver-intl-750-kg'), '1kg: ' + fmtINR(Math.round(silverIntl1gInr * 1000 * (750 / 999))));
 
-        // GOLD & SILVER LOCAL PREMIUM BREAKDOWN (All-India IBJA / MCX + Local Spread = Retail Ex-GST)
-        const cityObj = getCurrentCity();
-        const gIbja999G = Number.isFinite(p.goldIbja999Gram) ? p.goldIbja999Gram : (p.gold999ExGstGram / (retailPremiumMultiplier('gold') * cityObj.factor));
-        const gIbja916G = Number.isFinite(p.goldIbja916Gram) ? p.goldIbja916Gram : (gIbja999G * (916 / 999));
-        const gIbja999TenG = Number.isFinite(p.goldIbja999) ? p.goldIbja999 : Math.round(gIbja999G * 10);
-        const gPrem999G = p.gold999ExGstGram - gIbja999G;
-        const gPrem916G = p.gold916ExGstGram - gIbja916G;
-        const gPrem750G = p.gold18ExGstGram - (gIbja999G * (750 / 999));
-        const gPrem999TenG = p.gold999ExGst - gIbja999TenG;
-        const gPremPct = Number.isFinite(p.goldLocalPremiumPct) ? p.goldLocalPremiumPct : ((retailPremiumMultiplier('gold') * cityObj.factor - 1) * 100);
-        const gPremSign = gPrem999G >= 0 ? '+' : '−';
-        const gPremPctAbs = Number(Math.abs(gPremPct).toFixed(2));
-
-        setText(getEl('gold-local-premium-badge'), Math.abs(gPremPct) < 0.005
-          ? 'IBJA landed parity (0% spread)'
-          : `IBJA ${gPremSign}${gPremPctAbs}% (${gPremSign}${fmtINR(Math.round(Math.abs(gPrem999G)))}/g)`);
-        setText(getEl('gold-local-premium-city-tag'), `${cityObj.name} vs All-India (IBJA)`);
-        const gIbjaEl = getEl('gold-ibja-999-g');
-        const gPremEl = getEl('gold-prem-999-g');
-        const gRetailPremEl = getEl('gold-prem-retail-999-g');
-        setText(gIbjaEl, fmtINR(gIbja999G, 2));
-        setText(getEl('gold-ibja-916-g'), '22K: ' + fmtINR(gIbja916G, 2));
-        setText(getEl('gold-ibja-999-10g'), '10g: ' + fmtINR(gIbja999TenG));
-        setText(getEl('gold-prem-label'), `${gPremSign} Local (${gPremSign}${gPremPctAbs}%)`);
-        setText(gPremEl, `${gPremSign}${fmtINR(Math.abs(gPrem999G), 2)}`);
-        setText(getEl('gold-prem-916-g'), `22K: ${gPremSign}${fmtINR(Math.abs(gPrem916G), 2)}`);
-        setText(getEl('gold-prem-999-10g'), `10g: ${gPremSign}${fmtINR(Math.abs(gPrem999TenG))}`);
-        setText(getEl('gold-retail-city-label'), `= ${cityObj.name} Rate`);
-        setText(gRetailPremEl, fmtINR(p.gold999ExGstGram, 2));
-        setText(getEl('gold-prem-retail-916-g'), '22K: ' + fmtINR(p.gold916ExGstGram, 2));
-        setText(getEl('gold-prem-750-note'), `18K: ${gPremSign}${fmtINR(Math.abs(gPrem750G), 2)}/g`);
-
-        const sPremPct = Number.isFinite(p.silverLocalPremiumPct) ? p.silverLocalPremiumPct : ((retailPremiumMultiplier('silver') * cityObj.factor - 1) * 100);
-        const sPremSign = sPremPct >= 0 ? '+' : '−';
-        const sPremPctAbs = Number(Math.abs(sPremPct).toFixed(2));
-        const sPremKg = p.silver999ExGst - p.silverMCX;
-        setText(getEl('silver-local-premium-badge'), Math.abs(sPremPct) < 0.005
-          ? 'MCX landed parity (0% spread)'
-          : `MCX ${sPremSign}${sPremPctAbs}% (${sPremSign}${fmtINR(Math.abs(sPremKg))}/kg)`);
-
-        if (!cachedGoldInrEls) cachedGoldInrEls = [gEx999, gEx995, gEx916, gEx750, gGst999, gGst995, gGst916, gGst750, gIntl999, gIntl995, gIntl916, gIntl750, gIbjaEl, gRetailPremEl];
+        if (!cachedGoldInrEls) cachedGoldInrEls = [gEx999, gEx995, gEx916, gEx750, gGst999, gGst995, gGst916, gGst750, gIntl999, gIntl995, gIntl916, gIntl750];
         if (!cachedSilverInrEls) cachedSilverInrEls = [sEx999, sEx925, sEx750, sExMcx, sGst999, sGst925, sGst750, sGstMcx, sIntl999, sIntl995, sIntl916, sIntl750];
         goldFlashTargets = cachedGoldInrEls;
         silverFlashTargets = cachedSilverInrEls;
@@ -6213,48 +6112,8 @@
       const gstRounded = Math.round((baseValue + makingCharges) * (gstPct / 100));
       const grandTotal = baseRounded + makingRounded + gstRounded;
 
-      let benchmarkPerGram = NaN;
-      if (isSilverMetal) {
-        const mcxGram = Number(state.prices.silverMCXGram);
-        if (Number.isFinite(mcxGram) && mcxGram > 0) {
-          const purityScale = metal === '925' ? (925 / 999) : (metal === '750S' ? (750 / 999) : 1);
-          benchmarkPerGram = mcxGram * purityScale;
-        }
-      } else {
-        const ibjaMap = {
-          '24K': state.prices.goldIbja999Gram,
-          '995': state.prices.goldIbja995Gram,
-          '22K': state.prices.goldIbja916Gram,
-          '18K': state.prices.goldIbja18Gram
-        };
-        const rawBench = Number(ibjaMap[metal] !== undefined ? ibjaMap[metal] : state.prices.goldIbja916Gram);
-        if (Number.isFinite(rawBench) && rawBench > 0) benchmarkPerGram = rawBench;
-      }
-      const hasBench = Number.isFinite(benchmarkPerGram) && benchmarkPerGram > 0;
-      const localPremiumPerGram = hasBench ? (ratePerGram - benchmarkPerGram) : 0;
-      const localPremiumTotal = hasBench ? Math.round(localPremiumPerGram * totalGrams) : 0;
-      const rawPremPct = Number(isSilverMetal ? state.prices.silverLocalPremiumPct : state.prices.goldLocalPremiumPct);
-      const localPremiumPct = Number.isFinite(rawPremPct)
-        ? rawPremPct
-        : (hasBench ? Number((((ratePerGram / benchmarkPerGram) - 1) * 100).toFixed(2)) : 0);
-
       const ratePerGramEl = document.getElementById('quote-rate-per-gram');
       if (ratePerGramEl) ratePerGramEl.textContent = `${fmtINR(ratePerGram, 2)} / g`;
-      const benchName = isSilverMetal ? 'MCX' : 'IBJA';
-      const ibjaLabelEl = document.getElementById('quote-ibja-label');
-      if (ibjaLabelEl) ibjaLabelEl.textContent = `${benchName} + Local Premium`;
-      const premLineEl = document.getElementById('quote-local-premium-line');
-      if (premLineEl) {
-        if (hasBench) {
-          const sign = localPremiumPerGram >= 0 ? '+' : '−';
-          const pctAbs = Number(Math.abs(localPremiumPct).toFixed(2));
-          premLineEl.textContent = Math.abs(localPremiumPerGram) < 0.005
-            ? `${benchName} ${fmtINR(benchmarkPerGram, 2)}/g · 0% local spread`
-            : `${benchName} ${fmtINR(benchmarkPerGram, 2)} ${sign} ${fmtINR(Math.abs(localPremiumPerGram), 2)}/g (${sign}${pctAbs}% · ${sign}${fmtINR(Math.abs(localPremiumTotal))})`;
-        } else {
-          premLineEl.textContent = '--';
-        }
-      }
       const metalRateTagEl = document.getElementById('calc-metal-rate-tag');
       if (metalRateTagEl) metalRateTagEl.textContent = `${fmtINR(ratePerGram, 2)} / g`;
       document.getElementById('calc-making-val').textContent = makingLabel;
@@ -6266,12 +6125,7 @@
       document.getElementById('quote-gst').textContent = fmtINR(gstRounded);
       document.getElementById('quote-total').textContent = fmtINR(grandTotal);
 
-      return {
-        metal, weight, unit, totalGrams, makingPct, makingLabel, gstPct,
-        baseValue: baseRounded, makingCharges: makingRounded, gstAmount: gstRounded, grandTotal,
-        benchmarkPerGram: hasBench ? benchmarkPerGram : ratePerGram,
-        localPremiumPerGram, localPremiumTotal, localPremiumPct
-      };
+      return { metal, weight, unit, totalGrams, makingPct, makingLabel, gstPct, baseValue: baseRounded, makingCharges: makingRounded, gstAmount: gstRounded, grandTotal };
     }
 
     function switchToolTab(tabName) {
@@ -6572,7 +6426,7 @@
     // =========================================================================
     const OFF_TOPIC_REPLY = "I can only assist with **jewellery and gold/silver price topics** — such as live bullion rates, purity (24K/995/22K/18K/999/925), jewellery quotes, making charges, BIS hallmarking/HUID, or market trends. Please ask a jewellery or bullion price question!";
 
-    const JEWELLERY_PRICE_RE = /\b(gold|silver|bullion|jewel\w*|ornament\w*|ring|rings|necklace\w*|chain\w*|bangle\w*|bracelet\w*|earring\w*|stud\w*|pendant\w*|mangalsutra|payal|anklet\w*|nosepin|choker|haar|bridal|wedding|kundan|polki|jadau|meenakari|temple|antique|filigree|tarkashi|diamond\w*|solitaire|platinum|rose gold|white gold|rhodium|gemstone\w*|pearl\w*|emerald|ruby|sapphire|hallmark\w*|huid|bis|purity|karat|carat|24k|22k|18k|14k|999|995|916|750|925|sterling|coin\w*|bar|bars|biscuit\w*|bhori|gram\w*|gm|kg|kilo\w*|ounce|oz|making|wastage|gst|gstin|bill|quote|price\w*|rate\w*|bhav|daam|cost\w*|budget|buy|sell|exchange|buyback|resale|vatav|touch|xrf|deduction|lac|solder|melt\w*|casting|polish\w*|clean\w*|tarnish|mcx|ibja|premium|spread|duty|customs|aidc|landed|benchmark|spot|xau|xag|usd|inr|rupee|rbi|dollar|forex|news|headline|market|trend\w*|chart\w*|cagr|ratio|cuttack|bhubaneswar|odisha|mumbai|delhi|chennai|kolkata|bengaluru|bangalore|hyderabad|ahmedabad|pune|jaipur|lucknow|patna|satyanarayan|sona|suna|chandi|rupa|gehena|goyna|pola|sakha|etf|sgb|sovereign|dip|rally|forecast|today|live|open|close|switch|city|location|nifty|sensex|stock|stocks|share|equity|bse|nse|fii|dii)\b/i;
+    const JEWELLERY_PRICE_RE = /\b(gold|silver|bullion|jewel\w*|ornament\w*|ring|rings|necklace\w*|chain\w*|bangle\w*|bracelet\w*|earring\w*|stud\w*|pendant\w*|mangalsutra|payal|anklet\w*|nosepin|choker|haar|bridal|wedding|kundan|polki|jadau|meenakari|temple|antique|filigree|tarkashi|diamond\w*|solitaire|platinum|rose gold|white gold|rhodium|gemstone\w*|pearl\w*|emerald|ruby|sapphire|hallmark\w*|huid|bis|purity|karat|carat|24k|22k|18k|14k|999|995|916|750|925|sterling|coin\w*|bar|bars|biscuit\w*|bhori|gram\w*|gm|kg|kilo\w*|ounce|oz|making|wastage|gst|gstin|bill|quote|price\w*|rate\w*|bhav|daam|cost\w*|budget|buy|sell|exchange|buyback|resale|vatav|touch|xrf|deduction|lac|solder|melt\w*|casting|polish\w*|clean\w*|tarnish|mcx|spot|xau|xag|usd|inr|rupee|rbi|dollar|forex|news|headline|market|trend\w*|chart\w*|cagr|ratio|cuttack|bhubaneswar|odisha|mumbai|delhi|chennai|kolkata|bengaluru|bangalore|hyderabad|ahmedabad|pune|jaipur|lucknow|patna|satyanarayan|sona|suna|chandi|rupa|gehena|goyna|pola|sakha|etf|sgb|sovereign|dip|rally|forecast|today|live|open|close|switch|city|location|nifty|sensex|stock|stocks|share|equity|bse|nse|fii|dii)\b/i;
 
     const GREETING_ONLY_RE = /^(hi|hello|hey|namaste|namaskar|good morning|good afternoon|good evening|thanks|thank you|ok|okay|help|who are you|what can you do|your name)[!.?\s]*$/i;
 
@@ -6645,15 +6499,11 @@
         const city = getCurrentCity();
         const sched = getMarketSchedule();
         const gstLbl = `${statutoryRatesFor('gold').gstPct}% GST`;
-        const ibjaNote = Number.isFinite(state.prices.goldIbja999Gram)
-          ? ` All-India IBJA Landed (ex-GST): 24K=${fmtINR(state.prices.goldIbja999Gram, 2)}/g, 22K=${fmtINR(state.prices.goldIbja916Gram, 2)}/g; ${city.name} Local Premium=${state.prices.goldLocalPremiumPct >= 0 ? '+' : ''}${Number(state.prices.goldLocalPremiumPct.toFixed(2))}% (${state.prices.goldLocalPremium999Gram >= 0 ? '+' : ''}${fmtINR(state.prices.goldLocalPremium999Gram, 2)}/g on 24K, ${state.prices.goldLocalPremium916Gram >= 0 ? '+' : ''}${fmtINR(state.prices.goldLocalPremium916Gram, 2)}/g on 22K); Cuttack & Bhubaneswar share identical Odisha state-level bullion rates;`
-          : '';
         lines.push(
           `Live rates (${city.name}, ${gstLbl}): ` +
           `With GST: Gold 999 (24K)=${fmtINR(state.prices.gold999Gram, 2)}/g, Gold 995=${fmtINR(state.prices.gold995Gram, 2)}/g, Gold 916 (22K)=${fmtINR(state.prices.gold916Gram, 2)}/g, Gold 750 (18K)=${fmtINR(state.prices.gold18Gram, 2)}/g, Silver 999=${fmtINR(state.prices.silver999Gram, 2)}/g, Silver 925=${fmtINR(state.prices.silver925Gram, 2)}/g, Silver 750=${fmtINR(state.prices.silver750Gram, 2)}/g, Silver MCX=${fmtINR(state.prices.silverMCXGstGram, 2)}/g; ` +
-          `Without GST: Gold 999=${fmtINR(state.prices.gold999ExGstGram, 2)}/g, Gold 995=${fmtINR(state.prices.gold995ExGstGram, 2)}/g, Gold 916=${fmtINR(state.prices.gold916ExGstGram, 2)}/g, Gold 750=${fmtINR(state.prices.gold18ExGstGram, 2)}/g, Silver 999=${fmtINR(state.prices.silver999ExGstGram, 2)}/g, Silver 925=${fmtINR(state.prices.silver925ExGstGram, 2)}/g, Silver 750=${fmtINR(state.prices.silver750ExGstGram, 2)}/g, Silver MCX=${fmtINR(state.prices.silverMCXGram, 2)}/g;` +
-          ibjaNote +
-          ` Spot Gold=${fmtUSD(state.prices.spotGold)}/oz; Spot Silver=${fmtUSD(state.prices.spotSilver)}/oz; USD/INR=₹${state.live.usdInr.toFixed(2)}; Pricing basis: Gold (${statutoryLabel('gold')}), Silver (${statutoryLabel('silver')}); MCX Status=${sched.indiaMcx.pillText}.`
+          `Without GST: Gold 999=${fmtINR(state.prices.gold999ExGstGram, 2)}/g, Gold 995=${fmtINR(state.prices.gold995ExGstGram, 2)}/g, Gold 916=${fmtINR(state.prices.gold916ExGstGram, 2)}/g, Gold 750=${fmtINR(state.prices.gold18ExGstGram, 2)}/g, Silver 999=${fmtINR(state.prices.silver999ExGstGram, 2)}/g, Silver 925=${fmtINR(state.prices.silver925ExGstGram, 2)}/g, Silver 750=${fmtINR(state.prices.silver750ExGstGram, 2)}/g, Silver MCX=${fmtINR(state.prices.silverMCXGram, 2)}/g; ` +
+          `Spot Gold=${fmtUSD(state.prices.spotGold)}/oz; Spot Silver=${fmtUSD(state.prices.spotSilver)}/oz; USD/INR=₹${state.live.usdInr.toFixed(2)}; Pricing basis: Gold (${statutoryLabel('gold')}), Silver (${statutoryLabel('silver')}); MCX Status=${sched.indiaMcx.pillText}.`
         );
       }
       return lines.join('\n');
@@ -6739,20 +6589,6 @@
 
       if (!isJewelleryOrPriceQuery(q)) {
         return OFF_TOPIC_REPLY;
-      }
-
-      if ((lower.includes('local premium') || lower.includes('ibja') || lower.includes('retail spread') || (lower.includes('premium') && (lower.includes('cuttack') || lower.includes('odisha') || lower.includes('bhubaneswar')))) && state.prices && Number.isFinite(state.prices.goldIbja999Gram)) {
-        const city = getCurrentCity();
-        const p = state.prices;
-        const pct = Number(p.goldLocalPremiumPct.toFixed(2));
-        const sign = pct >= 0 ? '+' : '−';
-        return `**${city.name} Local Gold Premium vs All-India (IBJA) Benchmark (Ex-GST):**
-
-- **24K (999):** IBJA ${fmtINR(p.goldIbja999Gram, 2)}/g ${sign} **${fmtINR(Math.abs(p.goldLocalPremium999Gram), 2)}/g (${sign}${Math.abs(pct)}%)** = **${fmtINR(p.gold999ExGstGram, 2)}/g** *(${fmtINR(p.gold999ExGst)} / 10g)*
-- **22K (916):** IBJA ${fmtINR(p.goldIbja916Gram, 2)}/g ${sign} **${fmtINR(Math.abs(p.goldLocalPremium916Gram), 2)}/g** = **${fmtINR(p.gold916ExGstGram, 2)}/g** *(${fmtINR(p.gold916ExGst)} / 10g)*
-- **18K (750):** IBJA ${fmtINR(p.goldIbja18Gram, 2)}/g ${sign} **${fmtINR(Math.abs(p.goldLocalPremium18Gram), 2)}/g** = **${fmtINR(p.gold18ExGstGram, 2)}/g**
-
-*Why this spread exists:* Bullion vaults & refineries clear in Mumbai/Kolkata; insured armoured logistics, bank/wholesaler financing, and Odisha jewellers' association board calibration add ~${sign}${Math.abs(pct)}% in **Cuttack & Bhubaneswar** (both cities share identical Odisha state-level bullion rates), before making charges and **3% GST**.`;
       }
 
       if (lower.includes('hallmark') || lower.includes('huid') || lower.includes('bis')) {
@@ -7250,8 +7086,7 @@
         hours: 'ଖୋଲିବା ସମୟ', talk: 'ଆମ ସହ କଥା ହୁଅନ୍ତୁ', whatsapp: 'ହ୍ୱାଟସଆପ୍', call: 'କଲ୍ କରନ୍ତୁ',
         email: 'ଇମେଲ୍', channel: 'ହ୍ୱାଟସଆପ୍ ଚ୍ୟାନେଲ୍', openNow: 'ବର୍ତ୍ତମାନ ଖୋଲା', closedNow: 'ବର୍ତ୍ତମାନ ବନ୍ଦ',
         closedToday: 'ଆଜି ବନ୍ଦ', closed: 'ବନ୍ଦ', opensAt: '{time} ରେ ଖୋଲିବ',
-        day0: 'ରବି', day1: 'ସୋମ', day2: 'ମଙ୍ଗଳ', day3: 'ବୁଧ', day4: 'ଗୁରୁ', day5: 'ଶୁକ୍ର', day6: 'ଶନି',
-        'local-premium-heading': 'ସ୍ଥାନୀୟ ପ୍ରିମିୟମ୍ ବିବରଣୀ (GST ବ୍ୟତୀତ)'
+        day0: 'ରବି', day1: 'ସୋମ', day2: 'ମଙ୍ଗଳ', day3: 'ବୁଧ', day4: 'ଗୁରୁ', day5: 'ଶୁକ୍ର', day6: 'ଶନି'
       },
       hi: {
         'nav-charts': 'चार्ट', 'nav-news': 'समाचार', 'nav-rates': 'दरें', 'nav-products': 'दुकान', 'nav-tools': 'टूल्स',
@@ -7259,8 +7094,7 @@
         hours: 'खुलने का समय', talk: 'हमसे बात करें', whatsapp: 'व्हाट्सएप', call: 'कॉल करें',
         email: 'ईमेल', channel: 'व्हाट्सएप चैनल', openNow: 'अभी खुला है', closedNow: 'अभी बंद है',
         closedToday: 'आज बंद', closed: 'बंद', opensAt: '{time} बजे खुलेगा',
-        day0: 'रवि', day1: 'सोम', day2: 'मंगल', day3: 'बुध', day4: 'गुरु', day5: 'शुक्र', day6: 'शनि',
-        'local-premium-heading': 'स्थानीय प्रीमियम विवरण (बिना GST)'
+        day0: 'रवि', day1: 'सोम', day2: 'मंगल', day3: 'बुध', day4: 'गुरु', day5: 'शुक्र', day6: 'शनि'
       }
     };
     const FALLBACK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -10302,9 +10136,6 @@
         ? new Date(stampTs).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ` IST${liveSync ? '' : ' (saved rates)'}`
         : new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';
       const gstPctLabel = statutoryRatesFor('gold').gstPct;
-      const ibjaShareLine = Number.isFinite(pr.goldIbja999)
-        ? `IBJA benchmark (999, ex-GST): ${fmtINR(pr.goldIbja999)}/10g · ${city.name} local premium: ${pr.goldLocalPremium999 >= 0 ? '+' : '−'}${fmtINR(Math.abs(pr.goldLocalPremium999))}/10g (${pr.goldLocalPremiumPct >= 0 ? '+' : '−'}${Number(Math.abs(pr.goldLocalPremiumPct || 0).toFixed(2))}%)`
-        : null;
       return [
         `Satyanarayan Jewellers — Daily rates (${city.name})`,
         when,
@@ -10314,7 +10145,6 @@
         `995: ${fmtINR(pr.gold995ExGst)} / ${fmtINR(pr.gold995)}`,
         `916 (22K): ${fmtINR(pr.gold916ExGst)} / ${fmtINR(pr.gold916)}`,
         `750 (18K): ${fmtINR(pr.gold18ExGst)} / ${fmtINR(pr.gold18)}`,
-        ...(ibjaShareLine ? [ibjaShareLine] : []),
         '',
         `Silver (per kg, ex-GST / incl. ${gstPctLabel}% GST):`,
         `999: ${fmtINR(pr.silver999ExGst)} / ${fmtINR(pr.silver999)}`,
@@ -10399,7 +10229,7 @@
     (function bootApp() {
       // Remove obsolete browser-local credentials, retail override and alert settings from earlier versions.
       try {
-        ['satyanarayan_admin_pass_v1', 'satyanarayan_admin_offset_v1', 'sj_admin_totp_secret_v1', 'satyanarayan_statutory_rates_v1', 'satyanarayan_statutory_rates_v2', 'satyanarayan_price_alerts_v1'].forEach(key => localStorage.removeItem(key));
+        ['satyanarayan_admin_pass_v1', 'satyanarayan_admin_offset_v1', 'sj_admin_totp_secret_v1', 'satyanarayan_price_alerts_v1'].forEach(key => localStorage.removeItem(key));
         sessionStorage.removeItem('sj_totp_pending');
       } catch { /* Storage may be unavailable. */ }
       document.querySelectorAll('[data-customer-version]').forEach(el => { el.textContent = APP_VERSION; });
