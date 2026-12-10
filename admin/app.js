@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.24 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.25 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -22,7 +22,6 @@
     // Dedicated Customer Desk snapshot (written only by index.html) so the Admin parity audit
     // compares Admin's live board against what Customers actually saw, never against Admin's own cache.
     customerRates: 'satyanarayan_customer_rates_v1',
-    rateOfDay: 'satyanarayan_rate_of_day_v1',
     // v2: silver retail board spread moved 0% -> 1.55% (AIB-aligned); matches the Customer Desk key.
     statutoryRates: 'satyanarayan_statutory_rates_v2',
     orderBook: 'satyanarayan_admin_orders_v1',
@@ -217,13 +216,32 @@
     return NaN;
   }
 
+  // Tier-1 metal backup parsers: exchange bid/ask mids for the same XAU/XAG instruments the
+  // WebSocket tick stream already follows (Bybit linear, OKX swap), plus Coinbase's spot price.
+  function parseBybitMid(json) {
+    const row = json && json.result && json.result.list && json.result.list[0];
+    return row ? (Number(row.bid1Price) + Number(row.ask1Price)) / 2 : NaN;
+  }
+  function parseOkxMid(json) {
+    const row = json && json.data && json.data[0];
+    return row ? (Number(row.bidPx) + Number(row.askPx)) / 2 : NaN;
+  }
+
   // Spot is fetched only from intraday market quote sources. Daily currency conversion
   // snapshots are deliberately excluded: they are not live metal quotes and previously could
   // overwrite the board while appearing to be current. On feed failure, retain the labeled cache.
+  // Two rungs: tier 0 races the physical/BBO spot feeds; tier 1 hedges them with intraday
+  // exchange quotes (Coinbase spot, Bybit & OKX ticker mids) so one blocked host can never
+  // freeze the board.
   const GOLD_TIERS = [
     [
       { name: 'Swissquote', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD', parse: parseSwissquoteMid },
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) }
+    ],
+    [
+      { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
+      { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: parseBybitMid },
+      { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: parseOkxMid }
     ]
   ];
 
@@ -231,6 +249,11 @@
     [
       { name: 'Swissquote', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/USD', parse: parseSwissquoteMid },
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) }
+    ],
+    [
+      { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAG-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
+      { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAGUSDT', parse: parseBybitMid },
+      { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: parseOkxMid }
     ]
   ];
 
@@ -262,6 +285,9 @@
       }
     ],
     [
+      // Tier 1 (fallback): same-day daily sources, freshest first — open.er-api (~00:02 UTC),
+      // exchangerate-api.com (same data on its own hostname), and floatrates (often re-stamped
+      // intraday). All three publish a real as-of, so a held rate is never older than it looks.
       {
         name: 'open.er-api',
         url: 'https://open.er-api.com/v6/latest/USD',
@@ -270,6 +296,21 @@
           const unix = Number(j && j.time_last_update_unix);
           return Number.isFinite(unix) && unix > 0 ? unix * 1000 : parseIsoDateAsOf(j && j.time_last_update_utc);
         }
+      },
+      {
+        name: 'exchangerate-api',
+        url: 'https://api.exchangerate-api.com/v4/latest/USD',
+        parse: (j) => Number(j && j.rates && j.rates.INR),
+        parseAsOf: (j) => {
+          const unix = Number(j && j.time_last_updated);
+          return Number.isFinite(unix) && unix > 0 ? unix * 1000 : parseIsoDateAsOf(j && j.date);
+        }
+      },
+      {
+        name: 'floatrates',
+        url: 'https://www.floatrates.com/daily/usd.json',
+        parse: (j) => Number(j && j.inr && j.inr.rate),
+        parseAsOf: (j) => parseIsoDateAsOf(j && j.inr && j.inr.date)
       }
     ],
     [
@@ -2306,33 +2347,6 @@
     repriceAndRender(false);
   }
 
-  function captureRateOfDay(prices, now = new Date()) {
-    if (!prices || !Number.isFinite(prices.gold916ExGstGram)) return null;
-    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const existing = readRateOfDay();
-    if (existing && existing.date === key) return existing;
-    if (now.getHours() !== 12) return null;
-    const snap = {
-      date: key,
-      capturedAt: now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }),
-      rates: {
-        g999: prices.gold999ExGstGram,
-        g995: prices.gold995ExGstGram,
-        g916: prices.gold916ExGstGram,
-        g750: prices.gold18ExGstGram
-      }
-    };
-    lsSet(STORAGE_KEYS.rateOfDay, JSON.stringify(snap));
-    return snap;
-  }
-
-  function readRateOfDay() {
-    try {
-      const parsed = JSON.parse(lsGet(STORAGE_KEYS.rateOfDay, 'null'));
-      return parsed && parsed.rates ? parsed : null;
-    } catch { return null; }
-  }
-
   async function refreshLiveFx(force = false) {
     if (state.live.fxInFlight) return state.live.fxInFlight;
     const now = Date.now();
@@ -2530,7 +2544,6 @@
     const prev = state.prices;
     state.prevPrices = prev;
     state.prices = computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr);
-    captureRateOfDay(state.prices);
     if (saveCache && state.live.connected) persistCachedRates();
     renderDeskRates(prev);
     renderParityCard();
@@ -2620,16 +2633,6 @@
     setVal('kpi-statutory-sub', statSub);
     setVal('calc-gst-label', String(gStat.gstPct));
     setVal('ex-duty-label', String(gStat.importDutyPct));
-
-    const rod = readRateOfDay();
-    if (rod && rod.rates && Number.isFinite(rod.rates.g916)) {
-      setVal('r-rod-916', `${fmtINR(rod.rates.g916, 0)}/g`);
-      setVal('r-rod-meta', `${rod.date} · ${rod.capturedAt}`);
-    } else {
-      const hr = new Date().getHours();
-      setVal('r-rod-916', hr < 12 ? 'Awaiting 12 PM' : 'Window closed');
-      setVal('r-rod-meta', hr < 12 ? 'Captures automatically at noon' : 'Captures tomorrow 12:00 PM');
-    }
   }
 
   function renderLiveStatusBadge() {
