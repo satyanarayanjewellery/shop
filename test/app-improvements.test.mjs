@@ -615,7 +615,7 @@ test('jewellery collection supports image/video uploads with admin-only access a
   assert.equal(recSessionStorage.getItem('sj_admin_access_revealed_v1'), null);
 });
 
-test('shop drops the shopping bag and Gemstone/Platinum/Diamond; rates gain a Rate of the Day', async () => {
+test('shop drops the shopping bag and Gemstone/Platinum/Diamond', async () => {
   const html = await loadHtml();
 
   // Shopping bag/cart fully removed — Saved/wishlist stays
@@ -638,72 +638,6 @@ test('shop drops the shopping bag and Gemstone/Platinum/Diamond; rates gain a Ra
   assert.ok(html.includes('data-prod-cat="Gold"') && html.includes('data-prod-cat="Silver"'),
     'Gold and Silver pills must stay');
 
-  // Rate of the Day card + capture wiring
-  assert.ok(html.includes('id="rate-of-day-section"'), 'Rate of the Day card must exist');
-  assert.ok(html.includes('rateOfDay:'), 'rate-of-day storage key must exist');
-  assert.ok(html.includes('renderRateOfDay(p);'), 'rate-of-day must refresh with every rate paint');
-
-  // captureRateOfDay(): noon-window capture, once per day, older days kept for display
-  const capStart = html.indexOf('    function localDateKey(');
-  const capEnd = html.indexOf('    function renderRateOfDay(', capStart);
-  assert.ok(capStart >= 0 && capEnd > capStart);
-  const store = new Map();
-  const { localDateKey, readRateOfDay, captureRateOfDay } = vm.runInNewContext(
-    `${html.slice(capStart, capEnd)}\n({ localDateKey, readRateOfDay, captureRateOfDay })`,
-    {
-      STORAGE_KEYS: { rateOfDay: 'satyanarayan_rate_of_day_v1' },
-      lsGet: (k, fb = '') => (store.has(k) ? store.get(k) : fb),
-      lsSet: (k, v) => { store.set(k, String(v)); }
-    }
-  );
-  const prices = {
-    gold999ExGstGram: 9000.5,
-    gold995ExGstGram: 8965.2,
-    gold916ExGstGram: 8250.4,
-    gold18ExGstGram: 6750.3
-  };
-
-  // Inside the 12:00–12:59 PM window → captures today's ex-GST retail rates
-  const noon = new Date(2026, 10, 26, 12, 30);
-  const captured = captureRateOfDay(prices, noon);
-  assert.equal(localDateKey(noon), '2026-11-26');
-  assert.equal(captured.date, '2026-11-26');
-  assert.equal(captured.rates.g999, 9000.5);
-  assert.equal(captured.rates.g916, 8250.4);
-  assert.equal(readRateOfDay().rates.g750, 6750.3);
-
-  // Outside the window with nothing captured today → no capture
-  store.clear();
-  assert.equal(captureRateOfDay(prices, new Date(2026, 10, 26, 14, 0)), null,
-    'rates outside 12:00–12:59 must not be captured');
-  assert.equal(captureRateOfDay(prices, new Date(2026, 10, 26, 11, 59)), null);
-
-  // Today's capture is never overwritten later in the day
-  captureRateOfDay(prices, noon);
-  const later = captureRateOfDay({ ...prices, gold999ExGstGram: 9999 }, new Date(2026, 10, 26, 15, 0));
-  assert.equal(later.rates.g999, 9000.5, 'today\'s noon capture must not be overwritten');
-
-  // First in-window rate of a new day replaces the previous day's capture
-  const nextDay = captureRateOfDay({ ...prices, gold999ExGstGram: 9111 }, new Date(2026, 10, 27, 12, 5));
-  assert.equal(nextDay.date, '2026-11-27');
-  assert.equal(nextDay.rates.g999, 9111);
-
-  // A previous day's capture stays readable for display when today's window hasn't happened yet
-  store.set('satyanarayan_rate_of_day_v1',
-    JSON.stringify({ date: '2026-12-25', capturedAt: '12:04 PM', rates: { g999: 8888, g995: 1, g916: 1, g750: 1 } }));
-  assert.equal(captureRateOfDay(prices, new Date(2026, 11, 26, 9, 0)), null,
-    'no new capture outside the window');
-  assert.equal(readRateOfDay().date, '2026-12-25', 'older capture must remain for display');
-});
-
-test('Rate of the Day explains a missed noon window instead of waiting forever', async () => {
-  const html = await loadHtml();
-  const start = html.indexOf('    function renderRateOfDay(');
-  const end = html.indexOf('    function renderPriceCards(', start);
-  const fn = html.slice(start, end);
-  assert.ok(fn.includes('const hour = new Date().getHours();'));
-  assert.ok(fn.includes("hour < 12 ? 'Awaiting 12 PM' : (hour === 12 ? 'Capturing now…' : 'Tomorrow · 12 PM')"));
-  assert.ok(!fn.includes("dateEl.textContent = 'Awaiting 12 PM';\n"), 'must not always say Awaiting 12 PM');
 });
 
 test('Mintu flows open the chat panel and no dead view alias remains', async () => {
@@ -800,11 +734,12 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
     { Number, Date, Math, JSON, Infinity }
   );
 
-  // Deterministic preference: live mid-market quotes first (raced), then daily fallbacks —
-  // open.er-api, the duplicated currency-api CDNs, and the stale ECB T+1 fix (Frankfurter) last.
+  // Deterministic preference: live mid-market quotes first (raced), then the dated daily
+  // fallbacks (open.er-api, exchangerate-api, floatrates), the duplicated currency-api CDNs,
+  // and the stale ECB T+1 fix (Frankfurter) last.
   // (JSON compare: vm-context arrays/objects don't share prototypes with this realm.)
   assert.equal(JSON.stringify(FX_TIERS.map((tier) => tier.map((p) => p.name))),
-    JSON.stringify([['currency-converter.live', 'fxapi.app'], ['open.er-api'], ['jsDelivr', 'Cloudflare'], ['Frankfurter']]));
+    JSON.stringify([['currency-converter.live', 'fxapi.app'], ['open.er-api', 'exchangerate-api', 'floatrates'], ['jsDelivr', 'Cloudflare'], ['Frankfurter']]));
   // Live providers must be flagged so the app polls them at 1-minute cadence and labels them live.
   for (const p of FX_TIERS[0]) assert.equal(p.live, true, `${p.name} must carry live: true`);
   for (const tier of FX_TIERS.slice(1)) for (const p of tier) {
@@ -832,7 +767,18 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   const live = findProvider('currency-converter.live');
   assert.equal(extractFxAsOf(live, { data: { quotes: { INR: { as_of: '2026-11-27T06:46:16+00:00' } }, generated_at: '2026-11-27T06:46:24+00:00' } }), Date.parse('2026-11-27T06:46:16+00:00'));
   assert.equal(extractFxAsOf(findProvider('fxapi.app'), { timestamp: '2026-11-27T06:40:38.607Z' }), Date.parse('2026-11-27T06:40:38.607Z'));
+  const eraV4 = findProvider('exchangerate-api');
+  assert.equal(extractFxAsOf(eraV4, { time_last_updated: 1795737751 }), 1795737751000);
+  assert.equal(extractFxAsOf(eraV4, { date: '2026-11-26' }), Date.parse('2026-11-26T00:00:00Z'));
+  const frt = findProvider('floatrates');
+  assert.equal(extractFxAsOf(frt, { inr: { date: 'Thu, 26 Nov 2026 16:55:11 GMT' } }), Date.parse('Thu, 26 Nov 2026 16:55:11 GMT'));
+  assert.equal(extractFxAsOf(frt, {}), null, 'floatrates without an INR stamp must yield null');
   assert.equal(extractFxAsOf(erApi, {}), null, 'missing timestamp must yield null, not NaN');
+  // New tier-1 backups must decode their real payload shapes (never coerce missing data to 0).
+  assert.equal(eraV4.parse({ rates: { INR: 92.64 } }), 92.64);
+  assert.ok(Number.isNaN(eraV4.parse({})), 'exchangerate-api without INR must not decode to 0');
+  assert.equal(frt.parse({ inr: { rate: '92.70658037', date: 'Thu, 10 Dec 2026 16:55:11 GMT' } }), 92.70658037);
+  assert.ok(Number.isNaN(frt.parse({})), 'floatrates without INR must not decode to 0');
   assert.equal(extractFxAsOf(erApi, { time_last_update_unix: 'garbage' }), null);
 
   // Sanity guard: plausible band + max move vs previous rate
@@ -1011,7 +957,7 @@ test('live FX engine retries the live tier every minute even while a daily fallb
   assert.equal(backstop, 92.7);
   assert.equal(state.live.fxLive, false);
   assert.equal(dailyCalls.length, 2, 'stale rate must fall back to the daily tiers');
-  assert.equal(JSON.stringify(dailyCalls[1]), JSON.stringify([['open.er-api'], ['jsDelivr', 'Cloudflare'], ['Frankfurter']]));
+  assert.equal(JSON.stringify(dailyCalls[1]), JSON.stringify([['open.er-api', 'exchangerate-api', 'floatrates'], ['jsDelivr', 'Cloudflare'], ['Frankfurter']]));
 });
 
 test('live FX engine keeps the last good rate on garbage feeds and shares one in-flight attempt', async () => {
@@ -1133,7 +1079,7 @@ async function loadTierEngine({ fetchImpl, state }) {
   };
   vm.runInNewContext([
     html.slice(start, end),
-    'globalThis.api = { fetchFromTiers, GOLD_TIERS };'
+    'globalThis.api = { fetchFromTiers, GOLD_TIERS, SILVER_TIERS };'
   ].join('\n'), sandbox);
   return sandbox.api;
 }
@@ -1161,13 +1107,17 @@ function makeFetch({ dead = /$^/, latency = 80 }) {
 test('global spot feed list contains only intraday quote providers', async () => {
   const { fetchImpl } = makeFetch({ latency: 30 });
   const api = await loadTierEngine({ fetchImpl, state: {} });
-  assert.equal(api.GOLD_TIERS.length, 1);
+  assert.equal(api.GOLD_TIERS.length, 2, 'physical spot races first, exchange quotes hedge as backup');
   const providers = api.GOLD_TIERS.flat();
-  assert.equal(providers.map((p) => p.name).sort().join(','), 'Swissquote,gold-api');
+  assert.equal(providers.map((p) => p.name).sort().join(','), 'Bybit,Coinbase,OKX,Swissquote,gold-api');
   assert.ok(providers.every((p) => !/currency-api|jsdelivr|cloudflare/i.test(p.url)), 'daily conversion snapshots must not be used as live spot');
   const res = await api.fetchFromTiers(api.GOLD_TIERS);
   assert.equal(res.source, 'gold-api', 'the valid intraday quote provider should supply spot');
   assert.equal(res.val, 4100);
+  // Tier 1 must be exchange spot/ticker mids only — the rung that hedges the physical feeds.
+  const backupUrls = api.GOLD_TIERS[1].map((p) => p.url).join(' | ');
+  assert.ok(/coinbase/.test(backupUrls) && /bybit/.test(backupUrls) && /okx/.test(backupUrls),
+    `tier-1 backups must be intraday exchange feeds, got: ${backupUrls}`);
 });
 
 test('spot feed failures do not silently fall back to a daily conversion rate', async () => {
@@ -1178,8 +1128,35 @@ test('spot feed failures do not silently fall back to a daily conversion rate', 
   };
   const api = await loadTierEngine({ fetchImpl, state: {} });
   await assert.rejects(api.fetchFromTiers(api.GOLD_TIERS), /intraday source unavailable/i);
-  assert.equal(calls.length, 2, 'both intraday quote providers are attempted');
-  assert.ok(calls.every((url) => /swissquote|gold-api\.com/i.test(url)), 'no daily-rate source should be queried');
+  assert.equal(calls.length, 5, 'both physical feeds and all three exchange backups are attempted');
+  assert.ok(calls.every((url) => /swissquote|gold-api\.com|coinbase|bybit|okx/i.test(url)), 'no daily-rate source should be queried');
+});
+
+test('tier-1 exchange backups decode the providers\u2019 real ticker payloads', async () => {
+  const { fetchImpl } = makeFetch({ latency: 5 });
+  const api = await loadTierEngine({ fetchImpl, state: {} });
+  const byName = (tiers, name) => tiers[1].find((p) => p.name === name);
+  // Payload shapes captured from the live endpoints (10 Dec 2026).
+  const coinbase = byName(api.GOLD_TIERS, 'Coinbase');
+  assert.equal(coinbase.parse({ data: { amount: '3722.2390756935927238', base: 'XAU', currency: 'USD' } }), 3722.2390756935927238);
+  const bybit = byName(api.GOLD_TIERS, 'Bybit');
+  assert.equal(
+    bybit.parse({ retCode: 0, retMsg: 'OK', result: { category: 'linear', list: [{ symbol: 'XAUUSDT', bid1Price: '3729.51', ask1Price: '3729.52' }] } }),
+    (3729.51 + 3729.52) / 2
+  );
+  const okx = byName(api.GOLD_TIERS, 'OKX');
+  assert.equal(
+    okx.parse({ code: '0', data: [{ instType: 'SWAP', instId: 'XAU-USDT-SWAP', bidPx: '3726.9', askPx: '3727' }] }),
+    (3726.9 + 3727) / 2
+  );
+  // Malformed or empty payloads must decode to NaN (rejected by the ladder), never to 0.
+  for (const p of api.GOLD_TIERS[1]) assert.ok(Number.isNaN(p.parse({})), `${p.name} must reject an empty payload`);
+  for (const p of api.SILVER_TIERS[1]) assert.ok(Number.isNaN(p.parse({})), `silver ${p.name} must reject an empty payload`);
+  // Silver backups share the same shapes with XAG symbols.
+  const sBybit = byName(api.SILVER_TIERS, 'Bybit');
+  assert.equal(sBybit.parse({ result: { list: [{ symbol: 'XAGUSDT', bid1Price: '44.24', ask1Price: '44.25' }] } }), (44.24 + 44.25) / 2);
+  const sOkx = byName(api.SILVER_TIERS, 'OKX');
+  assert.equal(sOkx.parse({ data: [{ instId: 'XAG-USDT-SWAP', bidPx: '44.2', askPx: '44.21' }] }), (44.2 + 44.21) / 2);
 });
 
 test('each metal paints on its own feed and FX hedges instead of blocking the board', async () => {
@@ -1520,7 +1497,7 @@ test('the price board cannot sit on stale numbers when the frame clock stalls', 
   assert.match(paint, /if \(priceRenderRaf\) flushPriceRender\(\)/, 'a stalled frame must fall back to a timer paint');
 
   const flushStart = html.indexOf('    function flushPriceRender()');
-  const flushEnd = html.indexOf('    // --- RATE OF THE DAY', flushStart);
+  const flushEnd = html.indexOf('    function renderPriceCards(flashDirs', flushStart);
   const flush = html.slice(flushStart, flushEnd);
   // Flushing must clear the backstop timer so ordinary paints do not double-render.
   assert.ok(flush.includes('clearTimeout(priceThrottleTimer)'), 'flush must clear the stall timer');
@@ -1635,27 +1612,4 @@ test('rates footer shows only sync time and ticks/s alongside GSTIN', async () =
   assert.ok(wsCloseBody.includes('renderFooterSyncMeta();'));
   const disconnectBody = html.slice(html.indexOf('function disconnectLiveWebSocket('), html.indexOf('function sanitizeStatutoryPayload('));
   assert.ok(disconnectBody.includes('renderFooterSyncMeta();'));
-});
-
-
-test('Rate of the Day is scoped to India (INR) mode and omits the caption line', async () => {
-  const html = await loadHtml();
-  const ratesStart = html.indexOf('<div id="view-rates"');
-  const inrStart = html.indexOf('<section id="inr-rates-section"', ratesStart);
-  const inrEnd = html.indexOf('</section>', inrStart);
-  const usdStart = html.indexOf('<section id="usd-spot-section"', inrEnd);
-  const usdEnd = html.indexOf('</section>', usdStart);
-  assert.ok(ratesStart >= 0 && inrStart > ratesStart && inrEnd > inrStart && usdStart > inrEnd && usdEnd > usdStart);
-
-  const beforeInr = html.slice(ratesStart, inrStart);
-  const inrBoard = html.slice(inrStart, inrEnd);
-  const usdBoard = html.slice(usdStart, usdEnd);
-
-  assert.ok(!beforeInr.includes('id="rate-of-day-section"'), 'must not sit above India (INR) board');
-  assert.ok(inrBoard.includes('id="rate-of-day-section"'), 'must live inside India (INR) board');
-  assert.ok(!usdBoard.includes('id="rate-of-day-section"'), 'must not appear in Global Spot (USD) board');
-
-  assert.ok(!html.includes('id="rate-of-day-caption"'), 'caption element must be removed');
-  assert.ok(!inrBoard.includes('Retail ex-GST per gram'), 'caption text must be removed');
-  assert.ok(inrBoard.includes('id="rate-of-day-date"'), 'capture time badge must remain');
 });
