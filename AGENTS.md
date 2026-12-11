@@ -13,6 +13,13 @@
 - Keep `test/shop-profile-and-ops.test.mjs` in sync: it pins the contact card IDs, language
   dictionary coverage, sample-media integrity, security.txt shape and admin restore/audit
   helpers.
+- **Style the owner app with tokens only.** `admin/styles.css` opens with the design-system
+  token layer (`:root` = Studio Onyx, `:root[data-theme='light']` = Showroom Ivory). Add a
+  token instead of a raw hex inside a component; `test/admin-redesign.test.mjs` fails on
+  hard-coded colours and on any text token below WCAG AA 4.5:1 in either theme. The theme
+  bootstrap lives in `admin/boot.js` (precached by `admin/sw.js`) — never inline it, the
+  CSP meta would block it. The five-section tab bar is desktop-only (`≥1024px`); the phone
+  home renders the `#catalog/#exchanges/#accuracy/#settings` launcher instead.
 
 ## Mandatory Version Increment Rule (`+1` at end on every update)
 

@@ -19,7 +19,8 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 | `shop-config.js` | **Shop profile** — the single editable source for phone, WhatsApp, email, address, hours & languages |
 | `legal.html` | Privacy policy, terms of use, pricing, returns/exchange, shipping and grievance contact |
 | `offline.html` | Dedicated offline shell used when a navigation fails with no network |
-| `admin/` | Admin Desk PWA — counter billing, inventory, upload studio, audit log, backup restore, accuracy & statutory settings |
+| `admin/` | Owner (Admin Desk) PWA — Studio Onyx / Showroom Ivory themes, counter billing, inventory, upload studio, audit log, backup restore, accuracy & statutory settings |
+| `admin/boot.js` | First-paint theme bootstrap + `beforeinstallprompt` capture (precached by `admin/sw.js`) |
 | `catalog/products.json` | Published jewellery catalogue manifest (managed from the Admin Upload Studio) |
 | `catalog/media/` | Published jewellery photos/videos referenced by the catalogue |
 | `.well-known/security.txt` | RFC 9116 vulnerability-disclosure contact |
@@ -42,6 +43,19 @@ the Mintu chat assistant. The live board paints each metal the moment its own fe
 a slow silver quote no longer holds the gold prices on skeletons; the waiting half shows ₹--
 and fills in as soon as that quote arrives. The rates footer also reports how long the last
 live REST sync took, in milliseconds. Fully installable and usable offline as a PWA.
+
+**Owner app design** — the Admin Desk ships one token layer (`admin/styles.css`) with two
+themes: **Studio Onyx** (default, deep espresso-and-gold, built for a dim counter) and
+**Showroom Ivory** (warm paper, deep gold, easier to read in daylight). The header's
+sun/moon button switches themes in one tap and the choice is remembered on the device;
+first paint is themed by `admin/boot.js` so an installed app never flashes. The Desk home
+is a dashboard: a serif "Today at the counter" board leads with the 22K gold and 999
+silver figures, a purity ladder, an instrument-strip KPI row and a quick-action rail
+(bills, orders, uploads, calculators, rate broadcast). Below 1024 px the five-tab bar is
+replaced by an "All sections" launcher so phones get full-width tap targets. Headings are
+set in a serif display face, numeral-heavy cards keep a tabular/mono voice, and every text
+token clears WCAG AA 4.5:1 on every surface in both themes (pinned by
+`test/admin-redesign.test.mjs`).
 
 **Admin desk** — counter billing & GST bill slips, smart inventory with auto-pricing,
 order book with advance rate-locks, photo/video upload studio, exchange comparison

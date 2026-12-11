@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https: wss:; font-src 'self' data:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <meta name="theme-color" content="#090607" />
+  <meta name="theme-color" content="#0B0908" id="theme-color-meta" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -22,15 +22,10 @@
   <link rel="preconnect" href="https://stream.bybit.com" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <title>SJ Admin — Satyanarayan Jewellers Admin Desk</title>
-  <script>
-    window.__adminDeferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', function (e) {
-      e.preventDefault();
-      window.__adminDeferredPrompt = e;
-    });
-  </script>
+  <script src="boot.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to the desk</a>
   <div id="toast-stack" class="toast-stack" aria-live="polite" role="status"></div>
 
   <!-- Service Worker Update Available Banner -->
@@ -44,76 +39,91 @@
   <!-- ===================================================================== -->
   <section id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
     <div class="auth-card">
-      <div class="auth-brand">
-        <div class="auth-logo">
-          <img src="icons/icon-192.png" alt="Satyanarayan Jewellers Admin" width="54" height="54" />
-        </div>
+      <!-- Brand story panel -->
+      <div class="auth-brand-panel">
         <div>
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            <p class="auth-eyebrow">Private Admin App</p>
-            <span id="auth-version-pill" data-admin-version class="pill pill-gold mono">v1.0.35 Beta</span>
+          <div class="auth-brand">
+            <div class="auth-logo">
+              <img src="icons/icon-192.png" alt="Satyanarayan Jewellers Admin" width="64" height="64" />
+            </div>
+            <div>
+              <p class="auth-eyebrow">Private Owner App</p>
+              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.0.36 Beta</span>
+            </div>
           </div>
-          <h1 id="auth-title" class="auth-title">Satyanarayan Jewellers</h1>
-          <p class="auth-sub">Cuttack · GSTIN 21AFNPP7926E1ZC</p>
+          <h1 id="auth-title" class="auth-title" style="margin-top:1.15rem;">Satyanarayan Jewellers</h1>
+          <p class="auth-sub">Cuttack · Odisha &nbsp;|&nbsp; GSTIN 21AFNPP7926E1ZC</p>
+        </div>
+        <div class="auth-panel-note">
+          <span class="auth-panel-rule" aria-hidden="true"></span>
+          <p><strong>The counter, in one place.</strong><br />Live bullion board, GST slips, customer order book, smart inventory and showroom QR tags — sized for the shop floor and safe to install on the phone behind the counter.</p>
+          <p>Signed in with a GitHub token scoped to <span class="mono">satyanarayanjewellery/shop</span>. Nothing is stored on a server.</p>
         </div>
       </div>
 
-      <div id="auth-checking" class="info-box hidden" style="margin-bottom:0.9rem;">
-        <strong>Verifying saved admin session…</strong>
-        <p style="margin-top:0.25rem;color:var(--text-muted);">Checking repository write access on <span class="mono">satyanarayanjewellery/shop</span>.</p>
-      </div>
+      <!-- Sign-in form panel -->
+      <div class="auth-form-panel">
+        <div>
+          <p class="eyebrow">Owner sign-in</p>
+          <h2 class="display" style="font-size:1.32rem;color:var(--gold-cream);margin-top:0.2rem;">Verify access to the Admin Desk</h2>
+          <p class="section-sub" style="margin-top:0.3rem;">Use the GitHub fine-grained token issued to the owner's account.</p>
+        </div>
 
-      <div class="info-box" style="margin-bottom:0.95rem;">
-        <strong>GitHub Admin Verification Required</strong>
-        <p style="margin-top:0.25rem;color:var(--text-muted);">
-          Paste your GitHub Fine-Grained Personal Access Token with <strong>Contents: Read and write</strong> on
-          <span class="mono" style="color:var(--gold-soft);">satyanarayanjewellery/shop</span>.
-        </p>
-        <p style="margin-top:0.45rem;">
-          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="font-weight:700;">Create Fine-Grained Token on GitHub ↗</a>
-        </p>
-      </div>
+        <div id="auth-checking" class="info-box hidden" role="status">
+          <strong>Verifying saved admin session…</strong>
+          <p style="margin-top:0.25rem;color:var(--text-muted);">Checking repository write access on <span class="mono">satyanarayanjewellery/shop</span>.</p>
+        </div>
 
-      <form id="auth-form" style="display:flex;flex-direction:column;gap:0.8rem;" novalidate>
-        <div class="field">
-          <label for="auth-token-input" class="field-label">GitHub Personal Access Token</label>
-          <div class="input-row">
-            <input id="auth-token-input" class="input mono" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="github_pat_..." required />
-            <button id="btn-auth-toggle-vis" type="button" class="btn btn-ghost btn-sm" aria-label="Show or hide token">Show</button>
+        <form id="auth-form" novalidate style="display:flex;flex-direction:column;gap:0.85rem;">
+          <div class="field">
+            <label for="auth-token-input" class="field-label">GitHub personal access token</label>
+            <div class="input-row">
+              <input id="auth-token-input" class="input mono" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="github_pat_…" required aria-describedby="auth-token-help" />
+              <button id="btn-auth-toggle-vis" type="button" class="btn btn-ghost btn-sm" aria-label="Show or hide token">Show</button>
+            </div>
+            <p id="auth-token-help" style="font-size:var(--fs-2xs);color:var(--text-dim);margin-top:0.3rem;line-height:1.5;">
+              Needs <strong style="color:var(--text-2);">Contents: Read and write</strong> on <span class="mono">satyanarayanjewellery/shop</span>.
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="font-weight:700;">Create one on GitHub ↗</a>
+            </p>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="auth-remember" type="checkbox" checked />
+            Stay signed in on this device (offline drafts &amp; quick launch)
+          </label>
+
+          <p id="auth-error" class="error-text hidden" role="alert"></p>
+
+          <button id="btn-auth-submit" type="submit" class="btn btn-gold" style="width:100%;min-height:2.75rem;font-size:0.86rem;">Verify &amp; Open Admin Desk</button>
+        </form>
+
+        <div class="auth-footer-row">
+          <a href="../index.html" class="btn btn-ghost btn-sm">← Customer storefront</a>
+          <div style="display:flex;align-items:center;gap:0.5rem;">
+            <button id="btn-theme-gate" type="button" class="btn btn-ghost btn-sm" aria-pressed="false" aria-label="Switch to the bright showroom theme">
+              <span class="theme-gate-icon" aria-hidden="true">◐</span>
+              <span id="theme-gate-label">Bright theme</span>
+            </button>
+            <div id="auth-install-wrap" class="hidden" style="display:flex;align-items:center;gap:0.5rem;">
+              <button id="btn-install-auth" type="button" class="btn btn-gold-outline btn-sm">Install Admin App</button>
+            </div>
           </div>
         </div>
 
-        <label class="checkbox-row">
-          <input id="auth-remember" type="checkbox" checked />
-          Stay signed in on this device (enables offline drafts &amp; quick launch)
-        </label>
+        <details id="auth-install-help" style="font-size:var(--fs-2xs);color:var(--text-muted);line-height:1.6;">
+          <summary style="cursor:pointer;color:var(--gold-soft);font-weight:650;">Installing alongside SJ Price Desk on Android?</summary>
+          <ol style="margin:0.5rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.3rem;list-style:decimal;">
+            <li>Open this URL directly in <strong>Chrome</strong> (not an in-app preview).</li>
+            <li>If you installed <strong>SJ Price Desk</strong> earlier, uninstall that old copy once so Chrome clears its old site-wide install record.</li>
+            <li>Use the in-app <strong>Install Admin App</strong> button above (on Chrome 154–156 Android, Chrome's ⋮ menu can falsely say <em>"This app is already installed"</em> when another app on the same domain is installed; updating Chrome to 157+ also fixes the menu).</li>
+            <li>Alternatively, install <strong>SJ Price Desk</strong> in Chrome and <strong>SJ Admin</strong> in Edge / Samsung Internet for instant separate icons.</li>
+          </ol>
+        </details>
 
-        <p id="auth-error" class="error-text hidden" role="alert"></p>
-
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-top:0.15rem;">
-          <a href="../index.html" class="btn btn-ghost btn-sm">← Customer Storefront</a>
-          <button id="btn-auth-submit" type="submit" class="btn btn-gold">Verify &amp; Open Admin Desk</button>
+        <div class="auth-version-row">
+          <span>SJ Admin Desk · offline-first PWA</span>
+          <span data-admin-version class="mono">v1.0.36 Beta</span>
         </div>
-      </form>
-
-      <div id="auth-install-wrap" class="hidden" style="margin-top:1rem;padding-top:0.9rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;">
-        <span style="font-size:0.74rem;color:var(--text-muted);">Install SJ Admin on your home screen</span>
-        <button id="btn-install-auth" type="button" class="btn btn-gold-outline btn-sm">Install Admin App</button>
-      </div>
-
-      <details id="auth-install-help" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--border);font-size:0.72rem;color:var(--text-muted);line-height:1.5;">
-        <summary style="cursor:pointer;color:var(--gold-cream);font-weight:600;">Installing alongside SJ Price Desk on Android?</summary>
-        <ol style="margin:0.45rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.3rem;">
-          <li>Open this URL directly in <strong>Chrome</strong> (not an in-app preview).</li>
-          <li>If you installed <strong>SJ Price Desk</strong> earlier, uninstall that old copy once so Chrome clears its old site-wide install record.</li>
-          <li>Use the in-app <strong>Install Admin App</strong> button above (on Chrome 154–156 Android, Chrome's ⋮ menu can falsely say <em>"This app is already installed"</em> when another app on the same domain is installed; updating Chrome to 157+ also fixes the menu).</li>
-          <li>Alternatively, install <strong>SJ Price Desk</strong> in Chrome and <strong>SJ Admin</strong> in Edge / Samsung Internet for instant separate icons.</li>
-        </ol>
-      </details>
-
-      <div class="auth-version-row">
-        <span>SJ Admin Desk</span>
-        <span data-admin-version class="mono">v1.0.35 Beta</span>
       </div>
     </div>
   </section>
@@ -122,7 +132,7 @@
   <!-- AUTHENTICATED ADMIN DESK SHELL                                        -->
   <!-- ===================================================================== -->
   <div id="admin-app" class="hidden">
-    <header class="app-header">
+    <header class="app-header" data-screen-label="Owner shell">
       <div class="header-top">
         <div class="brand-wrap">
           <div class="brand-icon">
@@ -131,26 +141,31 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.35 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.36 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
             <div class="brand-meta">
-              <span id="header-clock" class="mono tabular">--:--:-- IST</span>
+              <span id="header-clock" class="mono tabular brand-meta-clock">--:--:-- IST</span>
               <span>·</span>
               <span id="header-market-pill">Checking market…</span>
-              <span class="mono" style="color:var(--gold-soft);">GSTIN: 21AFNPP7926E1ZC</span>
+              <span class="mono brand-meta-gstin" style="color:var(--gold-soft);">GSTIN 21AFNPP7926E1ZC</span>
             </div>
           </div>
         </div>
 
         <div class="header-actions no-print">
+          <button id="btn-theme-toggle" type="button" class="theme-toggle" aria-label="Switch to the bright showroom theme" title="Switch colour theme" aria-pressed="false">
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="theme-icon-moon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span class="theme-label" id="theme-toggle-label">Bright</span>
+          </button>
           <button id="btn-install-header" type="button" class="btn btn-gold-outline btn-sm hidden">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
             Install App
           </button>
-          <a href="../index.html" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Preview customer storefront">Storefront ↗</a>
-          <button id="btn-lock-admin" type="button" class="btn btn-red btn-sm" title="Lock Admin Desk">
+          <a href="../index.html" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Preview customer storefront"><span>Shop</span> ↗</a>
+          <button id="btn-lock-admin" type="button" class="btn btn-danger-soft btn-sm" title="Lock Admin Desk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             Lock
           </button>
@@ -158,7 +173,7 @@
       </div>
 
       <!-- Desktop 5-Tab Bar -->
-      <nav class="desktop-nav" aria-label="Admin Desk Sections">
+      <nav class="desktop-nav desktop-only" aria-label="Admin Desk Sections">
         <div class="desktop-nav-inner">
           <button type="button" class="nav-btn is-active" data-view="desk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
@@ -185,7 +200,13 @@
       </nav>
     </header>
 
-    <main class="main-wrap">
+    <main class="main-wrap" id="main-content" tabindex="-1">
+      <!-- Phones have no tab bar: a PWA shortcut can land deep inside a section, so every
+           non-desk view gets a one-tap way back to the owner home. -->
+      <a class="mobile-back no-print" href="#desk" aria-label="Back to Desk home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        Desk home
+      </a>
       <!-- Offline / Cache Notice -->
       <div id="offline-banner" class="notice-box hidden" style="margin-bottom:0.9rem;" role="status">
         <span id="offline-banner-text"></span>
@@ -195,235 +216,281 @@
       <!-- VIEW 1: ADMIN DESK & LIVE RATES                                   -->
       <!-- ================================================================= -->
       <section id="view-desk" class="view view-animate" aria-label="Admin Desk and Live Rates">
-        <!-- Prominent Admin Suite Launchpad -->
-        <div class="card no-print" style="border-color:rgba(212,175,55,0.42);background:linear-gradient(135deg,rgba(46,18,26,0.92),rgba(18,9,13,0.96));">
-          <div class="section-head" style="margin-bottom:0.65rem;">
-            <div>
-              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-                <span class="pill pill-gold">★ ADMIN SUITE</span>
-                <h2 class="section-title" style="margin:0;">Counter Billing, Smart Inventory &amp; Order Book</h2>
+        <!-- ============ Hero: live board (left) + owner quick actions (right) ============ -->
+        <div class="desk-hero">
+          <div class="rate-board">
+            <div class="board-head">
+              <div>
+                <p class="eyebrow">Live bullion board</p>
+                <h2 class="board-title">Today at the counter</h2>
+                <p id="rates-freshness-sub" class="board-sub">Connecting to live bullion &amp; USD/INR feeds…</p>
               </div>
-              <p class="section-sub" style="margin-top:0.2rem;">Quick-launch GST bill slips, custom order rate-locks, live auto-pricing, and QR jewellery tags.</p>
+              <div class="no-print" style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <label for="desk-city" class="sr-only">City</label>
+                <select id="desk-city" class="select" style="width:auto;padding:0.38rem 0.65rem;font-size:var(--fs-2xs);border-radius:9999px;">
+                  <option value="cuttack">Cuttack, OD</option>
+                  <option value="mumbai">Mumbai, MH</option>
+                  <option value="delhi">Delhi, DL</option>
+                  <option value="bengaluru">Bengaluru, KA</option>
+                  <option value="chennai">Chennai, TN</option>
+                  <option value="hyderabad">Hyderabad, TS</option>
+                  <option value="kolkata">Kolkata, WB</option>
+                  <option value="ahmedabad">Ahmedabad, GJ</option>
+                  <option value="pune">Pune, MH</option>
+                  <option value="jaipur">Jaipur, RJ</option>
+                  <option value="lucknow">Lucknow, UP</option>
+                  <option value="patna">Patna, BR</option>
+                </select>
+                <div class="mode-switch" role="group" aria-label="Rate display mode">
+                  <button id="btn-mode-inr" type="button" class="is-active">India ₹</button>
+                  <button id="btn-mode-usd" type="button">Global $</button>
+                </div>
+                <button id="btn-refresh-rates" type="button" class="icon-btn" title="Refresh feeds now" aria-label="Refresh feeds now">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- INR: the two figures the counter quotes most, then the purity ladder -->
+            <div id="inr-board" style="display:flex;flex-direction:column;gap:0.8rem;">
+              <div class="hero-metals">
+                <div class="hero-metal">
+                  <div class="hero-metal-top">
+                    <span class="hero-metal-label">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5h4.2a1.8 1.8 0 0 1 0 3.6H9.4"/></svg>
+                      Gold 22K · 916 · per 10g
+                    </span>
+                    <span id="gold-source-badge" class="pill">--</span>
+                  </div>
+                  <div class="hero-metal-price tabular"><span id="r-g916-ex">₹--</span> <span class="unit">ex-GST</span></div>
+                  <p id="r-g916-gst" class="hero-metal-sub tabular">Incl. GST: ₹-- · 1g: ₹--</p>
+                  <p id="gold-calib-note" class="hero-metal-sub" style="font-size:var(--fs-2xs);color:var(--text-dim);">Cuttack retail board · excl. &amp; incl. GST</p>
+                </div>
+                <div class="hero-metal is-silver">
+                  <div class="hero-metal-top">
+                    <span class="hero-metal-label">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 7 4v5c0 4.2-3 7.6-7 9-4-1.4-7-4.8-7-9V7l7-4Z"/><path d="m9.5 12 1.8 1.8 3.4-3.6"/></svg>
+                      Silver 999 · per 1 kg
+                    </span>
+                    <span id="silver-mcx-badge" class="pill tabular">MCX: ₹--</span>
+                  </div>
+                  <div class="hero-metal-price tabular"><span id="r-s999-ex">₹--</span> <span class="unit">ex-GST</span></div>
+                  <p id="r-s999-gst" class="hero-metal-sub tabular">Incl. GST: ₹-- · 1g: ₹--</p>
+                  <p id="silver-calib-note" class="hero-metal-sub" style="font-size:var(--fs-2xs);color:var(--text-dim);">Retail &amp; MCX landed parity</p>
+                </div>
+              </div>
+
+              <div class="board-strip">
+                <div>
+                  <div class="section-head" style="margin-bottom:0.55rem;">
+                    <div>
+                      <h3 class="section-title" style="font-size:var(--fs-md);">Purity ladder</h3>
+                      <p class="section-sub">Gold per 10 g · silver per 1 kg · ex-GST headline with the GST sub-line</p>
+                    </div>
+                  </div>
+                  <div class="purity-grid">
+                    <div class="purity-tile">
+                      <div class="tile-tag">Gold 999</div>
+                      <div id="r-g999-ex" class="tile-main tabular">₹--</div>
+                      <div id="r-g999-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                    </div>
+                    <div class="purity-tile">
+                      <div class="tile-tag">Gold 995</div>
+                      <div id="r-g995-ex" class="tile-main tabular">₹--</div>
+                      <div id="r-g995-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                    </div>
+                    <div class="purity-tile">
+                      <div class="tile-tag">Gold 750</div>
+                      <div id="r-g750-ex" class="tile-main tabular">₹--</div>
+                      <div id="r-g750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                    </div>
+                    <div class="purity-tile">
+                      <div class="tile-tag">Silver 925</div>
+                      <div id="r-s925-ex" class="tile-main tabular">₹--</div>
+                      <div id="r-s925-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                    </div>
+                    <div class="purity-tile">
+                      <div class="tile-tag">Silver 750</div>
+                      <div id="r-s750-ex" class="tile-main tabular">₹--</div>
+                      <div id="r-s750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                    </div>
+                    <div class="purity-tile">
+                      <div class="tile-tag">Duty + GST</div>
+                      <div id="fx-statutory" class="tile-main tabular" style="font-size:0.95rem;white-space:nowrap;">15% + 3%</div>
+                      <div id="fx-statutory-meta" class="tile-sub">statutory-rates.json</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="fx-strip">
+                  <div class="fx-box">
+                    <div class="fx-label">USD / INR</div>
+                    <div id="fx-val" class="fx-val tabular">₹--</div>
+                    <div id="fx-meta" class="fx-meta">Syncing FX…</div>
+                  </div>
+                  <div class="fx-box">
+                    <div class="fx-label">Gold XAU</div>
+                    <div id="fx-xau" class="fx-val tabular">$--/oz</div>
+                    <div id="fx-xau-meta" class="fx-meta">Live spot</div>
+                  </div>
+                  <div class="fx-box">
+                    <div class="fx-label">Silver XAG</div>
+                    <div id="fx-xag" class="fx-val tabular">$--/oz</div>
+                    <div id="fx-xag-meta" class="fx-meta">Live spot</div>
+                  </div>
+                  <div class="fx-box">
+                    <div class="fx-label">Board basis</div>
+                    <div class="fx-val tabular" style="font-size:0.86rem;">Cuttack retail</div>
+                    <div class="fx-meta">Duty-loaded landed parity</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Global USD spot panel -->
+            <div id="usd-board" class="hidden">
+              <div class="metals-grid">
+                <div class="hero-metal">
+                  <span class="hero-metal-label">XAU / USD · global spot · per troy ounce</span>
+                  <div id="r-spot-gold" class="hero-metal-price tabular" style="font-size:var(--fs-xl);margin-top:0.5rem;">$--</div>
+                  <div id="r-spot-gold-g" class="hero-metal-sub tabular">Per gram: $--</div>
+                </div>
+                <div class="hero-metal is-silver">
+                  <span class="hero-metal-label">XAG / USD · global spot · per troy ounce</span>
+                  <div id="r-spot-silver" class="hero-metal-price tabular" style="font-size:var(--fs-xl);margin-top:0.5rem;">$--</div>
+                  <div id="r-spot-silver-g" class="hero-metal-sub tabular">Per gram: $--</div>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="actions-row">
-            <button type="button" class="btn btn-gold btn-sm" data-jump-subtab="bill">GST Bill / Estimate Slip</button>
-            <button type="button" class="btn btn-gold-outline btn-sm" data-jump-subtab="orders">Customer Order Book <span id="top-orders-badge" class="pill pill-gold hidden" style="padding:0.05rem 0.4rem;font-size:0.62rem;">0</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-view="catalog">+ Smart Upload &amp; QR Tags</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-subtab="calc">Counter Quote Calc</button>
-          </div>
+
+          <!-- Owner quick-action rail -->
+          <aside class="action-rail no-print" aria-label="Owner quick actions">
+            <div>
+              <p class="eyebrow">Admin suite</p>
+              <h3>Counter quick actions</h3>
+            </div>
+            <div class="rail-actions">
+              <button type="button" class="btn btn-gold" data-jump-subtab="bill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-2.5-1.6L14 21l-2-1.6L10 21l-2.5-1.6L5 21V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+                GST bill / estimate
+              </button>
+              <button type="button" class="btn btn-gold-outline" data-jump-subtab="orders">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l1.5 5h-15L6 3Z"/><path d="M4.5 8v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8"/><path d="M9 12h6"/></svg>
+                Customer order book
+                <span id="top-orders-badge" class="pill pill-gold hidden" style="padding:0.05rem 0.4rem;font-size:var(--fs-2xs);">0</span>
+              </button>
+              <button type="button" class="btn btn-ghost" data-jump-view="catalog">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Upload jewellery &amp; QR tags
+              </button>
+              <button type="button" class="btn btn-ghost" data-jump-subtab="calc">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2M16 15h.01M8 18.5h2M12 18.5h2"/></svg>
+                Counter quote calculator
+              </button>
+              <button type="button" class="btn btn-ghost" data-jump-view="accuracy">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.3 2.3 4.7-5.1"/></svg>
+                Audit market accuracy
+              </button>
+              <button id="btn-desk-publish-drafts" type="button" class="btn btn-green hidden">Publish drafts</button>
+            </div>
+            <div class="rail-broadcast">
+              <p class="eyebrow">Rate broadcast</p>
+              <button id="btn-share-wa" type="button" class="btn btn-green btn-sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5Z"/><path d="M8.6 9.4c.3 2.2 2.4 4.3 4.6 4.6.6.1 1.3-.4 1.3-1.1 0-.5-.4-.6-.9-.8-.5-.1-.9.7-1.3.4-.6-.4-1.4-1.2-1.8-1.8-.3-.4.5-.8.4-1.3-.2-.5-.3-.9-.8-.9-.7 0-1.2.7-1.1 1.3Z"/></svg>
+                Share on WhatsApp
+              </button>
+              <div class="actions-row">
+                <button id="btn-copy-rates" type="button" class="btn btn-ghost btn-xs">Copy text</button>
+                <button id="btn-native-share" type="button" class="btn btn-ghost btn-xs">Share sheet</button>
+                <button id="btn-print-rates" type="button" class="btn btn-ghost btn-xs">Print board</button>
+              </div>
+              <a href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" class="rail-link">WhatsApp channel ↗</a>
+            </div>
+          </aside>
         </div>
 
-        <!-- Admin KPI Summary -->
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <span class="kpi-label">Live Catalogue</span>
+        <!-- ============ KPI instrument strip ============ -->
+        <div class="kpi-strip" role="group" aria-label="Desk summary">
+          <div class="kpi-item">
+            <span class="kpi-label">Live catalogue</span>
             <span id="kpi-live-items" class="kpi-val tabular">0</span>
-            <span class="kpi-sub">Published on shop</span>
+            <span class="kpi-sub">Published on the shop</span>
           </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Local Drafts</span>
+          <div class="kpi-item">
+            <span class="kpi-label">Local drafts</span>
             <span id="kpi-draft-items" class="kpi-val tabular">0</span>
             <span class="kpi-sub">Waiting to publish</span>
           </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Statutory Regime</span>
+          <div class="kpi-item">
+            <span class="kpi-label">Statutory regime</span>
             <span id="kpi-statutory" class="kpi-val tabular">15% + 3%</span>
-            <span id="kpi-statutory-sub" class="kpi-sub">Duty + GST (Gold/Silver)</span>
+            <span id="kpi-statutory-sub" class="kpi-sub">Duty + GST (gold/silver)</span>
           </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Market Variance</span>
+          <div class="kpi-item">
+            <span class="kpi-label">Market variance</span>
             <span id="kpi-variance" class="kpi-val tabular">—</span>
             <span id="kpi-variance-sub" class="kpi-sub">Open Accuracy to audit</span>
           </div>
         </div>
 
-        <!-- Live Rates Desk -->
-        <div class="card">
-          <div class="section-head">
+        <!-- ============ Phone-only section launcher (the 5-tab nav is desktop-only) ============ -->
+        <nav class="mobile-only card no-print" aria-label="Owner app sections" data-screen-label="Section launcher">
+          <div class="section-head" style="margin-bottom:0.7rem;">
             <div>
-              <h2 class="section-title">Live Bullion Price Desk</h2>
-              <p id="rates-freshness-sub" class="section-sub">Connecting to live bullion &amp; USD/INR feeds…</p>
-            </div>
-            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;" class="no-print">
-              <label for="desk-city" class="sr-only">City</label>
-              <select id="desk-city" class="select" style="width:auto;padding:0.38rem 0.65rem;font-size:0.76rem;">
-                <option value="cuttack">Cuttack, OD</option>
-                <option value="mumbai">Mumbai, MH</option>
-                <option value="delhi">Delhi, DL</option>
-                <option value="bengaluru">Bengaluru, KA</option>
-                <option value="chennai">Chennai, TN</option>
-                <option value="hyderabad">Hyderabad, TS</option>
-                <option value="kolkata">Kolkata, WB</option>
-                <option value="ahmedabad">Ahmedabad, GJ</option>
-                <option value="pune">Pune, MH</option>
-                <option value="jaipur">Jaipur, RJ</option>
-                <option value="lucknow">Lucknow, UP</option>
-                <option value="patna">Patna, BR</option>
-              </select>
-              <div class="mode-switch" role="group" aria-label="Rate display mode">
-                <button id="btn-mode-inr" type="button" class="is-active">India ₹</button>
-                <button id="btn-mode-usd" type="button">Global $</button>
-              </div>
-              <button id="btn-refresh-rates" type="button" class="btn btn-ghost btn-sm" title="Refresh feeds now">↻ Sync</button>
+              <h3 class="section-title">All sections</h3>
+              <p class="section-sub">The full owner desk — also available as app shortcuts from your home screen.</p>
             </div>
           </div>
-
-          <!-- INR Metals Grid -->
-          <div id="inr-board" class="metals-grid">
-            <div class="card card-gold">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                <div>
-                  <span class="pill pill-gold">GOLD · PER 10g &amp; 1g</span>
-                  <p id="gold-calib-note" style="font-size:0.68rem;color:var(--text-muted);margin-top:0.25rem;">Cuttack retail board (+1.6%) · excl. &amp; incl. GST</p>
-                </div>
-                <span id="gold-source-badge" class="pill">--</span>
-              </div>
-              <div class="rate-tiles">
-                <div class="rate-tile hi">
-                  <div class="tile-tag">999 / 24K (10g)</div>
-                  <div id="r-g999-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-g999-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-                <div class="rate-tile">
-                  <div class="tile-tag">995 Fine (10g)</div>
-                  <div id="r-g995-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-g995-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-                <div class="rate-tile hi">
-                  <div class="tile-tag">916 / 22K (10g)</div>
-                  <div id="r-g916-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-g916-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-                <div class="rate-tile">
-                  <div class="tile-tag">750 / 18K (10g)</div>
-                  <div id="r-g750-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-g750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card card-silver">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
-                <div>
-                  <span class="pill">SILVER · PER 1 KG &amp; 1g</span>
-                  <p id="silver-calib-note" style="font-size:0.68rem;color:var(--text-muted);margin-top:0.25rem;">Retail &amp; MCX landed parity</p>
-                </div>
-                <span id="silver-mcx-badge" class="pill tabular">MCX: ₹--</span>
-              </div>
-              <div class="rate-tiles">
-                <div class="rate-tile rate-tile-silver hi">
-                  <div class="tile-tag">999 Fine (1 kg)</div>
-                  <div id="r-s999-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-s999-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-                <div class="rate-tile rate-tile-silver">
-                  <div class="tile-tag">925 Sterling (1 kg)</div>
-                  <div id="r-s925-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-s925-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-                <div class="rate-tile rate-tile-silver">
-                  <div class="tile-tag">750 Alloy (1 kg)</div>
-                  <div id="r-s750-ex" class="tile-main tabular">₹--</div>
-                  <div id="r-s750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
-                </div>
-              </div>
-            </div>
+          <div class="launch-grid">
+            <a class="launch-tile" href="#catalog">
+              <span class="launch-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.3 7.5 7.7 4.4 7.7-4.4M12 21v-9.1"/></svg></span>
+              <span class="launch-text"><strong>Catalogue &amp; uploads</strong><small>Photos, pricing, QR tags, stock</small></span>
+            </a>
+            <a class="launch-tile" href="#exchanges">
+              <span class="launch-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 4 9 14 14 0 0 1-4 9 14 14 0 0 1-4-9 14 14 0 0 1 4-9Z"/></svg></span>
+              <span class="launch-text"><strong>Global exchanges</strong><small>~100 markets vs our board</small></span>
+            </a>
+            <a class="launch-tile" href="#accuracy">
+              <span class="launch-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.3 2.3 4.7-5.1"/></svg></span>
+              <span class="launch-text"><strong>Accuracy audit</strong><small>Parity vs live feeds</small></span>
+            </a>
+            <a class="launch-tile" href="#settings">
+              <span class="launch-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+              <span class="launch-text"><strong>Tools &amp; rules</strong><small>Bills, orders, duty/GST, security</small></span>
+            </a>
           </div>
+        </nav>
 
-          <!-- Global Spot USD Panel -->
-          <div id="usd-board" class="metals-grid hidden">
-            <div class="card card-gold">
-              <span class="pill pill-gold">XAU / USD · GLOBAL SPOT · PER TROY OUNCE</span>
-              <div id="r-spot-gold" class="tile-main tabular" style="font-size:1.8rem;margin-top:0.55rem;">$--</div>
-              <div id="r-spot-gold-g" class="tile-sub tabular">Per gram: $--</div>
-            </div>
-            <div class="card card-silver">
-              <span class="pill">XAG / USD · GLOBAL SPOT · PER TROY OUNCE</span>
-              <div id="r-spot-silver" class="tile-main tabular" style="font-size:1.8rem;margin-top:0.55rem;">$--</div>
-              <div id="r-spot-silver-g" class="tile-sub tabular">Per gram: $--</div>
-            </div>
-          </div>
-
-          <!-- CROSS-PWA PRICE PARITY (Admin vs Customer Desk) -->
-          <div id="parity-card" class="card no-print">
-            <div class="section-head" style="margin-bottom:0.55rem;">
-              <div>
-                <h3 class="section-title" style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-                  Price Parity — Admin vs Customer
-                  <span id="parity-badge" class="pill">Checking…</span>
-                </h3>
-                <p id="parity-detail" class="section-sub">Comparing this desk with the snapshot the Customer PWA is pricing from…</p>
-              </div>
-              <button id="btn-refresh-parity" type="button" class="btn btn-ghost btn-sm no-print">↻ Recheck</button>
-            </div>
-            <div class="kpi-grid" style="margin-bottom:0;">
-              <div class="kpi-card">
-                <span class="kpi-label">Gold 916 (22K) Incl. GST · 10g</span>
-                <span id="parity-gold" class="kpi-val tabular">—</span>
-                <span class="kpi-sub">Customer board figure · admin gap</span>
-              </div>
-              <div class="kpi-card">
-                <span class="kpi-label">Silver 999 Incl. GST · 1kg</span>
-                <span id="parity-silver" class="kpi-val tabular">—</span>
-                <span class="kpi-sub">Customer board figure · admin gap</span>
-              </div>
-              <div class="kpi-card">
-                <span class="kpi-label">Shared City</span>
-                <span id="parity-city" class="kpi-val tabular" style="font-size:0.95rem;">—</span>
-                <span class="kpi-sub">Used by both PWAs</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- FX & Spot Provenance Strip -->
-          <div class="fx-strip">
-            <div class="fx-box">
-              <div class="fx-label">USD / INR Rate</div>
-              <div id="fx-val" class="fx-val tabular">₹--</div>
-              <div id="fx-meta" class="fx-meta">Syncing FX…</div>
-            </div>
-            <div class="fx-box">
-              <div class="fx-label">Global Gold (XAU)</div>
-              <div id="fx-xau" class="fx-val tabular">$--/oz</div>
-              <div id="fx-xau-meta" class="fx-meta">Live spot</div>
-            </div>
-            <div class="fx-box">
-              <div class="fx-label">Global Silver (XAG)</div>
-              <div id="fx-xag" class="fx-val tabular">$--/oz</div>
-              <div id="fx-xag-meta" class="fx-meta">Live spot</div>
-            </div>
-            <div class="fx-box">
-              <div class="fx-label">Duty &amp; GST Model</div>
-              <div id="fx-statutory" class="fx-val tabular">15% + 3%</div>
-              <div id="fx-statutory-meta" class="fx-meta">catalog/statutory-rates.json</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Daily Rate Broadcast & Quick Admin Actions -->
-        <div class="card no-print">
-          <div class="section-head" style="margin-bottom:0.65rem;">
+        <!-- ============ Cross-PWA parity ============ -->
+        <div id="parity-card" class="card no-print">
+          <div class="section-head" style="margin-bottom:0.7rem;">
             <div>
-              <h3 class="section-title">Daily Rate Broadcast &amp; Quick Actions</h3>
-              <p class="section-sub">Share formatted Cuttack rates with customers or jump to key admin workflows.</p>
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+                <h3 class="section-title">Price parity — admin vs customer</h3>
+                <span id="parity-badge" class="pill">Checking…</span>
+              </div>
+              <p id="parity-detail" class="section-sub">Comparing this desk with the snapshot the customer PWA is pricing from…</p>
             </div>
+            <button id="btn-refresh-parity" type="button" class="icon-btn no-print" title="Recheck parity" aria-label="Recheck price parity">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            </button>
           </div>
-          <div class="actions-row">
-            <button id="btn-share-wa" type="button" class="btn btn-green btn-sm">Share on WhatsApp</button>
-            <button id="btn-copy-rates" type="button" class="btn btn-ghost btn-sm">Copy Rate Text</button>
-            <button id="btn-native-share" type="button" class="btn btn-ghost btn-sm">Share Sheet</button>
-            <button id="btn-print-rates" type="button" class="btn btn-ghost btn-sm">Print Board</button>
-            <a href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">WhatsApp Channel ↗</a>
-          </div>
-          <div class="actions-row" style="margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid var(--border);">
-            <button type="button" class="btn btn-gold btn-sm" data-jump-view="catalog">+ Upload Jewellery</button>
-            <button id="btn-desk-publish-drafts" type="button" class="btn btn-green btn-sm hidden">Publish All Drafts</button>
-            <button type="button" class="btn btn-gold-outline btn-sm" data-jump-subtab="bill">GST Bill / Estimate</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-subtab="orders">Order Book <span id="desk-orders-badge" class="pill pill-gold hidden" style="padding:0.05rem 0.4rem;font-size:0.62rem;">0</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-view="accuracy">Audit Accuracy</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-subtab="statutory">Edit Duty, GST &amp; Spread</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-subtab="calc">Counter Quote Calc</button>
+          <div id="parity-kpis" class="kpi-grid" style="margin-bottom:0;">
+            <div class="kpi-card">
+              <span class="kpi-label">Gold 916 · incl. GST · 10g</span>
+              <span id="parity-gold" class="kpi-val tabular">—</span>
+              <span class="kpi-sub">Customer board figure · admin gap</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Silver 999 · incl. GST · 1kg</span>
+              <span id="parity-silver" class="kpi-val tabular">—</span>
+              <span class="kpi-sub">Customer board figure · admin gap</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Shared city</span>
+              <span id="parity-city" class="kpi-val tabular" style="font-size:var(--fs-md);">—</span>
+              <span class="kpi-sub">Used by both PWAs</span>
+            </div>
           </div>
         </div>
       </section>
@@ -432,10 +499,17 @@
       <!-- VIEW 2: JEWELLERY CATALOGUE & UPLOAD STUDIO                       -->
       <!-- ================================================================= -->
       <section id="view-catalog" class="view hidden" aria-label="Jewellery Catalogue Studio">
-        <div id="inventory-health-card" class="card no-print" style="border-color:rgba(212,175,55,0.26);">
+        <div class="view-heading" style="margin-bottom:0.15rem;">
+          <div>
+            <p class="eyebrow">Catalogue</p>
+            <h2>Jewellery studio &amp; stock</h2>
+            <p>Photograph a piece, price it from the live board, and publish it to the shop — or print a QR price tag for the display case.</p>
+          </div>
+        </div>
+        <div id="inventory-health-card" class="card no-print">
           <div class="section-head">
             <div>
-              <h2 class="section-title">Inventory Health &amp; Low-Stock Alerts</h2>
+              <h2 class="section-title">Inventory health &amp; low-stock alerts</h2>
               <p id="inventory-health-sub" class="section-sub">Live counts refresh whenever the catalogue reloads.</p>
             </div>
             <div class="actions-row">
@@ -467,10 +541,10 @@
           </div>
           <div id="inventory-lowstock-list" class="info-box" style="margin-top:0.7rem;"></div>
         </div>
-        <div class="card" style="border-color:rgba(212,175,55,0.34);">
+        <div class="card">
           <div class="section-head">
             <div>
-              <h2 class="section-title">Admin Upload Studio</h2>
+              <h2 class="section-title">Upload studio</h2>
               <p id="studio-sync-status" class="section-sub">Connected to GitHub · Photos auto-optimize to WebP before live publish.</p>
             </div>
             <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
@@ -629,7 +703,8 @@
         <div class="card">
           <div class="section-head">
             <div>
-              <h2 class="section-title">Exchange Comparison</h2>
+              <p class="eyebrow">World markets</p>
+              <h2 class="view-heading" style="display:block;"><span class="display">Exchange comparison</span></h2>
               <p class="section-sub">Satyanarayan Jewellers (Cuttack) vs ~100 Indian &amp; global bullion markets — duty-loaded INR landed parity.</p>
             </div>
             <button id="btn-refresh-exchanges" type="button" class="btn btn-gold btn-sm">↻ Refresh</button>
@@ -683,7 +758,8 @@
         <div class="card">
           <div class="section-head">
             <div>
-              <h2 class="section-title">Market Accuracy &amp; Price Parity</h2>
+              <p class="eyebrow">Feed audit</p>
+              <h2 class="view-heading" style="display:block;"><span class="display">Market accuracy &amp; parity</span></h2>
               <p class="section-sub">Audit live exchange feeds against the exact board price customers see. Variance is reported, never applied — one price list, both PWAs.</p>
             </div>
             <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
@@ -730,6 +806,13 @@
       <!-- VIEW 5: TOOLS, DUTY/GST RULES & ADMIN APP SETTINGS                -->
       <!-- ================================================================= -->
       <section id="view-settings" class="view hidden" aria-label="Counter Tools, Statutory Rules and App Settings">
+        <div class="view-heading" style="margin-bottom:0.15rem;">
+          <div>
+            <p class="eyebrow">Tools &amp; rules</p>
+            <h2>Counter tools, duty &amp; app settings</h2>
+            <p>Quote a customer, write the GST slip, lock a custom order, publish statutory duty/GST — and keep the installed app healthy.</p>
+          </div>
+        </div>
         <div id="settings-subtab-list" class="subtabs" role="tablist" aria-label="Tools and settings sections" aria-orientation="horizontal">
           <button type="button" class="subtab-btn is-active" data-subtab="calc" role="tab" aria-selected="true" id="subtab-calc" aria-controls="subpanel-calc" tabindex="0">Counter Calculators</button>
           <button type="button" class="subtab-btn" data-subtab="bill" role="tab" aria-selected="false" id="subtab-bill" aria-controls="subpanel-bill" tabindex="-1">GST Estimate &amp; Bill Slip</button>
@@ -1211,7 +1294,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.35 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.36 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1284,7 +1367,7 @@
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.35 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.36 Beta</span>
       </footer>
     </main>
 
@@ -1325,7 +1408,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.35 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.36 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1443,7 +1526,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.35 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.36 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>
