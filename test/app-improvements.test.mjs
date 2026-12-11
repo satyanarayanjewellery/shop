@@ -423,8 +423,8 @@ test('security, performance, CSS utility, and cleanup regressions stay fixed', a
   // Gemini API key sent in header, never query string
   assert.ok(html.includes("'x-goog-api-key': apiKey"));
   assert.ok(!html.includes(':generateContent?key='));
-  // REST fallback uses sane 5s cadence with backoff
-  assert.ok(html.includes('const REST_FALLBACK_MS = 5000'));
+  // REST fallback uses a 1s cadence with backoff
+  assert.ok(html.includes('const REST_FALLBACK_MS = 1000'));
   // No missing CSS utility classes, mobile nav hidden in print, no dead elements/probes
   assert.ok(html.includes('.bg-slate-950\\/50{'));
   assert.ok(html.includes('.hover\\:bg-emerald-500\\/25:hover{'));
