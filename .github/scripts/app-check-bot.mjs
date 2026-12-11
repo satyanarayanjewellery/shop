@@ -170,7 +170,7 @@ const MAIN_FAILURE_MARKER = '<!-- shop-app-check:main-failure -->';
 const HEALTH_LADDERS = [
   { id: 'gold', label: 'Gold spot ladder', kind: 'feed', rungs: [
     { id: 'swissquote', label: 'Swissquote XAU/USD',
-      url: 'https://api.swissquote.com/quotes/v1/quotes/spot/XAU/USD?fields=spreadProfilePrices',
+      url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD',
       validate: (json) => { const bid = json?.[0]?.spreadProfilePrices?.[0]?.bid; return typeof bid === 'number' && bid > 0; } },
     { id: 'gold-api', label: 'gold-api XAU', url: 'https://api.gold-api.com/price/XAU',
       validate: (json) => typeof json?.price === 'number' && json.price > 0 },
@@ -184,7 +184,7 @@ const HEALTH_LADDERS = [
   ] },
   { id: 'silver', label: 'Silver spot ladder', kind: 'feed', rungs: [
     { id: 'swissquote', label: 'Swissquote XAG/USD',
-      url: 'https://api.swissquote.com/quotes/v1/quotes/spot/XAG/USD?fields=spreadProfilePrices',
+      url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/USD',
       validate: (json) => { const bid = json?.[0]?.spreadProfilePrices?.[0]?.bid; return typeof bid === 'number' && bid > 0; } },
     { id: 'gold-api', label: 'gold-api XAG', url: 'https://api.gold-api.com/price/XAG',
       validate: (json) => typeof json?.price === 'number' && json.price > 0 },
@@ -197,12 +197,20 @@ const HEALTH_LADDERS = [
       validate: (json) => Number(json?.data?.[0]?.bidPx) > 0 },
   ] },
   { id: 'fx', label: 'USD/INR FX ladder', kind: 'feed', rungs: [
-    { id: 'currency-converter', label: 'currency-converter.live', url: 'https://currency-converter.live/api/v1/rates/latest?base=USD',
+    { id: 'currency-converter', label: 'currency-converter.live', url: 'https://currency-converter.live/api/v1/cross?base=USD&symbols=INR',
       validate: (json) => typeof json?.data?.rates?.INR === 'number' && json.data.rates.INR > 0 },
-    { id: 'fxapi', label: 'fxapi.app', url: 'https://api.fxapi.app/api/v1/latest?base=USD&symbols=INR',
+    { id: 'fxapi', label: 'fxapi.app', url: 'https://fxapi.app/api/USD/INR.json',
       validate: (json) => typeof json?.rate === 'number' && json.rate > 0 },
     { id: 'open-er-api', label: 'open.er-api.com', url: 'https://open.er-api.com/v6/latest/USD',
       validate: (json) => typeof json?.rates?.INR === 'number' && json.rates.INR > 0 },
+    { id: 'exchangerate-api', label: 'exchangerate-api', url: 'https://api.exchangerate-api.com/v4/latest/USD',
+      validate: (json) => Number(json?.rates?.INR) > 0 },
+    { id: 'floatrates', label: 'floatrates', url: 'https://www.floatrates.com/daily/usd.json',
+      validate: (json) => Number(json?.inr?.rate) > 0 },
+    { id: 'jsdelivr', label: 'jsDelivr', url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
+      validate: (json) => Number(json?.usd?.inr) > 0 },
+    { id: 'cloudflare', label: 'Cloudflare', url: 'https://latest.currency-api.pages.dev/v1/currencies/usd.json',
+      validate: (json) => Number(json?.usd?.inr) > 0 },
     { id: 'frankfurter', label: 'frankfurter.dev', url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR',
       validate: (json) => typeof json?.rates?.INR === 'number' && json.rates.INR > 0 },
   ] },
@@ -347,6 +355,7 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
   const lines = [
     '## App Check Bot · Health Check', '',
     degraded.length ? `**Degraded:** ${degraded.length}/${results.length} checks failing` : `**Healthy:** ${results.length}/${results.length} checks passing`, '',
+    'Server-side snapshot from the GitHub Actions runner, not a browser/CORS or quote-freshness test. FX fallbacks may be daily reference rates.', '',
     '| Ladder | Status | Detail |', '| --- | --- | --- |',
     ...ladders.map((ladder) => {
       if (ladder.down === 0) return `| ${ladder.label} | ✅ Healthy (${ladder.total}/${ladder.total}) | |`;
@@ -376,7 +385,8 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
       ...degraded.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}`),
       '', '### Action', '');
     if (deadFeeds.length) lines.push(`- 🔴 ${deadFeeds.map((ladder) => ladder.label).join(', ')} is fully down — the board will show stale/cached rates until a rung recovers.`);
-    if (partial.length) lines.push(`- ⚠️ Partial outage in ${partial.map((ladder) => ladder.label).join(', ')} — other rungs still serve, so live pricing continues, but a dead primary feed should still be fixed.`);
+    if (partial.length) lines.push(`- ⚠️ Partial outage in ${partial.map((ladder) => ladder.label).join(', ')} — other rungs responded to the runner; fallback pricing may be available, but browser access and quote freshness still need verification.`);
+    if (degraded.some((item) => item.status === 403)) lines.push('- HTTP 403 means this runner was denied access (possibly a regional or provider restriction). Check the same URL in the affected browser before concluding that customer access is also blocked; do not bypass provider restrictions.');
     if (deadSites.length) lines.push(`- ❌ ${deadSites.map((ladder) => ladder.label).join(', ')} is unreachable — customers cannot load the live page.`);
   }
   const report = lines.join('\n');

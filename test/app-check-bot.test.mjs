@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { reportRun, checkHealth, runHealth, runDigest, runDebug } from '../.github/scripts/app-check-bot.mjs';
 
 // Exercise the event-to-report flow without network access or credentials.
@@ -180,7 +181,7 @@ test('checkHealth: every ladder rung is probed independently', async () => {
   };
   const results = await checkHealth({ fetchImpl: async (url) => provider(url), confirm: false });
   const byId = Object.fromEntries(results.map((item) => [item.id, item]));
-  assert.equal(results.length, 16, '5 gold + 5 silver + 4 FX + 2 site rungs');
+  assert.equal(results.length, 20, '5 gold + 5 silver + 8 FX + 2 site rungs');
   assert.ok(byId['gold/gold-api'].ok);
   assert.match(byId['gold/gold-api'].detail, /^\d+ ms$/);
   assert.ok(!byId['silver/gold-api'].ok, 'silver feed down must be reported');
@@ -199,7 +200,7 @@ test('checkHealth: unreachable and bad-shaped responses are degraded without thr
     fetchImpl: async () => { throw new Error('network down'); },
     confirm: false
   });
-  assert.equal(results.length, 16);
+  assert.equal(results.length, 20);
   assert.ok(results.every((item) => !item.ok && item.detail === 'Unreachable / timeout'));
 });
 
@@ -239,7 +240,7 @@ function healthHarness() {
 
 // One response shape that satisfies every feed rung's validate() at once.
 const healthyFeed = { ok: true, json: async () => ({
-  price: 2000, rate: 83, rates: { INR: 83 },
+  price: 2000, rate: 83, rates: { INR: 83 }, inr: { rate: 83 }, usd: { inr: 83 },
   data: { amount: '3700', rates: { INR: 83 }, 0: { bidPx: '3700' } },
   result: { list: [{ bid1Price: '3700' }] },
   0: { spreadProfilePrices: [{ bid: 3700 }] }
@@ -256,18 +257,18 @@ test('runHealth: partial feed outage opens an issue with severity-accurate wordi
   };
   await runHealth({ github, context, core, fetchImpl: async (url) => provider(url), recheckDelayMs: 0 });
   assert.equal(output.issueWrites[0], 'create', 'first degraded run opens an issue');
-  assert.match(output.summaries[0], /\*\*Degraded:\*\* 1\/16 checks failing/);
+  assert.match(output.summaries[0], /\*\*Degraded:\*\* 1\/20 checks failing/);
   // One dead silver rung while four others serve is NOT a full outage: the
-  // report must say live pricing continues instead of crying stale rates.
+  // report must describe fallback availability without promising live quotes.
   assert.match(output.summaries[0], /\| Silver spot ladder \| ⚠️ Serving \(4\/5 rungs up\) \|/);
-  assert.match(output.summaries[0], /other rungs still serve, so live pricing continues/);
+  assert.match(output.summaries[0], /other rungs responded to the runner; fallback pricing may be available/);
   assert.match(output.summaries[0], /gold-api XAG — HTTP 502 · still failing on recheck/);
   assert.doesNotMatch(output.summaries[0], /stale\/cached rates/);
 
   // Recovery run: every rung healthy → the issue gets closed.
   await runHealth({ github, context, core, fetchImpl: async (url) => siteOk(url) });
   assert.ok(output.issueWrites.some((item) => item === 'close:7'));
-  assert.ok(output.summaries[output.summaries.length - 1].includes('**Healthy:** 16/16 checks passing'));
+  assert.ok(output.summaries[output.summaries.length - 1].includes('**Healthy:** 20/20 checks passing'));
 });
 
 test('runHealth: a transient failure that recovers on recheck never opens an issue', async () => {
@@ -283,20 +284,20 @@ test('runHealth: a transient failure that recovers on recheck never opens an iss
   await runHealth({ github, context, core, fetchImpl: async (url) => provider(url), recheckDelayMs: 0 });
   assert.equal(xauCalls, 2, 'the failed rung is re-probed once before any alert');
   assert.ok(!output.issueWrites.includes('create'), 'a flap must not open an issue');
-  assert.match(output.summaries[0], /\*\*Healthy:\*\* 16\/16 checks passing/);
+  assert.match(output.summaries[0], /\*\*Healthy:\*\* 20\/20 checks passing/);
   assert.match(output.summaries[0], /recovered on recheck/, 'the flap is visible in the summary');
 });
 
 test('runHealth: a fully dead feed ladder reports stale board rates, not a vague outage', async () => {
   const { github, context, core, output } = healthHarness();
   const provider = (url) => {
-    if (url.includes('quotes/spot/XAU') || url.includes('price/XAU') || url.includes('XAU-USD/spot')
+    if (url.includes('instrument/XAU/USD') || url.includes('price/XAU') || url.includes('XAU-USD/spot')
       || url.includes('XAUUSDT') || url.includes('XAU-USDT')) return { ok: false, status: 503 };
     return siteOk(url);
   };
   await runHealth({ github, context, core, fetchImpl: async (url) => provider(url), recheckDelayMs: 0 });
   assert.equal(output.issueWrites[0], 'create');
-  assert.match(output.summaries[0], /\*\*Degraded:\*\* 5\/16 checks failing/);
+  assert.match(output.summaries[0], /\*\*Degraded:\*\* 5\/20 checks failing/);
   assert.match(output.summaries[0], /\| Gold spot ladder \| ❌ Down \(0\/5\) \| board would show stale\/cached rates \|/);
   assert.match(output.summaries[0], /Gold spot ladder is fully down — the board will show stale\/cached rates/);
   assert.match(output.summaries[0], /Swissquote XAU\/USD/, 'the previously blind primary feed is named');
@@ -377,7 +378,7 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     // Stale PR flagged (>7 days).
     assert.match(summary, /Stale.*#11/);
     // Health snapshot flags the degraded feed with ladder context.
-    assert.match(summary, /Degraded: 1 of 16 checks failing/);
+    assert.match(summary, /Degraded: 1 of 20 checks failing/);
     assert.match(summary, /Silver spot ladder — 4\/5 up/);
     assert.match(summary, /gold-api XAG — HTTP 502/);
     assert.equal(output.issueWrites[0], 'create');
@@ -457,14 +458,74 @@ test('runDebug: verbose per-rung diagnostics, never touches issues', async () =>
   await runDebug({ core, fetchImpl: async (url) => provider(url) });
   const [summary] = output.summaries;
   assert.match(summary, /## App Check Bot · Debug fetch/);
-  assert.match(summary, /Probed 16 rungs in parallel/);
+  assert.match(summary, /Probed 20 rungs in parallel/);
   // Healthy rung: status + latency + body sample + exact URL.
   assert.match(summary, /Swissquote XAU\/USD — HTTP 200 · \d+ ms/);
-  assert.ok(summary.includes('api.swissquote.com/quotes/v1/quotes/spot/XAU/USD'), 'exact URL surfaced');
+  assert.ok(summary.includes('forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD'), 'exact URL surfaced');
   // Failing rung: HTTP status surfaced.
   assert.match(summary, /gold-api XAG — HTTP 502/);
   // Unreachable rung: raw error and URL surfaced for diagnosis.
   assert.match(summary, /Error: dns fail/);
   assert.ok(summary.includes('open.er-api.com/v6/latest/USD'), 'failing URL surfaced');
   assert.equal(output.issueWrites.length, 0, 'debug must never create or close issues');
+});
+
+
+test('health probes stay aligned with every Customer and Admin feed URL', async () => {
+  const urls = [];
+  const results = await checkHealth({ confirm: false, fetchImpl: async (url) => {
+    urls.push(url);
+    return siteOk(url);
+  } });
+  for (const file of ['index.html', 'admin/app.js']) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    for (const [ladder, name] of [['gold', 'GOLD_TIERS'], ['silver', 'SILVER_TIERS'], ['fx', 'FX_TIERS']]) {
+      const block = source.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)^\\s*\\];`, 'm'));
+      assert.ok(block, `${file}: ${name} definition found`);
+      const expected = [...block[1].matchAll(/url:\s*'([^']+)'/g)].map((match) => match[1]);
+      const actual = urls.filter((_, i) => results[i].ladder === ladder);
+      assert.deepEqual(actual, expected, `${file}: ${name} exact URLs and fallback coverage`);
+    }
+  }
+});
+
+test('runHealth: persistent Bybit 403s remain failures with runner-specific guidance', async () => {
+  const { github, context, core, output } = healthHarness();
+  let denied = 0;
+  await runHealth({ github, context, core, recheckDelayMs: 0, fetchImpl: async (url) => {
+    if (new URL(url).hostname === 'api.bybit.com') {
+      denied += 1;
+      return { ok: false, status: 403 };
+    }
+    return siteOk(url);
+  } });
+  assert.equal(denied, 4, 'both metals rechecked; restrictions are not suppressed');
+  assert.equal(output.issueWrites[0], 'create');
+  const [summary] = output.summaries;
+  assert.match(summary, /Degraded:\*\* 2\/20/);
+  assert.match(summary, /Bybit XAUUSDT — HTTP 403 · still failing on recheck/);
+  assert.match(summary, /Bybit XAGUSDT — HTTP 403 · still failing on recheck/);
+  assert.match(summary, /possibly a regional or provider restriction/);
+  assert.match(summary, /not a browser\/CORS or quote-freshness test/);
+  assert.doesNotMatch(summary, /so live pricing continues/);
+});
+
+test('health FX fallbacks validate their own payloads and reject bad shapes', async () => {
+  const payloads = new Map([
+    ['api.exchangerate-api.com', { rates: { INR: 83 } }],
+    ['www.floatrates.com', { inr: { rate: 83 } }],
+    ['cdn.jsdelivr.net', { usd: { inr: 83 } }],
+    ['latest.currency-api.pages.dev', { usd: { inr: 83 } }]
+  ]);
+  for (const valid of [true, false]) {
+    const results = await checkHealth({ confirm: false, fetchImpl: async (url) => {
+      const payload = payloads.get(new URL(url).hostname);
+      return payload ? { ok: true, json: async () => valid ? payload : {} } : siteOk(url);
+    } });
+    for (const id of ['exchangerate-api', 'floatrates', 'jsdelivr', 'cloudflare']) {
+      const result = results.find((item) => item.id === `fx/${id}`);
+      assert.equal(result.ok, valid, `${id}: payload validation`);
+      if (!valid) assert.equal(result.detail, 'Unexpected response shape');
+    }
+  }
 });
