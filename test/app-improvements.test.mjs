@@ -145,15 +145,20 @@ test('customer theme toggle supports persistent light and dark modes', async () 
   assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to dark theme"/);
   assert.match(html, /sj-customer-theme/);
   assert.match(html, /root\.classList\.toggle\('theme-dark'\)/);
-  assert.match(html, /setAttribute\('content', isDark \? '#090607' : '#F7F6F2'\)/);
+  // The browser chrome colour follows the storefront tokens: daylight paper / night desk.
+  assert.match(html, /setAttribute\('content', isDark \? '#0D1319' : '#F2F5F8'\)/);
   assert.match(html, /html\.theme-dark \.shop-hero/);
   assert.match(html, /html\.theme-dark \.glass-card/);
+  // The default storefront is a light, professional palette; the dark desk is opt-in.
+  assert.match(html, /--sj-accent:#1F4E79/);
+  assert.match(html, /:root\{color-scheme:light;--sj-border:/);
+  assert.ok(!html.includes('--sj-accent:#D4AF37'), 'the gold accent must not return as the primary action colour');
 });
 
 test('manifest and service worker are valid, referenced, and prevent cache poisoning', async () => {
   const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'Satyanarayan Jewellers — Live Gold & Silver Price Desk');
-  assert.equal(manifest.theme_color, '#F7F6F2');
+  assert.equal(manifest.theme_color, '#F2F5F8');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   assert.ok(manifest.icons.some(i => i.sizes === '192x192'));
   assert.ok(manifest.icons.some(i => i.sizes === '512x512'));
