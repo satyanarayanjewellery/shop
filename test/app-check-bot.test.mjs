@@ -451,7 +451,7 @@ test('runDebug: verbose per-rung diagnostics, never touches issues', async () =>
   const { github, context, core, output } = healthHarness();
   const provider = (url) => {
     if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
-    if (url.includes('open.er-api.com')) throw new Error('dns fail');
+    if (new URL(url).hostname === 'open.er-api.com') throw new Error('dns fail');
     return siteOk(url);
   };
   await runDebug({ core, fetchImpl: async (url) => provider(url) });
@@ -460,11 +460,11 @@ test('runDebug: verbose per-rung diagnostics, never touches issues', async () =>
   assert.match(summary, /Probed 16 rungs in parallel/);
   // Healthy rung: status + latency + body sample + exact URL.
   assert.match(summary, /Swissquote XAU\/USD — HTTP 200 · \d+ ms/);
-  assert.match(summary, /api\.swissquote\.com\/quotes\/v1\/quotes\/spot\/XAU\/USD/);
+  assert.ok(summary.includes('api.swissquote.com/quotes/v1/quotes/spot/XAU/USD'), 'exact URL surfaced');
   // Failing rung: HTTP status surfaced.
   assert.match(summary, /gold-api XAG — HTTP 502/);
   // Unreachable rung: raw error and URL surfaced for diagnosis.
   assert.match(summary, /Error: dns fail/);
-  assert.match(summary, /open\.er-api\.com\/v6\/latest\/USD/);
+  assert.ok(summary.includes('open.er-api.com/v6/latest/USD'), 'failing URL surfaced');
   assert.equal(output.issueWrites.length, 0, 'debug must never create or close issues');
 });
