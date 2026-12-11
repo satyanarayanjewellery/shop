@@ -8,7 +8,8 @@
   <meta name="description" content="Satyanarayan Jewellers live gold & silver price desk for Cuttack — retail rates per gram and 10g for 999/995/916/750 purity, ex-GST and incl. 3% GST, plus charts, calculator and Mintu assistant." />
   <meta name="author" content="Satyanarayan Jewellers, Cuttack" />
   <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#090607" />
+  <meta name="theme-color" content="#F7F6F2" />
+  <script>try{if(localStorage.getItem('sj-customer-theme')==='dark')document.documentElement.classList.add('theme-dark')}catch{}</script>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -350,6 +351,153 @@
       .print-only{display:block!important}
       main{padding:0!important}
     }
+
+    /* Customer-facing visual refresh: warm ivory, ink and restrained heirloom gold. */
+    :root{color-scheme:light}
+    body{background:#F7F6F2!important;background-image:radial-gradient(ellipse 90% 420px at 50% 0%,rgba(190,158,93,0.10) 0%,rgba(247,246,242,0) 70%)!important;color:#282722!important}
+    ::selection{background:rgba(161,124,45,.2);color:#282722}
+    [class*="bg-slate-"]{background-color:#FFFFFF!important}
+    [class*="text-slate-"]{color:#55544E!important}
+    [class~="text-white"]{color:#282722!important}
+    [class*="border-slate-"]{border-color:#E5E1D7!important}
+    [class*="bg-amber-"]{background-color:#F3EBD8!important}
+    [class*="text-amber-"]{color:#85671F!important}
+    [class*="border-amber-"]{border-color:rgba(161,124,45,.30)!important}
+    [class*="bg-rose-"]{background-color:#FCE8E8!important}
+    [class*="text-rose-"]{color:#A33A42!important}
+    [class*="border-rose-"]{border-color:#F0C8CA!important}
+    [class*="bg-emerald-"]{background-color:#E7F3EB!important}
+    [class*="text-emerald-"]{color:#28734A!important}
+    [class*="border-emerald-"]{border-color:#C6E2CF!important}
+    #app-header{background:rgba(255,255,255,.96)!important;border-color:#E8E4DA!important;box-shadow:0 2px 12px rgba(40,39,34,.045)}
+    #desktop-nav-bar,#mobile-nav-bar,.app-nav-mobile{background:rgba(255,255,255,.97)!important;border-color:#E5E1D7!important}
+    .glass-card,.rate-tile,.jewel-card{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 8px 24px rgba(42,39,31,.055)!important;color:#282722}
+    .gold-gradient,.rate-tile-gold-hi{background:linear-gradient(145deg,#FFFEFB 0%,#F8F3E8 100%)!important;border-color:#D9C89E!important}
+    .silver-gradient,.rate-tile-silver-hi{background:linear-gradient(145deg,#FFFFFF 0%,#F4F5F3 100%)!important;border-color:#D9DED9!important}
+    .rate-tile-gold,.rate-tile-silver{border-color:#E7E2D8!important}
+    .shop-hero{background:linear-gradient(120deg,#FFFEFC 0%,#F5F0E4 100%)!important;border-color:#E5D7B7!important;box-shadow:0 12px 30px rgba(42,39,31,.06)!important}
+    .shop-hero-glow{background:radial-gradient(circle,rgba(190,158,93,.16) 0%,rgba(190,158,93,0) 68%)!important}
+    .shop-eyebrow,.shop-cat-tag{color:#85671F!important}
+    .shop-hero-title,.shop-gallery-title,.shop-name,.shop-empty h4{color:#282722!important}
+    .shop-hero-sub{color:#66645D!important}
+    .shop-admin-btn,.shop-cats .prod-cat-btn,.shop-search,.shop-sort{background:#FFFFFF!important;border-color:#E5E1D7!important;color:#55544E!important}
+    .shop-cats .prod-cat-btn:hover{color:#282722!important;border-color:#C9B27C!important}
+    .shop-cats .prod-cat-btn.is-active,.shop-btn-primary{background:linear-gradient(135deg,#B59550,#9A762E)!important;border-color:#9A762E!important;color:#FFFFFF!important}
+    .shop-btn-primary:hover{background:linear-gradient(135deg,#A9873F,#896722)!important}
+    .shop-btn-ghost{background:#FFFFFF!important;border-color:#D9C89E!important;color:#765B21!important}
+    .shop-btn-ghost:hover{background:#F8F3E8!important;border-color:#B59550!important}
+    .shop-trust-item{background:#F7F3E9!important;border-color:#E8DDC5!important;color:#765B21!important}
+    .shop-toolbar,.shop-contact,.shop-contact-strip{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 5px 18px rgba(42,39,31,.035)}
+    .shop-search input{color:#282722!important}.shop-search input::placeholder{color:#89877F!important}
+    .shop-search svg,.shop-results-count,.shop-price-now .shop-price-unit,.shop-price-note{color:#77756D!important}
+    .shop-results-count strong,.shop-clear-btn{color:#85671F!important}
+    .shop-card{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 5px 18px rgba(42,39,31,.045)}
+    .shop-card:hover{border-color:#C9B27C!important;box-shadow:0 12px 26px rgba(42,39,31,.09)!important}
+    .shop-card-media{background:#F1EFE9!important}
+    .shop-spec{background:#F3F2EE!important;color:#66645D!important}
+    .shop-price-now{color:#765B21!important}
+    .shop-price-request{color:#765B21!important;background:#F8F3E8!important;border-color:#DCCB9F!important}
+    .shop-quick-btn,.shop-contact-btn-wa{background:#E7F3EB!important;border-color:#C6E2CF!important;color:#28734A!important}
+    .shop-contact-btn{background:#F8F3E8!important;border-color:#E5D7B7!important;color:#765B21!important}
+    .shop-contact-btn-ghost{background:#FFFFFF!important;color:#66645D!important}
+    .shop-open-pill{background:#E7F3EB!important;border-color:#C6E2CF!important;color:#28734A!important}
+    .shop-open-pill.is-closed{background:#FCE8E8!important;border-color:#F0C8CA!important;color:#A33A42!important}
+    .jewel-media-frame,.jewel-thumb,.jewel-lightbox-stage{background:#F1EFE9!important}
+    .jewel-thumb{border-color:#E0DCD2!important}.jewel-thumb.is-active{border-color:#B59550!important}
+    .jewel-dropzone{background:#FBFAF7!important;border-color:#D9C89E!important}
+    .jewel-modal-backdrop{background:rgba(34,32,27,.58)!important}
+    .jewel-modal-card,.jewel-lightbox-card{background:#FFFFFF!important;border-color:#E5D7B7!important;color:#282722!important;box-shadow:0 24px 60px rgba(42,39,31,.2)!important}
+    .jewel-badge-overlay{background:rgba(40,39,34,.78)!important;color:#FFF!important}
+    .jewel-expand-btn{background:rgba(40,39,34,.72)!important;color:#FFF!important}
+    .admin-suite-tabs,.admin-subcard,.admin-line-item,.admin-order-item{background:#F8F7F3!important;border-color:#E5E1D7!important}
+    .admin-suite-tab{color:#55544E!important}.admin-suite-tab.is-active{background:#F3EBD8!important;border-color:#D9C89E!important;color:#765B21!important}
+    .admin-autoprice-bar{background:#F8F3E8!important;border-color:#DCCB9F!important;color:#765B21!important}
+    .shop-skeleton-media,.shop-skeleton-line,.skeleton{background-color:#EAE7DF!important}
+    .shop-card-media img,.jewel-media-frame img{background:#F1EFE9}
+    .center-rate-fab-idle{background:linear-gradient(160deg,#FFFFFF 0%,#F3F1EA 100%)!important;color:#765B21!important;border-color:#D9C89E!important;box-shadow:0 4px 12px rgba(42,39,31,.12),0 0 0 3px #F7F6F2!important}
+    :focus-visible{outline-color:#9A762E!important}
+    .customer-theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:2rem;padding:.4rem .65rem;border:1px solid #E5E1D7;border-radius:.6rem;background:#FFFFFF;color:#55544E;font-size:11px;font-weight:700;white-space:nowrap}
+    .customer-theme-toggle:hover{background:#F8F3E8;border-color:#D9C89E;color:#765B21}
+    .theme-toggle-icon{font-size:15px;line-height:1}
+
+    /* Optional customer dark theme, applied only when explicitly selected. */
+    html.theme-dark{color-scheme:dark}
+    html.theme-dark body{background:#070506!important;background-image:radial-gradient(ellipse 90% 420px at 50% 0%,rgba(74,18,32,.34) 0%,rgba(7,5,6,0) 70%)!important;color:#F7F3F4!important}
+    html.theme-dark [class*="bg-slate-"]{background-color:#130B0E!important}
+    html.theme-dark [class~="bg-slate-950"],html.theme-dark [class~="bg-slate-950/90"]{background-color:#070506!important}
+    html.theme-dark [class~="bg-slate-900/60"]{background-color:rgba(19,11,14,.6)!important}
+    html.theme-dark [class~="bg-slate-900/70"]{background-color:rgba(19,11,14,.7)!important}
+    html.theme-dark [class~="bg-slate-900/80"]{background-color:rgba(19,11,14,.8)!important}
+    html.theme-dark [class~="bg-slate-900/90"]{background-color:rgba(19,11,14,.9)!important}
+    html.theme-dark [class~="bg-slate-900/95"]{background-color:rgba(19,11,14,.95)!important}
+    html.theme-dark [class~="bg-slate-800"],html.theme-dark [class~="bg-slate-800/90"]{background-color:#24151A!important}
+    html.theme-dark [class~="bg-slate-700/60"]{background-color:rgba(58,35,42,.6)!important}
+    html.theme-dark [class~="bg-slate-400"]{background-color:#AD999E!important}
+    html.theme-dark [class~="bg-slate-400/15"]{background-color:rgba(173,153,158,.15)!important}
+    html.theme-dark [class~="bg-slate-200"]{background-color:#ECE5E7!important}
+    html.theme-dark [class*="text-slate-"]{color:#D6C9CC!important}
+    html.theme-dark [class~="text-slate-100"],html.theme-dark [class~="text-slate-200"]{color:#ECE5E7!important}
+    html.theme-dark [class~="text-slate-400"]{color:#AD999E!important}
+    html.theme-dark [class~="text-slate-500"]{color:#8F8083!important}
+    html.theme-dark [class~="text-slate-600"]{color:#918285!important}
+    html.theme-dark [class~="text-slate-950"]{color:#070506!important}
+    html.theme-dark [class~="text-white"]{color:#FFFFFF!important}
+    html.theme-dark [class*="border-slate-"]{border-color:#3A232A!important}
+    html.theme-dark [class*="bg-amber-"]{background-color:rgba(212,175,55,.15)!important}
+    html.theme-dark [class~="bg-amber-500"]{background-color:#D4AF37!important}
+    html.theme-dark [class~="bg-amber-400"]{background-color:#E5C55B!important}
+    html.theme-dark [class~="bg-amber-950/90"]{background-color:rgba(31,22,4,.9)!important}
+    html.theme-dark [class*="text-amber-"]{color:#F2DC88!important}
+    html.theme-dark [class~="text-amber-100"],html.theme-dark [class~="text-amber-200"]{color:#F9EBB8!important}
+    html.theme-dark [class~="text-amber-400"]{color:#E5C55B!important}
+    html.theme-dark [class~="text-amber-500"]{color:#D4AF37!important}
+    html.theme-dark [class*="border-amber-"]{border-color:rgba(212,175,55,.3)!important}
+    html.theme-dark [class*="bg-rose-"]{background-color:rgba(244,63,94,.15)!important}
+    html.theme-dark [class*="text-rose-"]{color:#FDA4AF!important}
+    html.theme-dark [class*="border-rose-"]{border-color:rgba(244,63,94,.35)!important}
+    html.theme-dark [class*="bg-emerald-"]{background-color:rgba(16,185,129,.15)!important}
+    html.theme-dark [class*="text-emerald-"]{color:#6EE7B7!important}
+    html.theme-dark [class*="border-emerald-"]{border-color:rgba(16,185,129,.3)!important}
+    html.theme-dark #app-header,html.theme-dark #desktop-nav-bar,html.theme-dark #mobile-nav-bar,html.theme-dark .app-nav-mobile{background:rgba(9,6,7,.96)!important;border-color:#24151A!important}
+    html.theme-dark .glass-card,html.theme-dark .rate-tile,html.theme-dark .jewel-card{background:linear-gradient(165deg,rgba(24,13,17,.96),rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.18)!important;box-shadow:0 10px 28px -16px rgba(0,0,0,.85)!important;color:#F7F3F4!important}
+    html.theme-dark .gold-gradient,html.theme-dark .rate-tile-gold-hi{background:linear-gradient(145deg,rgba(56,40,14,.52),rgba(38,14,20,.72) 52%,rgba(13,8,10,.99))!important;border-color:rgba(212,175,55,.28)!important}
+    html.theme-dark .silver-gradient,html.theme-dark .rate-tile-silver-hi{background:linear-gradient(145deg,rgba(46,42,46,.48),rgba(26,16,20,.72) 52%,rgba(13,8,10,.99))!important;border-color:rgba(214,201,204,.2)!important}
+    html.theme-dark .shop-hero{background:linear-gradient(152deg,rgba(58,32,16,.85),rgba(40,15,22,.92) 46%,rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.32)!important;box-shadow:0 18px 44px -26px rgba(0,0,0,.95)!important}
+    html.theme-dark .shop-eyebrow,html.theme-dark .shop-cat-tag{color:#E5C55B!important}
+    html.theme-dark .shop-hero-title,html.theme-dark .shop-gallery-title,html.theme-dark .shop-name,html.theme-dark .shop-empty h4{color:#FFF8E6!important}
+    html.theme-dark .shop-hero-sub{color:rgba(236,229,231,.72)!important}
+    html.theme-dark .shop-admin-btn,html.theme-dark .shop-cats .prod-cat-btn,html.theme-dark .shop-search,html.theme-dark .shop-sort{background:rgba(7,5,6,.85)!important;border-color:rgba(58,35,42,.95)!important;color:#C9BFC1!important}
+    html.theme-dark .shop-cats .prod-cat-btn.is-active{background:linear-gradient(135deg,#F2DC88,#D4AF37)!important;border-color:#E5C55B!important;color:#1A1005!important}
+    html.theme-dark .shop-btn-primary{background:linear-gradient(135deg,#F2DC88,#D4AF37)!important;border-color:transparent!important;color:#1A1005!important}
+    html.theme-dark .shop-btn-ghost{background:rgba(7,5,6,.6)!important;border-color:rgba(212,175,55,.35)!important;color:#F2DC88!important}
+    html.theme-dark .shop-trust-item{background:rgba(212,175,55,.1)!important;border-color:rgba(212,175,55,.25)!important;color:#F2DC88!important}
+    html.theme-dark .shop-toolbar,html.theme-dark .shop-contact,html.theme-dark .shop-contact-strip{background:linear-gradient(155deg,rgba(24,13,17,.96),rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.22)!important}
+    html.theme-dark .shop-search input{color:#F7F3F4!important}html.theme-dark .shop-search input::placeholder{color:#7E6F72!important}
+    html.theme-dark .shop-results-count,html.theme-dark .shop-price-now .shop-price-unit,html.theme-dark .shop-price-note{color:#8F8083!important}
+    html.theme-dark .shop-results-count strong,html.theme-dark .shop-clear-btn{color:#F2DC88!important}
+    html.theme-dark .shop-card{background:linear-gradient(172deg,rgba(26,15,19,.97),rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.16)!important;box-shadow:none!important}
+    html.theme-dark .shop-card-media,html.theme-dark .jewel-media-frame,html.theme-dark .jewel-thumb,html.theme-dark .jewel-lightbox-stage{background:#070506!important}
+    html.theme-dark .shop-spec{background:rgba(58,35,42,.55)!important;color:#C4B8BA!important}
+    html.theme-dark .shop-price-now{color:#F2DC88!important}
+    html.theme-dark .shop-price-request{color:#F9EBB8!important;background:rgba(212,175,55,.14)!important;border-color:rgba(212,175,55,.4)!important}
+    html.theme-dark .shop-quick-btn,html.theme-dark .shop-contact-btn-wa{background:rgba(16,185,129,.14)!important;border-color:rgba(16,185,129,.35)!important;color:#6EE7B7!important}
+    html.theme-dark .shop-contact-btn{background:rgba(212,175,55,.12)!important;border-color:rgba(212,175,55,.35)!important;color:#F9EBB8!important}
+    html.theme-dark .shop-contact-btn-ghost{background:transparent!important;color:#B9A9AC!important}
+    html.theme-dark .shop-open-pill{background:rgba(16,185,129,.14)!important;border-color:rgba(16,185,129,.35)!important;color:#6EE7B7!important}
+    html.theme-dark .shop-open-pill.is-closed{background:rgba(251,113,133,.14)!important;border-color:rgba(251,113,133,.35)!important;color:#FDA4AF!important}
+    html.theme-dark .jewel-dropzone{background:rgba(7,5,6,.55)!important;border-color:rgba(212,175,55,.35)!important}
+    html.theme-dark .jewel-modal-backdrop{background:rgba(4,2,3,.86)!important}
+    html.theme-dark .jewel-modal-card,html.theme-dark .jewel-lightbox-card{background:linear-gradient(165deg,#180D11,#0B0709)!important;border-color:rgba(212,175,55,.28)!important;color:#F7F3F4!important;box-shadow:0 24px 60px rgba(0,0,0,.85)!important}
+    html.theme-dark .jewel-badge-overlay{background:rgba(7,5,6,.78)!important;color:#F9EBB8!important}
+    html.theme-dark .jewel-expand-btn{background:rgba(7,5,6,.78)!important;color:#F7F3F4!important}
+    html.theme-dark .admin-suite-tabs,html.theme-dark .admin-subcard,html.theme-dark .admin-line-item,html.theme-dark .admin-order-item{background:rgba(12,7,9,.75)!important;border-color:rgba(58,35,42,.85)!important}
+    html.theme-dark .admin-suite-tab{color:#C4B8BA!important}html.theme-dark .admin-suite-tab.is-active{background:rgba(212,175,55,.18)!important;border-color:rgba(212,175,55,.42)!important;color:#F9EBB8!important}
+    html.theme-dark .admin-autoprice-bar{background:rgba(212,175,55,.08)!important;border-color:rgba(212,175,55,.35)!important;color:#F2DC88!important}
+    html.theme-dark .shop-skeleton-media,html.theme-dark .shop-skeleton-line,html.theme-dark .skeleton{background-color:rgba(58,35,42,.7)!important}
+    html.theme-dark .center-rate-fab-idle{background:linear-gradient(160deg,#24151A,#130B0E)!important;color:#D6C9CC!important;border-color:rgba(212,175,55,.28)!important;box-shadow:0 4px 12px -4px rgba(0,0,0,.7),0 0 0 3px #090607!important}
+    html.theme-dark .customer-theme-toggle{background:#130B0E!important;border-color:#3A232A!important;color:#ECE5E7!important}
+    html.theme-dark .customer-theme-toggle:hover{background:#24151A!important;border-color:rgba(212,175,55,.5)!important;color:#F2DC88!important}
+    html.theme-dark :focus-visible{outline-color:#E5C55B!important}
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
@@ -369,7 +517,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">Satyanarayan Jewellers</h1>
-            <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.36</span>
+            <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.37</span>
             <label class="sr-only" for="app-language">App language</label>
             <select id="app-language" class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none" title="App language" aria-label="App language">
               <option value="en">EN</option>
@@ -414,6 +562,9 @@
           </select>
         </div>
 
+        <button id="customer-theme-toggle" type="button" class="customer-theme-toggle" aria-label="Switch to dark theme" aria-pressed="false" title="Switch to dark theme">
+          <span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark</span>
+        </button>
         <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800" role="group" aria-label="Market mode">
           <button id="btn-mode-inr" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 bg-amber-500 text-slate-950 shadow">
             India (INR)
@@ -1019,7 +1170,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.36 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.37 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1085,7 +1236,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.36 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.37 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -1951,7 +2102,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.36</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.37</span>
     </div>
 
   </main>
@@ -1995,7 +2146,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.36 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.37 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2055,7 +2206,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.36 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.37 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2119,7 +2270,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.36 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.37 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2141,8 +2292,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.36';
-    const ADMIN_APP_VERSION = 'v1.0.36 Beta';
+    const APP_VERSION = 'v1.0.37';
+    const ADMIN_APP_VERSION = 'v1.0.37 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
@@ -10220,6 +10371,31 @@
     link.removeAttribute('target');
     link.removeAttribute('rel');
   }
+})();
+</script>
+<script>
+(() => {
+  const root = document.documentElement;
+  const button = document.getElementById('customer-theme-toggle');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const dark = () => root.classList.contains('theme-dark');
+  const paintToggle = () => {
+    if (!button) return;
+    const isDark = dark();
+    const target = isDark ? 'light' : 'dark';
+    button.setAttribute('aria-label', `Switch to ${target} theme`);
+    button.setAttribute('title', `Switch to ${target} theme`);
+    button.setAttribute('aria-pressed', String(isDark));
+    button.querySelector('.theme-toggle-icon').textContent = isDark ? '☀' : '☾';
+    button.querySelector('.theme-toggle-label').textContent = isDark ? 'Light' : 'Dark';
+    if (meta) meta.setAttribute('content', isDark ? '#090607' : '#F7F6F2');
+  };
+  paintToggle();
+  button?.addEventListener('click', () => {
+    root.classList.toggle('theme-dark');
+    try { localStorage.setItem('sj-customer-theme', dark() ? 'dark' : 'light'); } catch { /* Theme still works for this visit when storage is unavailable. */ }
+    paintToggle();
+  });
 })();
 </script>
 
