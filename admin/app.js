@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.34 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.35 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -62,14 +62,14 @@
   const USD_INR_MIN = 60;
   const USD_INR_MAX = 120;
   const USD_INR_MAX_MOVE_PCT = 0.02;
-  const FX_LIVE_REFRESH_MS = 1000;
+  const FX_LIVE_REFRESH_MS = 1;
   const FX_DAILY_REFRESH_MS = 15 * 60 * 1000;
   const FX_DAILY_HEDGE_MS = 700;
   // An FX quote is only labelled live while the provider's own published as-of is recent — the
   // `live: true` tier flag alone is not evidence (see fxFreshness in the Customer Desk).
   const FX_LIVE_MAX_AGE_MS = 10 * 60 * 1000;
   const BASIS_SYNC_MS = 30 * 1000; // Recalibrate crypto-perpetual WS basis against Swissquote/gold-api every 30s
-  const REST_FALLBACK_MS = 1000;
+  const REST_FALLBACK_MS = 1;
   const LIVE_TICK_FRESH_MS = 90 * 1000;
 
   const CITIES = {
@@ -2541,7 +2541,7 @@
       }
       const restAge = Date.now() - (state.live.lastRestSync || 0);
       // Use only actual spot quotes; no derivative tick can update the board.
-      const targetMs = !spotOpen ? 60000 : Math.min(60000, REST_FALLBACK_MS * Math.pow(2, Math.min(state.live.restFailStreak || 0, 5)));
+      const targetMs = !spotOpen ? 60000 : (state.live.restFailStreak ? Math.min(60000, 1000 * Math.pow(2, Math.min(state.live.restFailStreak, 5))) : REST_FALLBACK_MS);
       if (restAge >= targetMs) {
         syncMetalsRest(false);
       }

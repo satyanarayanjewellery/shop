@@ -43,10 +43,10 @@ test('news polling runs only on the visible news tab and backs off after failure
   assert.equal(timers.size, 0);
 });
 
-test('both desks use one-second metal and FX cadence and admin prevents overlapping metal polls', () => {
+test('both desks use one-millisecond target for metal and FX cadence and admin prevents overlapping metal polls', () => {
   for (const code of [html, admin]) {
-    assert.match(code, /const REST_FALLBACK_MS = 1000;/);
-    assert.match(code, /const FX_LIVE_REFRESH_MS = 1000;/);
+    assert.match(code, /const REST_FALLBACK_MS = 1;/);
+    assert.match(code, /const FX_LIVE_REFRESH_MS = 1;/);
   }
   assert.match(admin, /if \(metalsRestInFlight\) return;/);
   assert.match(admin, /finally\s*\{\s*metalsRestInFlight = false;/);
