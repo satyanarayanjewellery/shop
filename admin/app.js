@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.32 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.33 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -69,7 +69,7 @@
   // `live: true` tier flag alone is not evidence (see fxFreshness in the Customer Desk).
   const FX_LIVE_MAX_AGE_MS = 10 * 60 * 1000;
   const BASIS_SYNC_MS = 30 * 1000; // Recalibrate crypto-perpetual WS basis against Swissquote/gold-api every 30s
-  const REST_FALLBACK_MS = 5000;
+  const REST_FALLBACK_MS = 1000;
   const LIVE_TICK_FRESH_MS = 90 * 1000;
 
   const CITIES = {
@@ -2358,7 +2358,7 @@
     const now = Date.now();
     const hasRate = Number.isFinite(state.live.usdInr) && state.live.usdInr > 0;
     const age = now - state.live.lastFxSync;
-    if (!force && hasRate && now - state.live.lastFxAttempt < FX_LIVE_REFRESH_MS - 1000) {
+    if (!force && hasRate && now - state.live.lastFxAttempt < FX_LIVE_REFRESH_MS) {
       return state.live.usdInr;
     }
     state.live.lastFxAttempt = now;
@@ -2446,7 +2446,11 @@
     }, FX_LIVE_REFRESH_MS);
   }
 
+  let metalsRestInFlight = false;
   async function syncMetalsRest(isManual = false) {
+    if (metalsRestInFlight) return;
+    metalsRestInFlight = true;
+    try {
     let goldOk = false;
     let silverOk = false;
     const fxP = refreshLiveFx(isManual);
@@ -2499,6 +2503,9 @@
       ? 0
       : Math.min((state.live.restFailStreak || 0) + 1, 5);
     if (isManual) showToast('Live market feeds synced.', 'success');
+    } finally {
+      metalsRestInFlight = false;
+    }
   }
 
   function disconnectLiveWebSockets() {
@@ -2533,7 +2540,7 @@
       }
       const restAge = Date.now() - (state.live.lastRestSync || 0);
       // Use only actual spot quotes; no derivative tick can update the board.
-      const targetMs = !spotOpen ? 60000 : REST_FALLBACK_MS;
+      const targetMs = !spotOpen ? 60000 : Math.min(60000, REST_FALLBACK_MS * Math.pow(2, Math.min(state.live.restFailStreak || 0, 5)));
       if (restAge >= targetMs) {
         syncMetalsRest(false);
       }
