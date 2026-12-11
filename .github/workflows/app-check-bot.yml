@@ -16,7 +16,7 @@ on:
         required: true
         default: 'digest'
         type: choice
-        options: [digest, health]
+        options: [digest, health, debug]
 
 permissions: {}
 
@@ -55,6 +55,8 @@ jobs:
               await bot.reportRun({ github, context, core });
             } else if (context.eventName === 'workflow_dispatch' && context.payload.inputs?.mode === 'health') {
               await bot.runHealth({ github, context, core });
+            } else if (context.eventName === 'workflow_dispatch' && context.payload.inputs?.mode === 'debug') {
+              await bot.runDebug({ core });
             } else if (context.eventName === 'schedule' && context.payload.schedule !== '0 4 * * 1') {
               await bot.runHealth({ github, context, core });
             } else {
