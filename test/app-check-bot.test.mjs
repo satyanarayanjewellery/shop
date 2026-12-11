@@ -173,45 +173,38 @@ test('unrelated workflows are ignored and a read-only PR still gets a run summar
 
 // --- Advanced feature tests ---
 
-test('checkHealth: price feeds and live pages are checked independently', async () => {
+test('checkHealth: every ladder rung is probed independently', async () => {
   const provider = (url) => {
-    if (url.includes('gold-api.com/price/XAU')) return { ok: true, json: async () => ({ price: 2000 }) };
     if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
-    if (url.includes('frankfurter.dev')) return { ok: true, json: async () => ({ rates: { INR: 83 } }) };
-    return { ok: true };
+    return siteOk(url);
   };
-  const results = await checkHealth({ fetchImpl: async (url) => provider(url) });
+  const results = await checkHealth({ fetchImpl: async (url) => provider(url), confirm: false });
   const byId = Object.fromEntries(results.map((item) => [item.id, item]));
-  assert.equal(results.length, 5);
-  assert.ok(byId['gold-xau'].ok);
-  assert.match(byId['gold-xau'].detail, /^\d+ ms$/);
-  assert.ok(!byId['silver-xag'].ok, 'silver feed down must be reported');
-  assert.ok(byId['fx-usd-inr'].ok);
-  assert.ok(byId['site-customer'].ok, 'live pages count as healthy on HTTP 200');
-  assert.ok(byId['site-admin'].ok);
+  assert.equal(results.length, 16, '5 gold + 5 silver + 4 FX + 2 site rungs');
+  assert.ok(byId['gold/gold-api'].ok);
+  assert.match(byId['gold/gold-api'].detail, /^\d+ ms$/);
+  assert.ok(!byId['silver/gold-api'].ok, 'silver feed down must be reported');
+  // The board's primary feeds and live-FX tier must be probed, not just gold-api.
+  assert.ok(byId['gold/swissquote'].ok, 'Swissquote XAU is probed');
+  assert.ok(byId['silver/swissquote'].ok, 'Swissquote XAG is probed');
+  assert.ok(byId['fx/currency-converter'].ok, 'the apps live-FX primary is probed');
+  assert.ok(byId['fx/open-er-api'].ok, 'the apps live-FX tier is probed');
+  assert.ok(byId['fx/frankfurter'].ok);
+  assert.ok(byId['site-customer/page'].ok, 'live pages count as healthy on HTTP 200');
+  assert.ok(byId['site-admin/page'].ok);
 });
 
 test('checkHealth: unreachable and bad-shaped responses are degraded without throwing', async () => {
   const results = await checkHealth({
-    fetchImpl: async () => { throw new Error('network down'); }
+    fetchImpl: async () => { throw new Error('network down'); },
+    confirm: false
   });
-  assert.equal(results.length, 5);
+  assert.equal(results.length, 16);
   assert.ok(results.every((item) => !item.ok && item.detail === 'Unreachable / timeout'));
 });
 
-test('runHealth: degrades an issue on failure and closes it on recovery', async () => {
-  const feedJson = { price: 2000 };
-  const fxJson = { rates: { INR: 83 } };
-  const provider = (url) => {
-    if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
-    if (url.includes('gold-api.com/price/XAU')) return { ok: true, json: async () => feedJson };
-    if (url.includes('frankfurter.dev')) return { ok: true, json: async () => fxJson };
-    return { ok: true };
-  };
-  const run = { conclusion: 'success', event: 'schedule', repository: { id: 9 },
-    head_repository: { full_name: 'owner/shop' } };
-  const context = { serverUrl: 'https://github.com', repo: { owner: 'owner', repo: 'shop' },
-    payload: { workflow_run: run } };
+// Shared harness for runHealth tests: issue sync + run summary capture.
+function healthHarness() {
   const issueList = [];
   const output = { summaries: [], writes: [], issueWrites: [], requests: [], warnings: [] };
   const core = {
@@ -238,21 +231,76 @@ test('runHealth: degrades an issue on failure and closes it on recovery', async 
     }
   };
   const paginate = { iterator: async function* (method) { yield { data: issueList }; } };
-  const github = { rest, paginate };
-  await runHealth({ github, context, core, fetchImpl: async (url) => provider(url) });
-  assert.equal(output.issueWrites[0], 'create', 'first degraded run opens an issue');
-  assert.match(output.summaries[0], /\*\*Degraded:\*\* 1\/5 checks failing/);
+  const context = { serverUrl: 'https://github.com', repo: { owner: 'owner', repo: 'shop' },
+    payload: { workflow_run: { conclusion: 'success', event: 'schedule', repository: { id: 9 },
+      head_repository: { full_name: 'owner/shop' } } } };
+  return { github: { rest, paginate }, context, core, output };
+}
 
-  // Recovery run: same feed now healthy → issue gets closed.
-  const recoveryProvider = (url) => {
-    if (url.includes('gold-api.com/price/XAU')) return { ok: true, json: async () => ({ price: 2000 }) };
-    if (url.includes('gold-api.com/price/XAG')) return { ok: true, json: async () => ({ price: 25 }) };
-    if (url.includes('frankfurter.dev')) return { ok: true, json: async () => ({ rates: { INR: 83 } }) };
-    return { ok: true };
+// One response shape that satisfies every feed rung's validate() at once.
+const healthyFeed = { ok: true, json: async () => ({
+  price: 2000, rate: 83, rates: { INR: 83 },
+  data: { amount: '3700', rates: { INR: 83 }, 0: { bidPx: '3700' } },
+  result: { list: [{ bid1Price: '3700' }] },
+  0: { spreadProfilePrices: [{ bid: 3700 }] }
+}) };
+// Parsed-host equality, not substring matching: the CodeQL zips rule flags
+// bare-domain includes() as incomplete URL sanitization (rightly or not).
+const siteOk = (url) => (new URL(url).hostname === 'satyanarayanjewellery.github.io' ? { ok: true } : healthyFeed);
+
+test('runHealth: partial feed outage opens an issue with severity-accurate wording, recovery closes it', async () => {
+  const { github, context, core, output } = healthHarness();
+  const provider = (url) => {
+    if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
+    return siteOk(url);
   };
-  await runHealth({ github, context, core, fetchImpl: async (url) => recoveryProvider(url) });
+  await runHealth({ github, context, core, fetchImpl: async (url) => provider(url), recheckDelayMs: 0 });
+  assert.equal(output.issueWrites[0], 'create', 'first degraded run opens an issue');
+  assert.match(output.summaries[0], /\*\*Degraded:\*\* 1\/16 checks failing/);
+  // One dead silver rung while four others serve is NOT a full outage: the
+  // report must say live pricing continues instead of crying stale rates.
+  assert.match(output.summaries[0], /\| Silver spot ladder \| ⚠️ Serving \(4\/5 rungs up\) \|/);
+  assert.match(output.summaries[0], /other rungs still serve, so live pricing continues/);
+  assert.match(output.summaries[0], /gold-api XAG — HTTP 502 · still failing on recheck/);
+  assert.doesNotMatch(output.summaries[0], /stale\/cached rates/);
+
+  // Recovery run: every rung healthy → the issue gets closed.
+  await runHealth({ github, context, core, fetchImpl: async (url) => siteOk(url) });
   assert.ok(output.issueWrites.some((item) => item === 'close:7'));
-  assert.ok(output.summaries[output.summaries.length - 1].includes('**Healthy:** 5/5 checks passing'));
+  assert.ok(output.summaries[output.summaries.length - 1].includes('**Healthy:** 16/16 checks passing'));
+});
+
+test('runHealth: a transient failure that recovers on recheck never opens an issue', async () => {
+  const { github, context, core, output } = healthHarness();
+  let xauCalls = 0;
+  const provider = (url) => {
+    if (url.includes('gold-api.com/price/XAU')) {
+      xauCalls += 1;
+      return xauCalls === 1 ? { ok: false, status: 503 } : healthyFeed;
+    }
+    return siteOk(url);
+  };
+  await runHealth({ github, context, core, fetchImpl: async (url) => provider(url), recheckDelayMs: 0 });
+  assert.equal(xauCalls, 2, 'the failed rung is re-probed once before any alert');
+  assert.ok(!output.issueWrites.includes('create'), 'a flap must not open an issue');
+  assert.match(output.summaries[0], /\*\*Healthy:\*\* 16\/16 checks passing/);
+  assert.match(output.summaries[0], /recovered on recheck/, 'the flap is visible in the summary');
+});
+
+test('runHealth: a fully dead feed ladder reports stale board rates, not a vague outage', async () => {
+  const { github, context, core, output } = healthHarness();
+  const provider = (url) => {
+    if (url.includes('quotes/spot/XAU') || url.includes('price/XAU') || url.includes('XAU-USD/spot')
+      || url.includes('XAUUSDT') || url.includes('XAU-USDT')) return { ok: false, status: 503 };
+    return siteOk(url);
+  };
+  await runHealth({ github, context, core, fetchImpl: async (url) => provider(url), recheckDelayMs: 0 });
+  assert.equal(output.issueWrites[0], 'create');
+  assert.match(output.summaries[0], /\*\*Degraded:\*\* 5\/16 checks failing/);
+  assert.match(output.summaries[0], /\| Gold spot ladder \| ❌ Down \(0\/5\) \| board would show stale\/cached rates \|/);
+  assert.match(output.summaries[0], /Gold spot ladder is fully down — the board will show stale\/cached rates/);
+  assert.match(output.summaries[0], /Swissquote XAU\/USD/, 'the previously blind primary feed is named');
+  assert.doesNotMatch(output.summaries[0], /other rungs still serve/);
 });
 
 test('runDigest: counts passes/failures, lists PRs by number-only, snapshots health', async () => {
@@ -273,6 +321,7 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
       oldRun
     ];
     const secRuns = [ { conclusion: 'success', created_at: new Date(now.getTime() - 43200000).toISOString() } ];
+    const auditRuns = [ { conclusion: 'success', created_at: new Date(now.getTime() - 21600000).toISOString() } ];
     const prs = [ { number: 11, created_at: new Date(now.getTime() - 10 * 86400000).toISOString() },
       { number: 12, created_at: new Date(now.getTime() - 2 * 86400000).toISOString() } ];
 
@@ -286,7 +335,7 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     };
     const rest = {
       actions: { listWorkflowRunsForRepo: async ({ workflow_id }) =>
-        (workflow_id === 'ci.yml' ? ciRuns : secRuns) },
+        (workflow_id === 'ci.yml' ? ciRuns : workflow_id === 'security.yml' ? secRuns : auditRuns) },
       pulls: { list: async () => ({ data: prs }) },
       issues: {
         listForRepo: () => {}, create: async ({ title, body }) => {
@@ -302,7 +351,8 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     };
     const paginate = async (method, params) => {
       if (method === rest.actions.listWorkflowRunsForRepo) {
-        return params.workflow_id === 'ci.yml' ? ciRuns : secRuns;
+        return params.workflow_id === 'ci.yml' ? ciRuns
+          : params.workflow_id === 'security.yml' ? secRuns : auditRuns;
       }
       const result = await method(params);
       return Array.isArray(result) ? result : (result?.data ?? []);
@@ -310,25 +360,26 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     paginate.iterator = async function* (method) { yield { data: [] }; };
     const github = { rest, paginate };
     await runDigest({ github, context, core, fetchImpl: async (url) => {
-      if (url.includes('gold-api.com/price/XAU')) return { ok: true, json: async () => ({ price: 2000 }) };
       if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
-      if (url.includes('frankfurter.dev')) return { ok: true, json: async () => ({ rates: { INR: 83 } }) };
-      return { ok: true };
+      return siteOk(url);
     } });
 
     const [summary] = output.summaries;
     assert.match(summary, /Weekly Digest/);
     assert.match(summary, new RegExp(`Week of ${weekAgo} → ${now.toISOString().slice(0, 10)}`));
-    assert.match(summary, /CI \\| 2 \\| 1 \\| 1 \\|/);
-    assert.match(summary, /Security \\| 1 \\| 1 \\| 0 \\|/);
+    assert.ok(summary.includes('| CI | 2 | 1 | 1 |'), 'CI stats row');
+    assert.ok(summary.includes('| Security | 1 | 1 | 0 |'), 'Security stats row');
+    assert.ok(summary.includes('| Site audit | 1 | 1 | 0 |'), 'Site audit stats row');
     // PRs listed by number only — titles never leaked.
     assert.match(summary, /#11 \(10d old\)/);
     assert.match(summary, /#12 \(2d old\)/);
     assert.doesNotMatch(summary, /title|untrusted/);
     // Stale PR flagged (>7 days).
     assert.match(summary, /Stale.*#11/);
-    // Health snapshot flags the degraded feed.
-    assert.match(summary, /Silver spot \(XAG\).*HTTP 502/);
+    // Health snapshot flags the degraded feed with ladder context.
+    assert.match(summary, /Degraded: 1 of 16 checks failing/);
+    assert.match(summary, /Silver spot ladder — 4\/5 up/);
+    assert.match(summary, /gold-api XAG — HTTP 502/);
     assert.equal(output.issueWrites[0], 'create');
   } finally {
     globalThis.Date = OriginalDate;
@@ -366,4 +417,32 @@ test('runDigest: existing marker issue is updated, not duplicated', async () => 
   assert.ok(output.issueWrites.some((item) => item === 'update:8'));
   assert.ok(!output.issueWrites.some((item) => item === 'create'));
   assert.match(seeded.body, /Weekly Digest/);
+});
+
+test('site & asset audit bot: a failed audit gets job-level guidance and a PR comment', async () => {
+  const { output, report } = fixture({
+    event: { name: 'Site & Asset Audit Bot', path: '.github/workflows/site-audit-bot.yml', conclusion: 'failure' },
+    jobs: [{ name: 'Asset integrity & headless PWA audit', conclusion: 'failure' }]
+  });
+  await report();
+  assert.deepEqual(output.writes, ['create']);
+  assert.match(output.summaries[0], /\| Asset integrity & headless PWA audit \| Failed \|/);
+  assert.match(output.summaries[0], /node \.github\/scripts\/site-audit-bot\.mjs/, 'runbook tip is included');
+  assert.match(output.summaries[0], /SHELL precache in sw\.js/, 'points at the first fix place');
+});
+
+test('main failure marker: another workflow success must not close a different workflow alert', async () => {
+  const markerBody = '<!-- shop-app-check:main-failure -->\n## App Check Bot · CI\nFailure details';
+  const issueList = [{ number: 9, body: markerBody, user: { login: 'github-actions[bot]' } }];
+  // security.yml also runs on push: its green run must leave CI's red alert open.
+  const security = fixture({ event: { name: 'Security', path: '.github/workflows/security.yml',
+    event: 'push', conclusion: 'success' }, issueList });
+  await security.report();
+  assert.ok(!security.output.issueWrites.some((item) => item.startsWith('close')),
+    'Security success must not close CI\'s main-failure alert');
+  // CI's own success closes the alert it opened.
+  const ci = fixture({ event: { conclusion: 'success', event: 'push' }, issueList });
+  await ci.report();
+  assert.ok(ci.output.issueWrites.some((item) => item === 'close:9'),
+    'CI success closes CI\'s main-failure alert');
 });

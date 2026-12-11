@@ -27,6 +27,13 @@ const plans = {
       securityJob('OWASP ZAP baseline (live site)',
         'Open the existing zap-baseline-reports artifact for the customer and admin pages. Distinguish a deployment or scanner error from a reported warning.')
     ]
+  },
+  'Site & Asset Audit Bot': {
+    path: '.github/workflows/site-audit-bot.yml',
+    checks: [
+      { job: 'Asset integrity & headless PWA audit', label: 'Asset integrity & headless PWA audit',
+        tip: 'Run `node .github/scripts/site-audit-bot.mjs` with Node 22 (REQUIRE_BROWSER=1 needs Playwright). Fix the first missing asset it reports: every shipped page and script must be listed in the SHELL precache in sw.js or admin/sw.js, manifest icons must exist, and catalog/media files must be present.' }
+    ]
   }
 };
 
@@ -140,7 +147,8 @@ export async function reportRun({ github, context, core, apiKey = process.env.AP
       if (needsAttention(run.conclusion)) {
         await upsertMarkerIssue(github, repo, MAIN_FAILURE_MARKER, '🤖 App Check Bot — Main branch failure', report);
       } else if (run.conclusion === 'success') {
-        await closeMarkerIssue(github, repo, MAIN_FAILURE_MARKER, '✅ Main branch recovered — latest run passed. Closing this alert.');
+        await closeMarkerIssue(github, repo, MAIN_FAILURE_MARKER, '✅ Main branch recovered — latest run passed. Closing this alert.',
+          (existing) => existing.body?.includes(`## App Check Bot · ${run.name}`));
       }
     } catch (error) {
       if (error.status !== 403 && error.status !== 404) throw error;
@@ -155,47 +163,110 @@ const DIGEST_MARKER = '<!-- shop-app-check:digest -->';
 const HEALTH_MARKER = '<!-- shop-app-check:health -->';
 const MAIN_FAILURE_MARKER = '<!-- shop-app-check:main-failure -->';
 
-// Live price feeds + pages the shop depends on. Each check is isolated: one
-// dead feed must never mask the others, and no check may throw.
-const HEALTH_FEEDS = [
-  { id: 'gold-xau', label: 'Gold spot (XAU)', url: 'https://api.gold-api.com/price/XAU',
-    validate: (json) => typeof json?.price === 'number' && json.price > 0 },
-  { id: 'silver-xag', label: 'Silver spot (XAG)', url: 'https://api.gold-api.com/price/XAG',
-    validate: (json) => typeof json?.price === 'number' && json.price > 0 },
-  { id: 'fx-usd-inr', label: 'USD→INR (Frankfurter)', url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR',
-    validate: (json) => typeof json?.rates?.INR === 'number' && json.rates.INR > 0 },
-  { id: 'site-customer', label: 'Customer storefront (live)', url: 'https://satyanarayanjewellery.github.io/shop/', validate: null },
-  { id: 'site-admin', label: 'Admin desk (live)', url: 'https://satyanarayanjewellery.github.io/shop/admin/', validate: null }
+// Ladder mirrors the rate board's feed tiers in index.html: the board only goes
+// stale when EVERY rung of a feed ladder dies, so alert wording must match (a
+// single dead feed is "serving", not "down"). Sites have no ladder — any
+// failure means customers see a dead page.
+const HEALTH_LADDERS = [
+  { id: 'gold', label: 'Gold spot ladder', kind: 'feed', rungs: [
+    { id: 'swissquote', label: 'Swissquote XAU/USD',
+      url: 'https://api.swissquote.com/quotes/v1/quotes/spot/XAU/USD?fields=spreadProfilePrices',
+      validate: (json) => { const bid = json?.[0]?.spreadProfilePrices?.[0]?.bid; return typeof bid === 'number' && bid > 0; } },
+    { id: 'gold-api', label: 'gold-api XAU', url: 'https://api.gold-api.com/price/XAU',
+      validate: (json) => typeof json?.price === 'number' && json.price > 0 },
+    { id: 'coinbase', label: 'Coinbase XAU-USD', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot',
+      validate: (json) => Number(json?.data?.amount) > 0 },
+    { id: 'bybit', label: 'Bybit XAUUSDT',
+      url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT',
+      validate: (json) => Number(json?.result?.list?.[0]?.bid1Price) > 0 },
+    { id: 'okx', label: 'OKX XAU-USDT', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP',
+      validate: (json) => Number(json?.data?.[0]?.bidPx) > 0 },
+  ] },
+  { id: 'silver', label: 'Silver spot ladder', kind: 'feed', rungs: [
+    { id: 'swissquote', label: 'Swissquote XAG/USD',
+      url: 'https://api.swissquote.com/quotes/v1/quotes/spot/XAG/USD?fields=spreadProfilePrices',
+      validate: (json) => { const bid = json?.[0]?.spreadProfilePrices?.[0]?.bid; return typeof bid === 'number' && bid > 0; } },
+    { id: 'gold-api', label: 'gold-api XAG', url: 'https://api.gold-api.com/price/XAG',
+      validate: (json) => typeof json?.price === 'number' && json.price > 0 },
+    { id: 'coinbase', label: 'Coinbase XAG-USD', url: 'https://api.coinbase.com/v2/prices/XAG-USD/spot',
+      validate: (json) => Number(json?.data?.amount) > 0 },
+    { id: 'bybit', label: 'Bybit XAGUSDT',
+      url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAGUSDT',
+      validate: (json) => Number(json?.result?.list?.[0]?.bid1Price) > 0 },
+    { id: 'okx', label: 'OKX XAG-USDT', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP',
+      validate: (json) => Number(json?.data?.[0]?.bidPx) > 0 },
+  ] },
+  { id: 'fx', label: 'USD/INR FX ladder', kind: 'feed', rungs: [
+    { id: 'currency-converter', label: 'currency-converter.live', url: 'https://currency-converter.live/api/v1/rates/latest?base=USD',
+      validate: (json) => typeof json?.data?.rates?.INR === 'number' && json.data.rates.INR > 0 },
+    { id: 'fxapi', label: 'fxapi.app', url: 'https://api.fxapi.app/api/v1/latest?base=USD&symbols=INR',
+      validate: (json) => typeof json?.rate === 'number' && json.rate > 0 },
+    { id: 'open-er-api', label: 'open.er-api.com', url: 'https://open.er-api.com/v6/latest/USD',
+      validate: (json) => typeof json?.rates?.INR === 'number' && json.rates.INR > 0 },
+    { id: 'frankfurter', label: 'frankfurter.dev', url: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR',
+      validate: (json) => typeof json?.rates?.INR === 'number' && json.rates.INR > 0 },
+  ] },
+  { id: 'site-customer', label: 'Customer storefront (live)', kind: 'site', rungs: [
+    { id: 'page', label: 'Customer storefront (live)', url: 'https://satyanarayanjewellery.github.io/shop/', validate: null } ] },
+  { id: 'site-admin', label: 'Admin desk (live)', kind: 'site', rungs: [
+    { id: 'page', label: 'Admin desk (live)', url: 'https://satyanarayanjewellery.github.io/shop/admin/', validate: null } ] },
 ];
 
-export async function checkHealth({ fetchImpl = fetch } = {}) {
-  const results = [];
-  for (const feed of HEALTH_FEEDS) {
-    const started = Date.now();
-    try {
-      const res = await fetchImpl(feed.url, {
-        method: 'GET',
-        redirect: feed.validate ? 'error' : 'follow',
-        signal: AbortSignal.timeout(10000)
-      });
-      const ms = Date.now() - started;
-      if (!res.ok) {
-        results.push({ id: feed.id, label: feed.label, ok: false, detail: `HTTP ${res.status}`, ms });
-        continue;
-      }
-      if (feed.validate) {
-        const json = await res.json().catch(() => null);
-        if (!feed.validate(json)) {
-          results.push({ id: feed.id, label: feed.label, ok: false, detail: 'Unexpected response shape', ms });
-          continue;
-        }
-      }
-      results.push({ id: feed.id, label: feed.label, ok: true, detail: `${ms} ms`, ms });
-    } catch {
-      results.push({ id: feed.id, label: feed.label, ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started });
+const ladderLabel = (id) => HEALTH_LADDERS.find((ladder) => ladder.id === id)?.label ?? id;
+
+function ladderSummaries(results) {
+  return HEALTH_LADDERS.map((ladder) => {
+    const rungs = results.filter((item) => item.ladder === ladder.id);
+    const failing = rungs.filter((item) => !item.ok);
+    return { id: ladder.id, label: ladder.label, kind: ladder.kind, total: rungs.length, down: failing.length, failing };
+  });
+}
+
+// Probe one ladder rung. Each check is isolated: one dead feed must never mask
+// the others, and no check may throw. Feeds reject redirects so a dead endpoint
+// that 30x's to a marketing page still fails; sites follow redirects like a
+// browser does.
+async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+  const started = Date.now();
+  try {
+    const res = await fetchImpl(rung.url, {
+      method: 'GET',
+      redirect: rung.validate ? 'error' : 'follow',
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const ms = Date.now() - started;
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}`, ms };
+    if (rung.validate) {
+      const json = await res.json().catch(() => null);
+      if (!rung.validate(json)) return { ok: false, detail: 'Unexpected response shape', ms };
     }
+    return { ok: true, detail: `${ms} ms`, ms };
+  } catch {
+    return { ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started };
   }
-  return results;
+}
+
+// Probe every rung of every ladder in parallel (10 s cap each).
+// Flap protection: with confirm, any failing rung is re-probed once after a
+// short delay so one transient failure (a dropped packet, a cold CDN edge)
+// never opens an issue on its own. A rung that recovers reports ok with a
+// "· recovered on recheck" note; confirm:false skips the delay entirely.
+export async function checkHealth({ fetchImpl = fetch, confirm = true, recheckDelayMs = 30000 } = {}) {
+  const first = await Promise.all(HEALTH_LADDERS.flatMap((ladder) => ladder.rungs.map(async (rung) => {
+    const probe = await probeRung(rung, { fetchImpl });
+    return { id: `${ladder.id}/${rung.id}`, label: rung.label, ladder: ladder.id, ...probe };
+  })));
+  if (!confirm || first.every((item) => item.ok)) return first;
+  await new Promise((resolve) => setTimeout(resolve, recheckDelayMs));
+  const recheck = new Map(await Promise.all(first.filter((item) => !item.ok).map(async (item) => {
+    const rung = HEALTH_LADDERS.find((ladder) => ladder.id === item.ladder)
+      ?.rungs.find((rung) => `${item.ladder}/${rung.id}` === item.id);
+    const probe = await probeRung(rung, { fetchImpl });
+    return [item.id, probe.ok
+      ? { ...item, ok: true, detail: `${probe.detail} · recovered on recheck` }
+      : { ...item, detail: `${item.detail} · still failing on recheck` }];
+  })));
+  return first.map((item) => recheck.get(item.id) ?? item);
 }
 
 async function findMarkerIssue(github, repo, marker) {
@@ -217,26 +288,56 @@ async function upsertMarkerIssue(github, repo, marker, title, body) {
   return data;
 }
 
-async function closeMarkerIssue(github, repo, marker, note) {
+async function closeMarkerIssue(github, repo, marker, note, matches = () => true) {
   const existing = await findMarkerIssue(github, repo, marker);
   if (!existing) return null;
+  // A success must only close alerts this same workflow owns: Security runs on
+  // push too, so its green run must not close a still-failing CI alert.
+  if (!matches(existing)) return null;
   await github.rest.issues.createComment({ ...repo, issue_number: existing.number, body: note });
   await github.rest.issues.update({ ...repo, issue_number: existing.number, state: 'closed' });
   return existing;
 }
 
-export async function runHealth({ github, context, core, fetchImpl = fetch }) {
+export async function runHealth({ github, context, core, fetchImpl = fetch, recheckDelayMs = 30000 }) {
   const repo = context.repo;
-  const results = await checkHealth({ fetchImpl });
+  const results = await checkHealth({ fetchImpl, confirm: true, recheckDelayMs });
   const degraded = results.filter((item) => !item.ok);
+  const ladders = ladderSummaries(results);
   const lines = [
     '## App Check Bot · Health Check', '',
     degraded.length ? `**Degraded:** ${degraded.length}/${results.length} checks failing` : `**Healthy:** ${results.length}/${results.length} checks passing`, '',
-    '| Check | Result | Detail |', '| --- | --- | --- |',
-    ...results.map((item) => `| ${item.label} | ${item.ok ? '✅ Healthy' : '❌ Down'} | ${item.detail} |`)
+    '| Ladder | Status | Detail |', '| --- | --- | --- |',
+    ...ladders.map((ladder) => {
+      if (ladder.down === 0) return `| ${ladder.label} | ✅ Healthy (${ladder.total}/${ladder.total}) | |`;
+      const up = ladder.total - ladder.down;
+      const failing = ladder.failing.map((item) => `${item.label}: ${item.detail}`).join('; ');
+      if (ladder.kind === 'site') return `| ${ladder.label} | ❌ Down | ${failing} |`;
+      return up > 0
+        ? `| ${ladder.label} | ⚠️ Serving (${up}/${ladder.total} rungs up) | ${failing} |`
+        : `| ${ladder.label} | ❌ Down (0/${ladder.total}) | board would show stale/cached rates |`;
+    })
   ];
+  // A rung that failed once and passed on the in-run recheck is visible but
+  // must not read as an outage — it is why flap protection exists.
+  const recovered = results.filter((item) => item.ok && item.detail.includes('recovered on recheck'));
+  if (recovered.length) {
+    lines.push('', '### Transient — recovered on recheck', '',
+      ...recovered.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}`));
+  }
   if (degraded.length) {
-    lines.push('', '### Action', '', 'Price feeds or the live site need attention. Check the failing URLs above; if all price feeds are down, the board will show stale rates until a feed recovers.');
+    // Severity must match reality: a fully-dead feed ladder means stale board
+    // rates, a partially-dead one means other rungs still serve (the board the
+    // customer sees keeps updating) — say so instead of crying wolf.
+    const deadFeeds = ladders.filter((ladder) => ladder.kind === 'feed' && ladder.down === ladder.total);
+    const partial = ladders.filter((ladder) => ladder.down > 0 && ladder.down < ladder.total);
+    const deadSites = ladders.filter((ladder) => ladder.kind === 'site' && ladder.down === ladder.total);
+    lines.push('', '### Failing checks', '',
+      ...degraded.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}`),
+      '', '### Action', '');
+    if (deadFeeds.length) lines.push(`- 🔴 ${deadFeeds.map((ladder) => ladder.label).join(', ')} is fully down — the board will show stale/cached rates until a rung recovers.`);
+    if (partial.length) lines.push(`- ⚠️ Partial outage in ${partial.map((ladder) => ladder.label).join(', ')} — other rungs still serve, so live pricing continues, but a dead primary feed should still be fixed.`);
+    if (deadSites.length) lines.push(`- ❌ ${deadSites.map((ladder) => ladder.label).join(', ')} is unreachable — customers cannot load the live page.`);
   }
   const report = lines.join('\n');
   await core.summary.addRaw(report).write();
@@ -257,7 +358,7 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const stats = {};
-  for (const workflow of ['ci.yml', 'security.yml']) {
+  for (const workflow of ['ci.yml', 'security.yml', 'site-audit-bot.yml']) {
     const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { ...repo, workflow_id: workflow, per_page: 100 });
     const recent = runs.filter((item) => item.created_at >= weekAgo);
     stats[workflow] = {
@@ -275,21 +376,28 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
   // PR titles are untrusted input: list number + age only, never the title.
   const ageDays = (pr) => Math.floor((now - new Date(pr.created_at)) / 86400000);
   const stale = prs.filter((pr) => ageDays(pr) > 7);
-  const health = await checkHealth({ fetchImpl });
+  // confirm:false — the weekly digest reports the snapshot as-is; the 30 s
+  // recheck delay belongs to the on-demand health run only.
+  const health = await checkHealth({ fetchImpl, confirm: false });
   const healthDown = health.filter((item) => !item.ok);
+  const healthLadders = ladderSummaries(health);
   const lines = [
     '## App Check Bot · Weekly Digest', '',
     `Week of ${weekAgo} → ${now.toISOString().slice(0, 10)} · Version ${version}`, '',
-    '### CI & Security (last 7 days)', '',
+    '### CI, Security & site audit (last 7 days)', '',
     '| Workflow | Runs | Passed | Failed |', '| --- | --- | --- | --- |',
     `| CI | ${stats['ci.yml'].total} | ${stats['ci.yml'].passed} | ${stats['ci.yml'].failed} |`,
-    `| Security | ${stats['security.yml'].total} | ${stats['security.yml'].passed} | ${stats['security.yml'].failed} |`, '',
+    `| Security | ${stats['security.yml'].total} | ${stats['security.yml'].passed} | ${stats['security.yml'].failed} |`,
+    `| Site audit | ${stats['site-audit-bot.yml'].total} | ${stats['site-audit-bot.yml'].passed} | ${stats['site-audit-bot.yml'].failed} |`, '',
     '### Open pull requests', '',
     prs.length ? prs.map((pr) => `- #${pr.number} (${ageDays(pr)}d old)`).join('\n') : 'None open.', '',
     stale.length ? `⚠️ Stale (>7 days): ${stale.map((pr) => `#${pr.number}`).join(', ')}` : 'No stale PRs.', '',
     '### Health snapshot', '',
-    healthDown.length ? `❌ Degraded: ${healthDown.map((item) => item.label).join(', ')}` : '✅ All price feeds and live pages healthy.', '',
-    ...health.map((item) => `- ${item.ok ? '✅' : '❌'} ${item.label} — ${item.detail}`)
+    healthDown.length ? `❌ Degraded: ${healthDown.length} of ${health.length} checks failing` : '✅ All price feeds and live pages healthy.', '',
+    ...healthLadders.map((ladder) => ladder.down === 0
+      ? `- ✅ ${ladder.label} — ${ladder.total}/${ladder.total}`
+      : `- ❌ ${ladder.label} — ${ladder.total - ladder.down}/${ladder.total} up${ladder.kind === 'feed' && ladder.down === ladder.total ? ' (board would go stale)' : ''}`),
+    ...(healthDown.length ? ['', ...healthDown.map((item) => `- ❌ ${item.label} — ${item.detail}`)] : [])
   ];
   const report = lines.join('\n');
   await core.summary.addRaw(report).write();
