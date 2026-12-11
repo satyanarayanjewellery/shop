@@ -1118,6 +1118,7 @@ test('global spot feed list contains only intraday quote providers', async () =>
   const res = await api.fetchFromTiers(api.GOLD_TIERS);
   assert.equal(res.source, 'gold-api', 'the valid intraday quote provider should supply spot');
   assert.equal(res.val, 4100);
+  assert.ok(Number.isFinite(res.ms) && res.ms >= 0, 'the winning provider must report its round-trip in ms');
   // Tier 1 must be exchange spot/ticker mids only — the rung that hedges the physical feeds.
   const backupUrls = api.GOLD_TIERS[1].map((p) => p.url).join(' | ');
   assert.ok(/coinbase/.test(backupUrls) && /bybit/.test(backupUrls) && /okx/.test(backupUrls),
@@ -1173,6 +1174,9 @@ test('each metal paints on its own feed and FX hedges instead of blocking the bo
   assert.ok(/paintLiveSnapshot\('silver'\)/.test(sync), 'silver must paint as soon as its feed lands');
   assert.ok(!/const allOk =/.test(sync), 'no single all-or-nothing gate may hold the board back');
   assert.ok(sync.includes('if (goldOk || silverOk)'), 'one working metal must be enough to be live');
+  // The successful sync records its wall-clock duration for the footer/diagnostics readout.
+  assert.ok(sync.includes('state.live.lastFetchMs = elapsedMs'), 'sync must record the fetch duration');
+  assert.ok(sync.includes("recordVital('fetch', elapsedMs)"), 'sync must record the fetch duration in diagnostics');
   // A metal feed can fail without leaving the desk stuck on skeletons forever.
   assert.ok(sync.includes('scheduleRetrySync()'), 'a never-connected desk must retry on a timer');
   // Cold-load FX hedges the live tier against the daily ladder with an upgrade path.
@@ -1556,7 +1560,7 @@ test('collection omits the removed certification and pricing statements', async 
 });
 
 
-test('rates footer shows only sync time and ticks/s alongside GSTIN', async () => {
+test('rates footer shows sync time, fetch duration and ticks/s alongside GSTIN', async () => {
   const html = await loadHtml();
   const footer = html.slice(html.indexOf('      <footer class="text-[11px]'), html.indexOf('      </footer>') + '      </footer>'.length);
   assert.ok(footer.includes('id="footer-sync-meta"'));
@@ -1572,7 +1576,7 @@ test('rates footer shows only sync time and ticks/s alongside GSTIN', async () =
 
   let rendered = null;
   const state = {
-    live: { lastSync: null },
+    live: { lastSync: null, lastFetchMs: 0 },
     ws: { connected: false, ticksPerSec: 0 }
   };
   const el = { id: 'footer-sync-meta', textContent: '--:--:--.---' };
@@ -1590,22 +1594,27 @@ test('rates footer shows only sync time and ticks/s alongside GSTIN', async () =
   const sample = new Date(2026, 10, 27, 18, 45, 12, 34);
   assert.equal(ctx.formatFooterSyncMeta(sample, 0), '18:45:12.034');
   assert.equal(ctx.formatFooterSyncMeta(sample, 4), '18:45:12.034 · 4 ticks/s');
+  assert.equal(ctx.formatFooterSyncMeta(sample, 0, 412), '18:45:12.034 · 412 ms');
+  assert.equal(ctx.formatFooterSyncMeta(sample, 4, 412), '18:45:12.034 · 412 ms · 4 ticks/s');
+  assert.equal(ctx.formatFooterSyncMeta(sample, 0, 0), '18:45:12.034');
 
   // Offline / cached state keeps placeholder.
   ctx.renderFooterSyncMeta();
   assert.equal(rendered, '--:--:--.---');
 
-  // REST sync updates time without ticks when WS is disconnected.
+  // REST sync updates time, the measured fetch duration and (when connected) ticks/s.
   state.live.lastSync = sample;
+  state.live.lastFetchMs = 412;
   state.ws.ticksPerSec = 9;
   state.ws.connected = false;
   ctx.renderFooterSyncMeta();
-  assert.equal(rendered, '18:45:12.034');
+  assert.equal(rendered, '18:45:12.034 · 412 ms');
+  assert.equal(el.title, 'Live data fetch took 412 ms');
 
   // Connected WS appends ticks/s.
   state.ws.connected = true;
   ctx.renderFooterSyncMeta();
-  assert.equal(rendered, '18:45:12.034 · 9 ticks/s');
+  assert.equal(rendered, '18:45:12.034 · 412 ms · 9 ticks/s');
 
   // Wiring checks: REST sync, price render, WS close, and WS disconnect all refresh the footer readout.
   const syncBody = html.slice(html.indexOf('async function syncLiveAPIs('), html.indexOf('function scheduleRetrySync('));
