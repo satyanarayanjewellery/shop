@@ -747,17 +747,19 @@ test('Security 5: CodeQL clean-ups stay fixed (single-pass unescape, anchored ho
   assert.equal(isGoogleNewsUrl('javascript:alert(1)'), false);
   assert.ok(!html.includes("!/news\\.google\\.com/i.test(it.url)"), 'unanchored google-news regex must not return');
 
-  // --- The optional Gemini key is session-only and never written to localStorage ---------
-  assert.ok(html.includes('function readGeminiKey()'), 'readGeminiKey helper must exist');
-  assert.ok(html.includes('function writeGeminiKey(val)'), 'writeGeminiKey helper must exist');
+  // --- The optional Gemini key stays in memory; storage copies are scrubbed --------------
+  assert.ok(html.includes('function scrubStoredGeminiKey()'), 'scrubStoredGeminiKey helper must exist');
   assert.ok(!html.includes('lsSet(STORAGE_KEYS.geminiKey'), 'AI key must not be written through lsSet');
-  assert.ok(!html.includes('lsGet(STORAGE_KEYS.geminiKey'), 'AI key must not be read from localStorage');
-  const writeStart = html.indexOf('    function writeGeminiKey(val) {');
-  const writeEnd = html.indexOf('    const state = {', writeStart);
-  const writeSrc = html.slice(writeStart, writeEnd);
-  assert.ok(writeSrc.includes('sessionStorage.setItem'), 'AI key must persist in sessionStorage only');
-  assert.ok(writeSrc.includes('localStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'legacy clear-text copy must be scrubbed');
+  assert.ok(!html.includes('lsGet(STORAGE_KEYS.geminiKey'), 'AI key must not be read from storage');
+  assert.ok(!html.includes('sessionStorage.setItem(STORAGE_KEYS.geminiKey'), 'AI key must not be persisted to sessionStorage');
+  assert.ok(html.includes('apiKey: \'\','), 'the key must start empty rather than being rehydrated from storage');
+  const scrubStart = html.indexOf('    function scrubStoredGeminiKey() {');
+  const scrubEnd = html.indexOf('    const state = {', scrubStart);
+  const scrubSrc = html.slice(scrubStart, scrubEnd);
+  assert.ok(scrubSrc.includes('localStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'legacy clear-text copy must be scrubbed');
+  assert.ok(scrubSrc.includes('sessionStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'session slot must be scrubbed too');
+  assert.ok(html.includes('scrubStoredGeminiKey();\n      const keyDrawer'), 'the scrub must run at boot');
   // And the privacy page has to describe what actually happens now.
-  assert.match(legalHtml, /aurumai_gemini_api_key<\/code> \(session storage\)/);
-  assert.ok(legalHtml.includes('never written to disk'));
+  assert.match(legalHtml, /aurumai_gemini_api_key<\/code> \(in memory\)/);
+  assert.ok(legalHtml.includes('never written to storage'));
 });

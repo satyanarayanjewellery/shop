@@ -2138,7 +2138,7 @@
           <button id="btn-save-gemini-key" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs transition-colors duration-150">Save</button>
           <button id="btn-clear-gemini-key" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors duration-150">Clear</button>
         </div>
-        <p class="text-[10px] text-slate-400 mt-1.5">Works automatically without a key. Add a Gemini API key if you prefer direct Gemini responses. The key is kept for this browser session only.</p>
+        <p class="text-[10px] text-slate-400 mt-1.5">Works automatically without a key. Add a Gemini API key if you prefer direct Gemini responses. The key stays in this page only and is never saved.</p>
       </div>
 
       <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 chat-scroll text-sm"></div>
@@ -2768,25 +2768,12 @@
       try { localStorage.removeItem(key); } catch { /* ignore */ }
     }
 
-    // The optional Gemini key is a user secret: keep it in sessionStorage only (cleared when
-    // the tab closes) and scrub any legacy clear-text localStorage copy from older builds.
-    function readGeminiKey() {
-      try {
-        const legacy = localStorage.getItem(STORAGE_KEYS.geminiKey);
-        if (legacy) {
-          sessionStorage.setItem(STORAGE_KEYS.geminiKey, legacy);
-          localStorage.removeItem(STORAGE_KEYS.geminiKey);
-        }
-        return sessionStorage.getItem(STORAGE_KEYS.geminiKey) || '';
-      } catch { return ''; }
-    }
-    function writeGeminiKey(val) {
-      try {
-        if (val) sessionStorage.setItem(STORAGE_KEYS.geminiKey, val);
-        else sessionStorage.removeItem(STORAGE_KEYS.geminiKey);
-      } catch { /* storage may be blocked */ }
-      // Never leave a clear-text copy behind, even if an old build wrote one.
-      try { localStorage.removeItem(STORAGE_KEYS.geminiKey); } catch { /* ignore */ }
+    // The optional Gemini key is a user secret and is never persisted: it lives in
+    // state.ai.apiKey for the current page only. Older builds wrote a clear-text copy into
+    // localStorage; scrub that slot on boot so an existing device heals itself.
+    function scrubStoredGeminiKey() {
+      try { localStorage.removeItem(STORAGE_KEYS.geminiKey); } catch { /* storage may be blocked */ }
+      try { sessionStorage.removeItem(STORAGE_KEYS.geminiKey); } catch { /* storage may be blocked */ }
     }
 
     const state = {
@@ -2851,7 +2838,7 @@
       statutory: null, // validated overrides loaded from catalog/statutory-rates.json
       statutoryMeta: { loadedAt: 0, source: '', error: '' },
       ai: {
-        apiKey: readGeminiKey(),
+        apiKey: '',
         isTyping: false
       },
       news: {
@@ -10215,6 +10202,8 @@
         }
       });
 
+      // A key from an older build may still sit in storage; drop it and keep this page's key in memory.
+      scrubStoredGeminiKey();
       const keyDrawer = document.getElementById('ai-key-drawer');
       const keyInput = document.getElementById('input-gemini-key');
       if (keyInput && state.ai.apiKey) keyInput.value = state.ai.apiKey;
@@ -10223,7 +10212,7 @@
       document.getElementById('btn-save-gemini-key').addEventListener('click', () => {
         const val = keyInput ? keyInput.value.trim() : '';
         state.ai.apiKey = val;
-        writeGeminiKey(val);
+        scrubStoredGeminiKey();
         renderAgentStatusUI();
         if (keyDrawer) keyDrawer.classList.add('hidden');
         showToast(val ? 'Gemini API key saved.' : 'Using default keyless AI.', 'success');
@@ -10231,7 +10220,7 @@
 
       document.getElementById('btn-clear-gemini-key').addEventListener('click', () => {
         state.ai.apiKey = '';
-        writeGeminiKey('');
+        scrubStoredGeminiKey();
         if (keyInput) keyInput.value = '';
         renderAgentStatusUI();
         if (keyDrawer) keyDrawer.classList.add('hidden');

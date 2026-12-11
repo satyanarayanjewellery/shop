@@ -99,7 +99,7 @@
           <tr><td><code>satyanarayan-shop-wishlist-v1</code></td><td>Pieces you saved (wishlist)</td><td>Until cleared</td></tr>
           <tr><td><code>sj_lang_v1</code></td><td>Your language choice (English / Odia / Hindi)</td><td>Until cleared</td></tr>
           <tr><td><code>satyanarayan_client_errors_v1</code>, <code>satyanarayan_usage_v1</code></td><td>Local-only crash log and usage counters used by the showroom to fix faults</td><td>Ring buffer, last 50 entries</td></tr>
-          <tr><td><code>aurumai_gemini_api_key</code> (session storage)</td><td>Only if you paste your own Gemini key for Mintu</td><td>Until you close the tab or clear it — never written to disk</td></tr>
+          <tr><td><code>aurumai_gemini_api_key</code> (in memory)</td><td>Only if you paste your own Gemini key for Mintu</td><td>For this page only — never written to storage. An old saved copy is deleted on load.</td></tr>
           <tr><td><code>satyanarayan_catalog_db</code> (IndexedDB)</td><td>Showroom-side product drafts (admin device only)</td><td>Until cleared</td></tr>
         </tbody>
       </table>
