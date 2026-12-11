@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.33 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.34 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -2453,7 +2453,8 @@
     try {
     let goldOk = false;
     let silverOk = false;
-    const fxP = refreshLiveFx(isManual);
+    // FX has its own in-flight guard and heartbeat; don't block metal polling on it.
+    refreshLiveFx(isManual).catch(() => {});
     const goldPrev = state.live.lastLiveTs ? state.live.spotGold : null;
     const goldP = fetchFromTiers(GOLD_TIERS, (v) => acceptSpot(v, 'gold', goldPrev).ok)
       .then((res) => {
@@ -2497,7 +2498,7 @@
       }).catch(() => {
         state.live.wsBasisSilver = null;
       });
-    await Promise.allSettled([fxP, goldP, silverP]);
+    await Promise.allSettled([goldP, silverP]);
     state.live.lastRestSync = Date.now();
     state.live.restFailStreak = (goldOk || silverOk)
       ? 0

@@ -51,3 +51,34 @@ test('both desks use one-second metal and FX cadence and admin prevents overlapp
   assert.match(admin, /if \(metalsRestInFlight\) return;/);
   assert.match(admin, /finally\s*\{\s*metalsRestInFlight = false;/);
 });
+
+test('connected metal sync does not wait for slow FX, but initial sync does', async () => {
+  const start = html.indexOf('    async function settleMarketSync(');
+  const end = html.indexOf('    async function syncLiveAPIs(', start);
+  assert.ok(start >= 0 && end > start);
+  const context = vm.createContext({});
+  vm.runInContext(`${html.slice(start, end)}; globalThis.settle = settleMarketSync;`, context);
+  let finishFx;
+  const fx = new Promise(resolve => { finishFx = resolve; });
+  const connected = await context.settle(Promise.resolve(1), Promise.resolve(2), fx, false);
+  assert.equal(connected[0].value, 1);
+  assert.equal(connected[1].value, 2);
+  assert.equal(connected[2].status, 'pending');
+  let finished = false;
+  const initial = context.settle(Promise.resolve(1), Promise.resolve(2), fx, true).then(v => { finished = true; return v; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(finished, false);
+  finishFx(83);
+  assert.equal((await initial)[2].value, 83);
+  const rejected = await context.settle(Promise.resolve(1), Promise.resolve(2), Promise.reject(new Error('offline')), false);
+  assert.equal(rejected[2].status, 'pending');
+});
+
+test('metal polling subtracts request time and admin does not wait for FX', () => {
+  assert.match(html, /Math\.max\(0, target - elapsedMs\)/);
+  const start = admin.indexOf('  async function syncMetalsRest(');
+  const end = admin.indexOf('  function disconnectLiveWebSockets(', start);
+  const body = admin.slice(start, end);
+  assert.match(body, /refreshLiveFx\(isManual\)\.catch/);
+  assert.match(body, /Promise\.allSettled\(\[goldP, silverP\]\)/);
+});
