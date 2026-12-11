@@ -2,7 +2,7 @@ name: App Check Bot
 run-name: 'App Check Bot · ${{ github.event.workflow_run.name || github.event_name }}'
 on:
   workflow_run:
-    workflows: [CI, Security]
+    workflows: [CI, Security, Site & Asset Audit Bot]
     types: [completed]
   schedule:
     # Weekly digest: Monday 04:00 UTC (09:30 IST)
