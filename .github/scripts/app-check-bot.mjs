@@ -225,8 +225,9 @@ function ladderSummaries(results) {
 // Probe one ladder rung. Each check is isolated: one dead feed must never mask
 // the others, and no check may throw. Feeds reject redirects so a dead endpoint
 // that 30x's to a marketing page still fails; sites follow redirects like a
-// browser does.
-async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+// browser does. With debug, extra diagnostics (status code, body sample, raw
+// error) ride along for the debug fetcher — detail strings stay identical.
+async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000, debug = false } = {}) {
   const started = Date.now();
   try {
     const res = await fetchImpl(rung.url, {
@@ -235,15 +236,54 @@ async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000 } = {}) {
       signal: AbortSignal.timeout(timeoutMs)
     });
     const ms = Date.now() - started;
-    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}`, ms };
+    const status = res.status ?? 200; // a real Response always has status; test doubles may omit it
+    if (!res.ok) return { ok: false, detail: `HTTP ${status}`, ms, status };
     if (rung.validate) {
       const json = await res.json().catch(() => null);
-      if (!rung.validate(json)) return { ok: false, detail: 'Unexpected response shape', ms };
+      if (!rung.validate(json)) {
+        return { ok: false, detail: 'Unexpected response shape', ms, status,
+          sample: debug ? safeSample(json) : undefined };
+      }
+      return { ok: true, detail: `${ms} ms`, ms, status,
+        sample: debug ? safeSample(json) : undefined };
     }
-    return { ok: true, detail: `${ms} ms`, ms };
-  } catch {
-    return { ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started };
+    return { ok: true, detail: `${ms} ms`, ms, status };
+  } catch (error) {
+    return { ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started,
+      error: `${error?.name ?? 'Error'}: ${String(error?.message ?? error).slice(0, 160)}` };
   }
+}
+
+// One line of response body for the debug report — bounded and backtick-safe.
+const safeSample = (value) => JSON.stringify(value)?.slice(0, 160).replace(/`/g, "'");
+
+// Debug fetcher: manual, verbose probe of every rung for diagnosing a feed
+// (which URL, what status, how fast, what body, what error). Run summary only —
+// never opens or closes issues, and no flap recheck: you asked for the raw truth.
+export async function runDebug({ core, fetchImpl = fetch }) {
+  const started = Date.now();
+  const results = await Promise.all(HEALTH_LADDERS.flatMap((ladder) => ladder.rungs.map(async (rung) => {
+    const probe = await probeRung(rung, { fetchImpl, debug: true });
+    return { ladder: ladder.id, label: rung.label, url: rung.url, ...probe };
+  })));
+  const lines = [
+    '## App Check Bot · Debug fetch', '',
+    `Probed ${results.length} rungs in parallel in ${Date.now() - started} ms. Debug mode never opens or closes issues.`, ''
+  ];
+  for (const ladder of HEALTH_LADDERS) {
+    lines.push(`### ${ladder.label}`, '');
+    for (const rung of results.filter((item) => item.ladder === ladder.id)) {
+      const facts = [
+        rung.status ? `HTTP ${rung.status}` : null,
+        `${rung.ms} ms`,
+        rung.error ?? null,
+        rung.sample ? `body: \`${rung.sample}\`` : null
+      ].filter(Boolean);
+      lines.push(`- ${rung.ok ? '✅' : '❌'} ${rung.label} — ${facts.join(' · ')} — \`${rung.url}\``);
+    }
+    lines.push('');
+  }
+  await core.summary.addRaw(lines.join('\n')).write();
 }
 
 // Probe every rung of every ladder in parallel (10 s cap each).

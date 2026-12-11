@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reportRun, checkHealth, runHealth, runDigest } from '../.github/scripts/app-check-bot.mjs';
+import { reportRun, checkHealth, runHealth, runDigest, runDebug } from '../.github/scripts/app-check-bot.mjs';
 
 // Exercise the event-to-report flow without network access or credentials.
 function fixture({ event = {}, jobs = [], comments = [], issueList = [], pr = {}, apiKey = '', provider, commentError } = {}) {
@@ -445,4 +445,26 @@ test('main failure marker: another workflow success must not close a different w
   await ci.report();
   assert.ok(ci.output.issueWrites.some((item) => item === 'close:9'),
     'CI success closes CI\'s main-failure alert');
+});
+
+test('runDebug: verbose per-rung diagnostics, never touches issues', async () => {
+  const { github, context, core, output } = healthHarness();
+  const provider = (url) => {
+    if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
+    if (new URL(url).hostname === 'open.er-api.com') throw new Error('dns fail');
+    return siteOk(url);
+  };
+  await runDebug({ core, fetchImpl: async (url) => provider(url) });
+  const [summary] = output.summaries;
+  assert.match(summary, /## App Check Bot · Debug fetch/);
+  assert.match(summary, /Probed 16 rungs in parallel/);
+  // Healthy rung: status + latency + body sample + exact URL.
+  assert.match(summary, /Swissquote XAU\/USD — HTTP 200 · \d+ ms/);
+  assert.ok(summary.includes('api.swissquote.com/quotes/v1/quotes/spot/XAU/USD'), 'exact URL surfaced');
+  // Failing rung: HTTP status surfaced.
+  assert.match(summary, /gold-api XAG — HTTP 502/);
+  // Unreachable rung: raw error and URL surfaced for diagnosis.
+  assert.match(summary, /Error: dns fail/);
+  assert.ok(summary.includes('open.er-api.com/v6/latest/USD'), 'failing URL surfaced');
+  assert.equal(output.issueWrites.length, 0, 'debug must never create or close issues');
 });
