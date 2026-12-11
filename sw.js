@@ -1,7 +1,7 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v46';
+const CACHE = 'sj-price-desk-v47';
 const SHELL = [
   './index.html',
   './shop-config.js',
@@ -21,8 +21,9 @@ function isCacheable(res) {
 // Only a canonical, non-redirected HTML shell may replace the offline entry point.
 // Other same-origin pages (including uploaded media) must never become app HTML.
 function isShellNavigation(url, res) {
-  const shell = new URL('./index.html', self.location.href);
-  const root = new URL('./', self.location.href);
+  const base = self.location.href || self.location.origin;
+  const shell = new URL('./index.html', base);
+  const root = new URL('./', base);
   return (url.pathname === shell.pathname || url.pathname === root.pathname)
     && !url.search
     && isCacheable(res)
@@ -53,7 +54,12 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+  let url;
+  try {
+    url = new URL(req.url, self.location.href);
+  } catch {
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   // Never intercept the dedicated Admin PWA scope; admin/sw.js manages /admin/ independently.
@@ -128,23 +134,52 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Always try the network first for navigations so users get fresh HTML when online.
+  // Navigations: for the app shell, paint the cached copy immediately and refresh it in the
+  // background. Android's launch screen (drawn before any HTML arrives) stays up until first
+  // paint, so a navigation that waits on the network keeps it on screen for the whole round trip
+  // — slow on mobile data. Serving the precached shell makes that first paint local, and the
+  // network copy replaces it in the cache so the next launch opens the newest markup.
+  //
+  // Any other same-origin page navigation (legal.html, offline.html) is untouched: it goes to
+  // the network, falling back to the offline page when there is nothing to show.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then(res => {
+    const base = self.location.href || self.location.origin;
+    const shell = new URL('./index.html', base);
+    const root = new URL('./', base);
+    const isShellRequest = !url.search && (url.pathname === shell.pathname || url.pathname === root.pathname);
+
+    event.respondWith((async () => {
+      const cachedShell = isShellRequest ? await caches.match('./index.html').catch(() => null) : null;
+
+      if (!cachedShell) {
+        try {
+          const res = await fetch(req);
           if (isShellNavigation(url, res)) {
             const copy = res.clone();
             caches.open(CACHE).then(cache => cache.put('./index.html', copy)).catch(() => {});
             return res;
           }
           if (res.ok) return res;
-          return caches.match('./index.html').then(cached => cached || res);
+          const cached = await caches.match('./index.html').catch(() => null);
+          return cached || res;
+        } catch {
+          const cached = await caches.match('./index.html').catch(() => null);
+          const offline = cached || await caches.match('./offline.html').catch(() => null);
+          return offline || new Response('Offline', { status: 503 });
+        }
+      }
+
+      // The shell is already on disk: answer from it now, then store whatever the network returns.
+      fetch(req)
+        .then(res => {
+          if (!isShellNavigation(url, res)) return;
+          const copy = res.clone();
+          caches.open(CACHE).then(cache => cache.put('./index.html', copy)).catch(() => {});
         })
-        .catch(() => caches.match('./index.html')
-          .then(cached => cached || caches.match('./offline.html'))
-          .then(cached => cached || new Response('Offline', { status: 503 })))
-    );
+        .catch(() => {});
+
+      return cachedShell;
+    })());
     return;
   }
 

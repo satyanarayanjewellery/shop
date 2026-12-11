@@ -206,15 +206,19 @@ test('manifest and service worker are valid, referenced, and prevent cache poiso
   assert.equal(navRes.body, 'cached-shell');
   assert.equal(cacheStore.get('./index.html').body, 'cached-shell');
 
-  // 2. Navigation returning HTTP 200 same-origin updates the cache
+  // 2. Navigation returning HTTP 200 same-origin: the launch paints the cached shell at once and
+  //    the fresh markup replaces it in the cache for the next launch (no network round trip in
+  //    front of first paint, which is what keeps Android's launch screen up).
   nextFetchRes = { ok: true, status: 200, type: 'basic', body: 'fresh-shell', headers: { get: () => 'text/html' }, clone() { return { ...this }; } };
   listeners.fetch({
     request: { method: 'GET', mode: 'navigate', url: 'https://example.com/' },
     respondWith: (p) => { responded = p; }
   });
   const freshRes = await responded;
-  assert.equal(freshRes.body, 'fresh-shell');
-  assert.equal(cacheStore.get('./index.html').body, 'fresh-shell');
+  assert.equal(freshRes.body, 'cached-shell', 'first paint is served from cache');
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(cacheStore.get('./index.html').body, 'fresh-shell', 'fresh shell replaces the cached copy for the next launch');
 
   // 3. Statutory duty/GST is policy data: it must bypass stale-while-revalidate so a changed
   //    duty is never masked by a cached copy (which would misprice every rupee figure).
