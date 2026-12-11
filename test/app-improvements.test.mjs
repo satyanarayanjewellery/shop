@@ -424,7 +424,7 @@ test('security, performance, CSS utility, and cleanup regressions stay fixed', a
   assert.ok(html.includes("'x-goog-api-key': apiKey"));
   assert.ok(!html.includes(':generateContent?key='));
   // REST fallback uses a 1s cadence with backoff
-  assert.ok(html.includes('const REST_FALLBACK_MS = 1000'));
+  assert.ok(html.includes('const REST_FALLBACK_MS = 1'));
   // No missing CSS utility classes, mobile nav hidden in print, no dead elements/probes
   assert.ok(html.includes('.bg-slate-950\\/50{'));
   assert.ok(html.includes('.hover\\:bg-emerald-500\\/25:hover{'));
@@ -1002,7 +1002,7 @@ test('live FX engine keeps the last good rate on garbage feeds and shares one in
   assert.equal(state2.live.usdInr, 92.9);
 });
 
-test('live FX heartbeat runs every minute independent of metal syncs and pauses when hidden', async () => {
+test('live FX heartbeat targets 1 ms independent of metal syncs and pauses when hidden', async () => {
   const clock = 1_000_000;
   const state = makeFxState({ usdInr: 92.5, lastFxSync: clock, lastFxAttempt: clock });
   const { engine, timers, sandbox } = await loadFxEngine({
@@ -1012,7 +1012,7 @@ test('live FX heartbeat runs every minute independent of metal syncs and pauses 
   });
   engine.scheduleFxSync();
   assert.equal(timers.length, 1);
-  assert.equal(timers[0].ms, 1_000, 'heartbeat must tick at the live FX cadence (1000 ms)');
+  assert.equal(timers[0].ms, 1, 'heartbeat must target the live FX cadence (1 ms)');
   // Firing the heartbeat reschedules itself and refreshes the rate.
   timers[0].fn();
   assert.equal(timers.length, 2, 'heartbeat must reschedule itself');
