@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.35 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.36 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -16,6 +16,8 @@
   const STATUTORY_FETCH_PATH = '../catalog/statutory-rates.json';
 
   const ADMIN_GH_TOKEN_KEY = 'sj_product_admin_gh_token_v1';
+  const ADMIN_THEME_KEY = 'sj_admin_theme_v1';
+  const THEME_META_COLORS = { dark: '#0B0908', light: '#F6F1E7' };
   const ADMIN_VERIFIED_META_KEY = 'sj_admin_verified_meta_v1';
   const STORAGE_KEYS = {
     lastRates: 'satyanarayan_last_rates_v1',
@@ -2112,6 +2114,16 @@
       // Nav buttons are links in spirit: the current one is the only one in the tab order.
       if (btn.closest('nav')) btn.setAttribute('tabindex', active ? '0' : '-1');
     });
+    // Keep the URL in step with the visible view so the phone back chip, PWA shortcuts and a
+    // cold launch all land on the same section (hashchange drives switchView from here).
+    const hash = `#${viewName}`;
+    if (typeof location !== 'undefined' && location.hash !== hash && typeof history !== 'undefined' && history.replaceState) {
+      history.replaceState(null, '', hash);
+    }
+    // The phone shell has no tab bar; the back chip only matters outside the Desk home.
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('view-not-desk', viewName !== 'desk');
+    }
     if (viewName === 'exchanges') renderExchangeComparison();
     if (viewName === 'accuracy') {
       renderMarketAccuracy();
@@ -4064,6 +4076,70 @@
   }
 
   // =========================================================================
+  // COLOUR THEME (Studio Onyx / Showroom Ivory)
+  // =========================================================================
+  // The boot script in index.html paints the saved theme before first frame; this controller
+  // keeps the header toggle, the OS theme-colour chrome and localStorage in sync afterwards.
+  function currentTheme() {
+    if (typeof document === 'undefined') return 'dark';
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+
+  function applyTheme(theme, { persist = true } = {}) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', next);
+      const meta = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
+      if (meta && typeof meta.setAttribute === 'function' && THEME_META_COLORS[next]) {
+        meta.setAttribute('content', THEME_META_COLORS[next]);
+      }
+    }
+    if (persist) lsSet(ADMIN_THEME_KEY, next);
+    renderThemeToggle();
+    return next;
+  }
+
+  function renderThemeToggle() {
+    const dark = currentTheme() === 'dark';
+    const announce = (btn) => {
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', dark ? 'false' : 'true');
+      btn.setAttribute('aria-label', dark ? 'Switch to the bright showroom theme' : 'Switch to the dark onyx theme');
+      btn.title = dark ? 'Bright showroom theme' : 'Dark onyx theme';
+    };
+    // Header switch: sun while dark (tap for daylight), moon while light.
+    const btn = $('btn-theme-toggle');
+    if (btn) {
+      announce(btn);
+      const sun = btn.querySelector('.theme-icon-sun');
+      const moon = btn.querySelector('.theme-icon-moon');
+      if (sun) sun.classList.toggle('hidden', !dark);
+      if (moon) moon.classList.toggle('hidden', dark);
+      const label = $('theme-toggle-label');
+      if (label) label.textContent = dark ? 'Bright' : 'Dark';
+    }
+    // Sign-in gate switch: the header is not on screen yet, so it carries its own control.
+    const gateBtn = $('btn-theme-gate');
+    if (gateBtn) {
+      announce(gateBtn);
+      const gateLabel = $('theme-gate-label');
+      if (gateLabel) gateLabel.textContent = dark ? 'Bright theme' : 'Dark theme';
+    }
+  }
+
+  function toggleTheme() {
+    const next = applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    showToast(next === 'light' ? 'Bright showroom theme on.' : 'Dark onyx theme on.', 'info');
+  }
+
+  function initTheme() {
+    let saved = '';
+    try { saved = lsGet(ADMIN_THEME_KEY, ''); } catch { saved = ''; }
+    if (saved === 'light' || saved === 'dark') applyTheme(saved, { persist: false });
+    else renderThemeToggle();
+  }
+
+  // =========================================================================
   // PWA LIFECYCLE (INSTALL PROMPT, SW UPDATE & DIAGNOSTICS)
   // =========================================================================
   function isStandaloneMode() {
@@ -4109,7 +4185,7 @@
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     const swStatus = state.pwa.swReg
       ? (state.pwa.swReg.active ? 'Active (offline ready · scope /admin/)' : 'Installing…')
-      : ('serviceWorker' in navigator ? 'Not registered' : 'Unsupported');
+      : (navigator.serviceWorker ? 'Not registered' : 'Unsupported');
     set('diag-version', ADMIN_APP_VERSION);
     set('diag-sw', swStatus);
     set('diag-display', isStandaloneMode() ? 'Installed Standalone PWA' : 'Browser Tab');
@@ -4118,7 +4194,7 @@
   }
 
   function registerAdminServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
+    if (!navigator.serviceWorker) return;
     const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (!isSecure) return;
     const hadController = Boolean(navigator.serviceWorker.controller);
@@ -4146,6 +4222,9 @@
       });
       updateDiagnostics();
     }).catch(() => {});
+
+    // boot.js catches beforeinstallprompt before app.js runs; re-render the install buttons when it fires.
+    window.addEventListener('sj-admin-install-available', () => updateInstallUI());
 
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -4448,6 +4527,9 @@
       next.click();
     });
 
+    $('btn-theme-toggle')?.addEventListener('click', toggleTheme);
+
+    $('btn-theme-gate')?.addEventListener('click', toggleTheme);
     $('btn-lock-admin')?.addEventListener('click', () => { lockWorkspace(false); showToast('Admin Desk locked.', 'info'); });
     $('btn-sec-lock')?.addEventListener('click', () => { lockWorkspace(false); showToast('Admin Desk locked.', 'info'); });
     $('btn-sec-disconnect')?.addEventListener('click', () => {
@@ -5431,6 +5513,10 @@
       buildInventoryPrintHtml,
       whatsappShareHref,
       PROFILE_FIELD_LABELS,
+      currentTheme,
+      applyTheme,
+      ADMIN_THEME_KEY,
+      THEME_META_COLORS,
       state
     };
   }
@@ -5439,6 +5525,7 @@
     document.querySelectorAll('[data-admin-version]').forEach((el) => {
       el.textContent = ADMIN_APP_VERSION;
     });
+    initTheme();
     bindEvents();
     registerAdminServiceWorker();
     updateInstallUI();
