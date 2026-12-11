@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.30 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.31 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1540,6 +1540,7 @@
   function renderClientDiagnosticsCard() {
     const usageEl = $('diag-usage');
     const vitalsEl = $('diag-vitals');
+    const fetchEl = $('diag-fetch');
     const errorsEl = $('diag-client-errors');
     let usage = null;
     let errors = [];
@@ -1561,6 +1562,11 @@
       if (Number(vitals.lcp) > 0) parts.push(`LCP ${Math.round(Number(vitals.lcp))} ms`);
       if (Number(vitals.cls) > 0) parts.push(`CLS ${Number(vitals.cls).toFixed(3)}`);
       vitalsEl.textContent = parts.length ? parts.join(' · ') : '—';
+    }
+    if (fetchEl) {
+      // Last successful live REST sync, recorded by the customer desk in whole milliseconds.
+      const fetchMs = Number((usage && usage.vitals && usage.vitals.fetch) || 0);
+      fetchEl.textContent = Number.isFinite(fetchMs) && fetchMs > 0 ? `${Math.round(fetchMs)} ms` : '—';
     }
     if (errorsEl) {
       errorsEl.innerHTML = errors.length

@@ -424,7 +424,8 @@ test('backup restore validates GSTIN, orders and drafts before touching anything
 test('admin desk wires restore, audit, diagnostics, print and low-stock controls', () => {
   for (const id of ['inventory-health-card', 'inv-kpi-low', 'btn-print-inventory', 'btn-export-lowstock',
     'btn-import-backup', 'import-backup-input', 'btn-export-backup-here', 'audit-log-card',
-    'btn-export-audit', 'btn-clear-audit', 'shop-profile-card', 'client-diagnostics-card', 'diag-client-errors']) {
+    'btn-export-audit', 'btn-clear-audit', 'shop-profile-card', 'client-diagnostics-card',
+    'diag-client-errors', 'diag-vitals', 'diag-fetch']) {
     assert.ok(adminHtml.includes(`id="${id}"`), `admin markup is missing #${id}`);
   }
   for (const id of ['f-stock-qty', 'edit-stock-qty']) {
@@ -435,7 +436,8 @@ test('admin desk wires restore, audit, diagnostics, print and low-stock controls
   for (const marker of [
     'function computeInventoryHealth', 'function validateBackupPayload', 'function applyBackupImport',
     'function logAudit', 'function renderClientDiagnosticsCard', 'function bindAdminInsightEvents',
-    'bindAdminInsightEvents();', 'renderInventoryHealth();', 'renderAdminInsights();'
+    'bindAdminInsightEvents();', 'renderInventoryHealth();', 'renderAdminInsights();',
+    'vitals.fetch'
   ]) {
     assert.ok(adminJs.includes(marker), `admin/app.js is missing ${marker}`);
   }
