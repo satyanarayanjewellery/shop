@@ -28,4 +28,6 @@ jobs:
       - name: Run Site & Asset Audit Bot
         env:
           REQUIRE_BROWSER: '1'
-        run: node .github/scripts/site-audit-bot.mjs
+        # Chrome must inherit a valid session bus; /dev/null is not a D-Bus
+        # address and can leave startup waiting on desktop-service discovery.
+        run: dbus-run-session -- node .github/scripts/site-audit-bot.mjs

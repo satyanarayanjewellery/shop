@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,9 @@ import {
   extractGitleaksVersion,
   checkPinnedBinaryUpdates,
   startShopStaticServer,
-  runSiteAudit
+  runSiteAudit,
+  launchAuditChrome,
+  runBrowserAudit
 } from '../.github/scripts/site-audit-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,4 +103,82 @@ test('runSiteAudit renders clean Markdown summary', async () => {
   assert.equal(res.ok, true);
   assert.match(res.summaryMarkdown, /Local Asset & Link Integrity.*Passed/);
   assert.match(res.summaryMarkdown, /Pinned Tooling Check.*gitleaks/);
+});
+
+
+function fakeChrome(profileDir, options = {}) {
+  const child = new EventEmitter();
+  child.stderr = new EventEmitter();
+  let invocation;
+  const launched = launchAuditChrome('/fake/chrome', profileDir, {
+    ...options,
+    spawnImpl: (binary, args, opts) => {
+      invocation = { binary, args, opts };
+      return child;
+    }
+  });
+  return { ...launched, invocation };
+}
+
+test('Chrome launcher inherits the session bus and resolves fragmented DevTools stderr', async () => {
+  const env = { DBUS_SESSION_BUS_ADDRESS: 'unix:path=/tmp/test-bus', PATH: '/usr/bin' };
+  const { child, ready, invocation } = fakeChrome('/fake/profile', { env });
+  assert.deepEqual(invocation.opts.env, env);
+  assert.equal(env.DBUS_SESSION_BUS_ADDRESS, 'unix:path=/tmp/test-bus', 'caller environment untouched');
+  assert.ok(invocation.args.includes('--password-store=basic'));
+  assert.ok(invocation.args.includes('--disable-background-networking'));
+  assert.ok(invocation.args.includes('--user-data-dir=/fake/profile'));
+  child.stderr.emit('data', Buffer.from('D-Bus diagnostic\nDevTools listen'));
+  child.stderr.emit('data', Buffer.from('ing on ws://127.0.0.1:9222/devtools/browser/test\n'));
+  assert.equal(await ready, 'ws://127.0.0.1:9222/devtools/browser/test');
+  child.emit('exit', 0, null); // Late exit cannot change the settled readiness result.
+});
+
+test('Chrome launcher falls back to DevToolsActivePort without stderr announcement', async () => {
+  const profileDir = mkdtempSync(path.join(tmpdir(), 'shop-chrome-test-'));
+  try {
+    const { ready } = fakeChrome(profileDir);
+    writeFileSync(path.join(profileDir, 'DevToolsActivePort'), '0\ninvalid\n');
+    // Chrome may write the port file in stages; only complete valid data wins.
+    const writer = setTimeout(() => writeFileSync(path.join(profileDir, 'DevToolsActivePort'),
+      '9223\n/devtools/browser/from-file\n'), 200);
+    try {
+      assert.equal(await ready, 'ws://127.0.0.1:9223/devtools/browser/from-file');
+    } finally {
+      clearTimeout(writer);
+    }
+  } finally {
+    rmSync(profileDir, { recursive: true, force: true });
+  }
+});
+
+test('Chrome launcher rejects spawn failure, early exit, and startup timeout', async () => {
+  for (const failure of ['error', 'exit', 'timeout']) {
+    const profileDir = mkdtempSync(path.join(tmpdir(), 'shop-chrome-test-'));
+    try {
+      const { child, ready } = fakeChrome(profileDir, { startupTimeoutMs: 30 });
+      const rejection = assert.rejects(ready, failure === 'error' ? /Could not launch Chrome: missing binary/
+        : failure === 'exit' ? /Chrome exited prematurely \(SIGTERM\)/
+          : /Timed out waiting for headless Chrome DevTools after 30 ms/);
+      if (failure === 'error') child.emit('error', new Error('missing binary'));
+      if (failure === 'exit') child.emit('exit', null, 'SIGTERM');
+      await rejection;
+    } finally {
+      rmSync(profileDir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('Chrome startup diagnostics are bounded and required-browser failures stay fatal', async () => {
+  let captured;
+  const { child, ready } = fakeChrome('/fake/profile', { onStderr: (text) => { captured = text; } });
+  const rejection = assert.rejects(ready, /Chrome exited prematurely \(1\).*final diagnostic/);
+  child.stderr.emit('data', Buffer.from('x'.repeat(20000) + 'final diagnostic'));
+  child.emit('exit', 1, null);
+  await rejection;
+  assert.equal(captured.length, 8192);
+  await assert.rejects(runBrowserAudit(ROOT, { chromeBin: null, requireBrowser: true }), /Chrome binary not found/);
+  const workflow = readFileSync(path.join(ROOT, '.github/workflows/site-audit-bot.yml'), 'utf8');
+  assert.match(workflow, /REQUIRE_BROWSER: '1'/);
+  assert.match(workflow, /run: dbus-run-session -- node \.github\/scripts\/site-audit-bot\.mjs/);
 });

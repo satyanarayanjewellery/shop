@@ -325,6 +325,76 @@ async function createCdpClient(wsUrl) {
   return { send, on, close: () => { try { ws.close(); } catch {} } };
 }
 
+// Start Chrome with an isolated profile. In CI the workflow supplies a real
+// session bus via dbus-run-session; inherit it rather than replacing it with an
+// invalid address. Keep readiness bounded and report launch errors immediately.
+export function launchAuditChrome(chromeBin, profileDir, {
+  spawnImpl = spawn, env = process.env, startupTimeoutMs = 45000, onStderr = () => {}
+} = {}) {
+  const child = spawnImpl(chromeBin, [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-gpu',
+    '--disable-dev-shm-usage',
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-sync',
+    '--password-store=basic',
+    '--use-mock-keychain',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
+    '--disable-ipc-flooding-protection',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--mute-audio',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profileDir}`,
+    'about:blank'
+  ], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    detached: process.platform !== 'win32',
+    env: { ...env }
+  });
+  const ready = new Promise((resolve, reject) => {
+    let stderr = '';
+    let settled = false;
+    const done = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearInterval(portPoller);
+      fn(value);
+    };
+    const timer = setTimeout(() => {
+      done(reject, new Error(`Timed out waiting for headless Chrome DevTools after ${startupTimeoutMs} ms. stderr: ${stderr.slice(-400)}`));
+    }, startupTimeoutMs);
+    const portPoller = setInterval(() => {
+      try {
+        const [port, wsPath] = readFileSync(path.join(profileDir, 'DevToolsActivePort'), 'utf8').trim().split(/\r?\n/);
+        if (/^\d+$/.test(port) && Number(port) > 0 && Number(port) <= 65535 && wsPath?.startsWith('/devtools/browser/')) {
+          done(resolve, `ws://127.0.0.1:${port}${wsPath}`);
+        }
+      } catch { /* Chrome has not written its port file yet. */ }
+    }, 150);
+    child.stderr.on('data', (chunk) => {
+      stderr = (stderr + chunk.toString('utf8')).slice(-8192);
+      onStderr(stderr);
+      const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (match) done(resolve, match[1]);
+    });
+    child.once('error', (error) => {
+      done(reject, new Error(`Could not launch Chrome: ${error.message}`));
+    });
+    child.once('exit', (code, signal) => {
+      done(reject, new Error(`Chrome exited prematurely (${signal || code}). stderr: ${stderr.slice(-400)}`));
+    });
+  });
+  return { child, ready };
+}
+
 export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(), requireBrowser = false } = {}) {
   if (!chromeBin) {
     if (requireBrowser) {
@@ -343,58 +413,12 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
   let stderrBuf = '';
   try {
-    const devToolsPortPath = path.join(profileDir, 'DevToolsActivePort');
-    const wsUrl = await new Promise((resolve, reject) => {
-      child = spawn(chromeBin, [
-        '--headless=new',
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-gpu',
-        '--disable-dev-shm-usage',
-        '--disable-background-timer-throttling',
-        '--disable-renderer-backgrounding',
-        '--disable-backgrounding-occluded-windows',
-        '--disable-ipc-flooding-protection',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        '--mute-audio',
-        '--remote-debugging-port=0',
-        `--user-data-dir=${profileDir}`,
-        'about:blank'
-      ], {
-        stdio: ['ignore', 'ignore', 'pipe'],
-        detached: process.platform !== 'win32',
-        env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: '/dev/null' }
-      });
-
-      let settled = false;
-      const done = (fn, val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        clearInterval(portPoller);
-        fn(val);
-      };
-      const timer = setTimeout(() => {
-        done(reject, new Error(`Timed out waiting for headless Chrome DevTools. stderr: ${stderrBuf.slice(-400)}`));
-      }, 15000);
-      const portPoller = setInterval(() => {
-        if (!existsSync(devToolsPortPath)) return;
-        try {
-          const [port, wsPath] = readFileSync(devToolsPortPath, 'utf8').trim().split(/\r?\n/);
-          if (port && wsPath) done(resolve, `ws://127.0.0.1:${port}${wsPath}`);
-        } catch {}
-      }, 150);
-      child.stderr.on('data', (chunk) => {
-        stderrBuf += chunk.toString('utf8');
-        const match = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-        if (match) done(resolve, match[1]);
-      });
-      child.once('exit', (code) => {
-        done(reject, new Error(`Chrome exited prematurely (${code}). stderr: ${stderrBuf.slice(-400)}`));
-      });
+    mark('chrome-launch');
+    const launched = launchAuditChrome(chromeBin, profileDir, {
+      onStderr: (text) => { stderrBuf = text; }
     });
+    child = launched.child;
+    const wsUrl = await launched.ready;
     mark('chrome-ws-ready');
 
     cdp = await createCdpClient(wsUrl);
