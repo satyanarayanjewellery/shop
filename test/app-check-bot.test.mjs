@@ -244,7 +244,9 @@ const healthyFeed = { ok: true, json: async () => ({
   result: { list: [{ bid1Price: '3700' }] },
   0: { spreadProfilePrices: [{ bid: 3700 }] }
 }) };
-const siteOk = (url) => (url.includes('github.io') ? { ok: true } : healthyFeed);
+// Parsed-host equality, not substring matching: the CodeQL zips rule flags
+// bare-domain includes() as incomplete URL sanitization (rightly or not).
+const siteOk = (url) => (new URL(url).hostname === 'satyanarayanjewellery.github.io' ? { ok: true } : healthyFeed);
 
 test('runHealth: partial feed outage opens an issue with severity-accurate wording, recovery closes it', async () => {
   const { github, context, core, output } = healthHarness();
