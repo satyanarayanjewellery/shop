@@ -703,3 +703,63 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
   assert.match(adminSw, /url\.pathname\.endsWith\('\/shop-config\.js'\)/);
 });
 
+
+test('Security 5: CodeQL clean-ups stay fixed (single-pass unescape, anchored hosts, session-only AI key)', async () => {
+  const html = await readFile(indexHtmlUrl, 'utf8');
+  const legalHtml = await readFile(new URL('../legal.html', import.meta.url), 'utf8');
+
+  // --- stripHtmlText must unescape entities exactly once ----------------------------------
+  const stripStart = html.indexOf('    // Single-source entity table for one-pass unescaping of feed text.');
+  const stripEnd = html.indexOf('    function cleanNewsTitle(', stripStart);
+  assert.ok(stripStart >= 0 && stripEnd > stripStart, 'stripHtmlText + entity table must exist');
+  const stripHtmlText = vm.runInNewContext(`${html.slice(stripStart, stripEnd)}\nstripHtmlText`, { String });
+  // Chained replaces used to decode "&amp;lt;" into "<"; escaping must survive one pass only.
+  assert.equal(stripHtmlText('Tom &amp;lt; Jerry'), 'Tom &lt; Jerry');
+  assert.equal(stripHtmlText('&amp;amp;'), '&amp;');
+  assert.equal(stripHtmlText('&lt;b&gt;'), '<b>');
+  assert.equal(stripHtmlText('<b>Rate</b>&nbsp;today'), 'Rate today');
+  assert.equal(stripHtmlText('&quot;Gold&quot;'), '"Gold"');
+  // The chained pattern must not return.
+  assert.ok(!html.includes(".replace(/&amp;/g, '&')\n" + "        .replace(/&quot;/g"), 'chained entity replaces must not return');
+
+  // --- sanitizeImgUrl decodes the ampersand entity in one pass ----------------------------
+  const imgStart = html.indexOf('    function sanitizeImgUrl(url) {');
+  const imgEnd = html.indexOf('    function extractImgFromHtml(', imgStart);
+  assert.ok(imgStart >= 0 && imgEnd > imgStart);
+  const sanitizeImgUrl = vm.runInNewContext(`${html.slice(imgStart, imgEnd)}\nsanitizeImgUrl`, { String });
+  assert.equal(sanitizeImgUrl('https://cdn.example/a.jpg?x=1&amp;y=2'), 'https://cdn.example/a.jpg?x=1&y=2');
+  assert.equal(sanitizeImgUrl('https://cdn.example/a.jpg?x=1&#038;y=2'), 'https://cdn.example/a.jpg?x=1&y=2');
+  assert.ok(!html.includes(".replace(/&amp;/g, '&').replace(/&#038;/g, '&')"), 'chained ampersand decode must not return');
+
+  // --- Google News host test is host-anchored, not a substring match ---------------------
+  const hostStart = html.indexOf('    // Host-anchored check: only the real news.google.com origin');
+  const hostEnd = html.indexOf('    function sanitizeImgUrl(', hostStart);
+  assert.ok(hostStart >= 0 && hostEnd > hostStart, 'isGoogleNewsUrl must exist');
+  const isGoogleNewsUrl = vm.runInNewContext(`${html.slice(hostStart, hostEnd)}\nisGoogleNewsUrl`, {
+    URL,
+    window: { location: { href: 'https://satyanarayanjewellery.github.io/shop/' } }
+  });
+  assert.equal(isGoogleNewsUrl('https://news.google.com/rss/articles/abc'), true);
+  assert.equal(isGoogleNewsUrl('https://in.news.google.com/rss/articles/abc'), true);
+  // A query string that merely mentions the host must never be treated as Google News.
+  assert.equal(isGoogleNewsUrl('https://evil.example/?u=news.google.com'), false);
+  assert.equal(isGoogleNewsUrl('https://evilnews.google.com.example/x'), false);
+  assert.equal(isGoogleNewsUrl('javascript:alert(1)'), false);
+  assert.ok(!html.includes("!/news\\.google\\.com/i.test(it.url)"), 'unanchored google-news regex must not return');
+
+  // --- The optional Gemini key stays in memory; storage copies are scrubbed --------------
+  assert.ok(html.includes('function scrubStoredGeminiKey()'), 'scrubStoredGeminiKey helper must exist');
+  assert.ok(!html.includes('lsSet(STORAGE_KEYS.geminiKey'), 'AI key must not be written through lsSet');
+  assert.ok(!html.includes('lsGet(STORAGE_KEYS.geminiKey'), 'AI key must not be read from storage');
+  assert.ok(!html.includes('sessionStorage.setItem(STORAGE_KEYS.geminiKey'), 'AI key must not be persisted to sessionStorage');
+  assert.ok(html.includes('apiKey: \'\','), 'the key must start empty rather than being rehydrated from storage');
+  const scrubStart = html.indexOf('    function scrubStoredGeminiKey() {');
+  const scrubEnd = html.indexOf('    const state = {', scrubStart);
+  const scrubSrc = html.slice(scrubStart, scrubEnd);
+  assert.ok(scrubSrc.includes('localStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'legacy clear-text copy must be scrubbed');
+  assert.ok(scrubSrc.includes('sessionStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'session slot must be scrubbed too');
+  assert.ok(html.includes('scrubStoredGeminiKey();\n      const keyDrawer'), 'the scrub must run at boot');
+  // And the privacy page has to describe what actually happens now.
+  assert.match(legalHtml, /aurumai_gemini_api_key<\/code> \(in memory\)/);
+  assert.ok(legalHtml.includes('never written to storage'));
+});

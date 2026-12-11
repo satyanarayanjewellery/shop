@@ -31,7 +31,9 @@ function contrastRatio(fg, bg) {
   return (a + 0.05) / (b + 0.05);
 }
 
-const SURFACES = ['#070506', '#130B0E', '#24151A'];
+// Surfaces the customer desk's muted text sits on: the default professional palette
+// (paper + surfaces) and, further down, the optional night-desk theme.
+const LIGHT_SURFACES = ['#FFFFFF', '#F8FAFB', '#EEF3F6', '#F2F5F8'];
 
 // ---------- customer desk ----------
 
@@ -45,10 +47,16 @@ test('customer muted text tokens clear WCAG AA (4.5:1) on every surface they sit
   for (const [label, re] of Object.entries(tokens)) {
     const match = html.match(re);
     assert.ok(match, `${label} token must exist`);
-    for (const surface of SURFACES) {
+    for (const surface of LIGHT_SURFACES) {
       const ratio = contrastRatio(match[1], surface);
       assert.ok(ratio >= 4.5, `${label} ${match[1]} on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
     }
+  }
+  // The opt-in night desk must also keep its muted greys readable on its own surfaces.
+  const nightSurfaces = ['#151D25', '#1A232C', '#232E38', '#0D1319'];
+  for (const surface of nightSurfaces) {
+    const ratio = contrastRatio('#9AA7B3', surface);
+    assert.ok(ratio >= 4.5, `night-desk muted #9AA7B3 on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
   }
   // The old near-invisible values must not creep back.
   for (const retired of ['#6E5B60', '#9A8B8E']) {
