@@ -38,8 +38,10 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 ex-GST & incl. GST), USD/INR and global spot feeds with freshness labels, interactive
 charts, price calculator (percentage / per-gram / flat making charges), old gold &
 silver exchange estimator, GST bill estimates, jewellery catalogue, market news and
-the Mintu chat assistant. The rates footer also reports how long the last live REST
-sync took, in milliseconds. Fully installable and usable offline as a PWA.
+the Mintu chat assistant. The live board paints each metal the moment its own feed lands —
+a slow silver quote no longer holds the gold prices on skeletons; the waiting half shows ₹--
+and fills in as soon as that quote arrives. The rates footer also reports how long the last
+live REST sync took, in milliseconds. Fully installable and usable offline as a PWA.
 
 **Admin desk** — counter billing & GST bill slips, smart inventory with auto-pricing,
 order book with advance rate-locks, photo/video upload studio, exchange comparison
