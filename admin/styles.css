@@ -12,56 +12,56 @@
   color-scheme: dark;
 
   /* ---- Studio Onyx (default) ---------------------------------------- */
-  --bg: #0D1319;
-  --bg-bar: rgba(13, 19, 25, 0.92);
-  --surface: #151D25;
-  --surface-2: #1A232C;
-  --surface-3: #232E38;
-  --surface-inset: #0A1015;
-  --border: #303D4A;
-  --border-soft: rgba(96, 116, 134, 0.5);
-  --border-gold: rgba(143, 192, 234, 0.28);
-  --border-gold-strong: rgba(169, 205, 236, 0.55);
-  --gold: #8FC0EA;
-  --gold-hi: #A9CDEC;
-  --gold-soft: #D3E4F3;
-  --gold-cream: #EDF4FA;
-  --gold-ink: #0D1319;
-  --gold-wash: rgba(143, 192, 234, 0.12);
-  --gold-light: #D3E4F3; /* alias kept for the bill renderer */
-  --gold-label: #A9CDEC; /* small-caps labels: >= 9.8:1 on the darkest card */
-  --text: #E9EEF2;
-  --text-2: #C3CDD6;
-  --text-muted: #9AA7B3;
-  --text-dim: #8C9AA8; /* ≥ 4.5:1 on --bg/--surface/--surface-2/--surface-3 */
-  --green: #3ECF9A;
-  --green-soft: #8BE9C4;
-  --green-bg: rgba(62, 207, 154, 0.12);
-  --green-border: rgba(62, 207, 154, 0.34);
-  --red: #F97B8B;
-  --red-soft: #FDB3BC;
-  --red-bg: rgba(249, 123, 139, 0.12);
-  --red-border: rgba(249, 123, 139, 0.34);
-  --amber-bg: rgba(143, 192, 234, 0.12);
+  --bg: #070605;
+  --bg-bar: rgba(14, 12, 11, 0.92);
+  --surface: #0E0C0B;
+  --surface-2: #141110;
+  --surface-3: #1B1715;
+  --surface-inset: #080606;
+  --border: rgba(201, 162, 74, 0.30);
+  --border-soft: rgba(201, 162, 74, 0.16);
+  --border-gold: rgba(201, 162, 74, 0.34);
+  --border-gold-strong: rgba(224, 191, 113, 0.58);
+  --gold: #C9A24A;
+  --gold-hi: #E0BF71;
+  --gold-soft: #F0DCB0;
+  --gold-cream: #F8EFDA;
+  --gold-ink: #14100A;
+  --gold-wash: rgba(201, 162, 74, 0.10);
+  --gold-light: #F0DCB0; /* alias kept for the bill renderer */
+  --gold-label: #C9A24A; /* small-caps labels: >= 9.8:1 on the darkest card */
+  --text: #F5EFE3;
+  --text-2: #D9D0C2;
+  --text-muted: #A99E8C;
+  --text-dim: #94897B; /* ≥ 4.5:1 on --bg/--surface/--surface-2/--surface-3 */
+  --green: #7DBF93;
+  --green-soft: #A5D4B4;
+  --green-bg: rgba(125, 191, 147, 0.12);
+  --green-border: rgba(125, 191, 147, 0.34);
+  --red: #E08B7D;
+  --red-soft: #EFB3A8;
+  --red-bg: rgba(224, 139, 125, 0.12);
+  --red-border: rgba(224, 139, 125, 0.34);
+  --amber-bg: rgba(201, 162, 74, 0.11);
   --blue-bg: rgba(102, 176, 246, 0.12);
   --blue-border: rgba(102, 176, 246, 0.34);
-  --blue-soft: #9ECBF7;
+  --blue-soft: #A9CDEC; /* informational accent: kept cool so it never reads as champagne */
 
   /* Surfaces that need a gradient keep their stops in tokens too. */
-  --grad-page: radial-gradient(ellipse 92% 520px at 50% -80px, rgba(31, 78, 121, 0.30) 0%, rgba(13, 19, 25, 0) 70%),
-               linear-gradient(180deg, #101820 0%, #0D1319 55%, #0B1016 100%);
-  --grad-card: linear-gradient(168deg, rgba(26, 35, 44, 0.97) 0%, rgba(16, 23, 30, 0.99) 100%);
-  --grad-card-gold: linear-gradient(158deg, rgba(31, 66, 96, 0.55) 0%, rgba(22, 32, 42, 0.94) 48%, rgba(16, 23, 30, 0.99) 100%);
-  --grad-card-silver: linear-gradient(158deg, rgba(58, 72, 84, 0.55) 0%, rgba(26, 35, 44, 0.94) 48%, rgba(16, 23, 30, 0.99) 100%);
-  --grad-header: linear-gradient(180deg, rgba(16, 24, 32, 0.97) 0%, rgba(13, 19, 25, 0.90) 100%);
-  --grad-gold-btn: linear-gradient(160deg, #A9CDEC 0%, #8FC0EA 52%, #6FA6D6 100%);
-  --grad-rail: linear-gradient(160deg, rgba(38, 56, 74, 0.75) 0%, rgba(20, 29, 38, 0.96) 100%);
-  --shadow-card: 0 18px 40px -26px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(226, 240, 250, 0.05);
-  --shadow-raised: 0 26px 60px -24px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(226, 240, 250, 0.07);
-  --shadow-gold-btn: 0 10px 24px -12px rgba(143, 192, 234, 0.55), inset 0 1px 0 rgba(240, 248, 253, 0.55);
-  --glow-gold: 0 0 0 1px rgba(143, 192, 234, 0.22), 0 18px 46px -28px rgba(143, 192, 234, 0.5);
-  --scrim: rgba(5, 10, 14, 0.78);
-  --focus-ring: #A9CDEC;
+  --grad-page: radial-gradient(ellipse 92% 520px at 50% -80px, rgba(201, 162, 74, 0.16) 0%, rgba(7, 6, 5, 0) 70%),
+               linear-gradient(180deg, #100D0A 0%, #070605 55%, #050404 100%);
+  --grad-card: linear-gradient(168deg, rgba(20, 17, 16, 0.97) 0%, rgba(14, 12, 11, 0.99) 100%);
+  --grad-card-gold: linear-gradient(158deg, rgba(84, 66, 28, 0.50) 0%, rgba(28, 22, 18, 0.94) 48%, rgba(16, 13, 11, 0.99) 100%);
+  --grad-card-silver: linear-gradient(158deg, rgba(58, 56, 54, 0.55) 0%, rgba(28, 26, 24, 0.94) 48%, rgba(16, 14, 13, 0.99) 100%);
+  --grad-header: linear-gradient(180deg, rgba(16, 13, 11, 0.97) 0%, rgba(14, 12, 11, 0.90) 100%);
+  --grad-gold-btn: linear-gradient(160deg, #F0DCB0 0%, #D8B468 52%, #C9A24A 100%);
+  --grad-rail: linear-gradient(160deg, rgba(52, 44, 30, 0.75) 0%, rgba(20, 17, 14, 0.96) 100%);
+  --shadow-card: 0 18px 40px -26px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 246, 224, 0.05);
+  --shadow-raised: 0 26px 60px -24px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 246, 224, 0.07);
+  --shadow-gold-btn: 0 10px 24px -12px rgba(201, 162, 74, 0.60), inset 0 1px 0 rgba(255, 250, 235, 0.55);
+  --glow-gold: 0 0 0 1px rgba(201, 162, 74, 0.22), 0 18px 46px -28px rgba(201, 162, 74, 0.5);
+  --scrim: rgba(5, 4, 3, 0.78);
+  --focus-ring: #E0BF71;
 
   /* ---- Type --------------------------------------------------------- */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
@@ -96,55 +96,55 @@
 /* ---- Showroom Ivory (light) ---------------------------------------- */
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #F2F5F8;
-  --bg-bar: rgba(247, 249, 251, 0.92);
-  --surface: #FFFFFF;
-  --surface-2: #F8FAFB;
-  --surface-3: #EEF3F6;
-  --surface-inset: #FBFCFD;
-  --border: #DCE3E9;
-  --border-soft: rgba(163, 183, 198, 0.5);
-  --border-gold: rgba(31, 78, 121, 0.26);
-  --border-gold-strong: rgba(27, 68, 106, 0.5);
-  --gold: #1F4E79;
-  --gold-hi: #2E6AA0;
-  --gold-soft: #1B446A;
-  --gold-cream: #12314C;
-  --gold-ink: #FFFFFF;
-  --gold-wash: rgba(31, 78, 121, 0.08);
-  --gold-light: #1B446A;
-  --gold-label: #1A456E; /* small-caps labels: 5.3:1 on --surface-3, deeper elsewhere */
-  --text: #15202B;
-  --text-2: #3B4A57;
-  --text-muted: #52616E;
-  --text-dim: #5B6B78; /* ≥ 4.5:1 on every light surface incl. --surface-3 */
-  --green: #147A50;
+  --bg: #F5F1E8;
+  --bg-bar: rgba(250, 246, 238, 0.92);
+  --surface: #FFFDF8;
+  --surface-2: #FAF6EE;
+  --surface-3: #F0E9DB;
+  --surface-inset: #FDFBF6;
+  --border: #E2D7C2;
+  --border-soft: rgba(196, 178, 142, 0.5);
+  --border-gold: rgba(117, 90, 22, 0.30);
+  --border-gold-strong: rgba(107, 79, 16, 0.52);
+  --gold: #8A6A22;
+  --gold-hi: #6B4F10;
+  --gold-soft: #755A16;
+  --gold-cream: #4A3810;
+  --gold-ink: #FFFDF8;
+  --gold-wash: rgba(117, 90, 22, 0.08);
+  --gold-light: #755A16;
+  --gold-label: #6B4F10; /* small-caps labels: clear of 4.5:1 on --surface-3, deeper elsewhere */
+  --text: #1C1712;
+  --text-2: #3E362B;
+  --text-muted: #6B5D4B;
+  --text-dim: #6E5F46; /* ≥ 4.5:1 on every light surface incl. --surface-3 */
+  --green: #1E6A45;
   --green-soft: #0F6B45;
   --green-bg: rgba(20, 122, 80, 0.10);
   --green-border: rgba(20, 122, 80, 0.30);
-  --red: #B4233A;
+  --red: #9C3327;
   --red-soft: #9C1E33;
   --red-bg: rgba(180, 35, 58, 0.08);
   --red-border: rgba(180, 35, 58, 0.28);
-  --amber-bg: rgba(31, 78, 121, 0.09);
+  --amber-bg: rgba(117, 90, 22, 0.09);
   --blue-bg: rgba(29, 95, 168, 0.09);
   --blue-border: rgba(29, 95, 168, 0.28);
-  --blue-soft: #1D5FA8;
+  --blue-soft: #2C5F8A;
 
-  --grad-page: radial-gradient(ellipse 95% 480px at 50% -60px, rgba(31, 78, 121, 0.10) 0%, rgba(242, 245, 248, 0) 72%),
-               linear-gradient(180deg, #FBFCFD 0%, #F2F5F8 60%, #EDF1F5 100%);
-  --grad-card: linear-gradient(170deg, #FFFFFF 0%, #F8FAFB 100%);
-  --grad-card-gold: linear-gradient(158deg, #EAF1F7 0%, #F7FAFC 52%, #FFFFFF 100%);
-  --grad-card-silver: linear-gradient(158deg, #EEF2F5 0%, #F8FAFB 52%, #FFFFFF 100%);
-  --grad-header: linear-gradient(180deg, rgba(252, 253, 254, 0.97) 0%, rgba(246, 249, 251, 0.92) 100%);
-  --grad-gold-btn: linear-gradient(160deg, #2E6AA0 0%, #1F4E79 55%, #163A5A 100%);
-  --grad-rail: linear-gradient(160deg, #EEF3F7 0%, #F9FBFC 100%);
-  --shadow-card: 0 16px 34px -28px rgba(30, 48, 64, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  --shadow-raised: 0 26px 54px -30px rgba(30, 48, 64, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --shadow-gold-btn: 0 10px 22px -14px rgba(31, 78, 121, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  --glow-gold: 0 0 0 1px rgba(31, 78, 121, 0.16), 0 18px 40px -30px rgba(31, 78, 121, 0.45);
-  --scrim: rgba(21, 37, 52, 0.42);
-  --focus-ring: #1F4E79;
+  --grad-page: radial-gradient(ellipse 95% 480px at 50% -60px, rgba(117, 90, 22, 0.10) 0%, rgba(245, 241, 232, 0) 72%),
+               linear-gradient(180deg, #FCFAF5 0%, #F5F1E8 60%, #F0E9DB 100%);
+  --grad-card: linear-gradient(170deg, #FFFDF8 0%, #FAF6EE 100%);
+  --grad-card-gold: linear-gradient(158deg, #F7EFDC 0%, #FCF8EF 52%, #FFFDF8 100%);
+  --grad-card-silver: linear-gradient(158deg, #F2EEE6 0%, #FAF7F0 52%, #FFFDF8 100%);
+  --grad-header: linear-gradient(180deg, rgba(253, 250, 244, 0.97) 0%, rgba(250, 246, 238, 0.92) 100%);
+  --grad-gold-btn: linear-gradient(160deg, #8C6B22 0%, #755A16 55%, #5E4710 100%);
+  --grad-rail: linear-gradient(160deg, #F7F0E0 0%, #FCF9F2 100%);
+  --shadow-card: 0 16px 34px -28px rgba(70, 54, 30, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-raised: 0 26px 54px -30px rgba(70, 54, 30, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-gold-btn: 0 10px 22px -14px rgba(117, 90, 22, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --glow-gold: 0 0 0 1px rgba(117, 90, 22, 0.16), 0 18px 40px -30px rgba(117, 90, 22, 0.45);
+  --scrim: rgba(46, 36, 20, 0.42);
+  --focus-ring: #755A16;
 }
 
 *, *::before, *::after {
@@ -1500,10 +1500,10 @@ h2.view-heading, .view-heading .display {
 
 /* Printed matter stays on warm paper even in the dark theme. */
 .bill-preview-paper, .tag-preview-card {
-  background: #FFFFFF;
-  color: #15202B;
+  background: #FFFDF8;
+  color: #1C1712;
   border-radius: var(--radius-sm);
-  border: 1px solid #D9E2EA;
+  border: 1px solid #E2D7C2;
   padding: 1.05rem;
   font-size: var(--fs-xs);
   line-height: 1.5;
@@ -1515,7 +1515,7 @@ h2.view-heading, .view-heading .display {
   font-size: var(--fs-xs);
 }
 .bill-preview-paper th, .bill-preview-paper td {
-  border-bottom: 1px solid #E7EDF2;
+  border-bottom: 1px solid #ECE4D3;
   padding: 0.35rem 0.3rem;
   text-align: left;
 }
@@ -1523,9 +1523,9 @@ h2.view-heading, .view-heading .display {
   font-size: var(--fs-2xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #1F4E79;
-  border-top: 1px solid #B3CBE0;
-  border-bottom: 1.5px solid #B3CBE0;
+  color: #755A16;
+  border-top: 1px solid #D3BC8B;
+  border-bottom: 1.5px solid #D3BC8B;
 }
 
 /* Invoice anatomy: shop identity on the left, document meta on the right,
@@ -1535,7 +1535,7 @@ h2.view-heading, .view-heading .display {
   font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: #15202B;
+  color: #1C1712;
   margin: 0;
 }
 .bill-head {
@@ -1546,10 +1546,10 @@ h2.view-heading, .view-heading .display {
   flex-wrap: wrap;
   padding-bottom: 0.55rem;
   margin-bottom: 0.55rem;
-  border-bottom: 1px solid #E7EDF2;
+  border-bottom: 1px solid #ECE4D3;
 }
 .bill-meta { font-size: var(--fs-2xs); color: #6B5740; line-height: 1.5; margin-top: 0.15rem; }
-.bill-meta strong { color: #15202B; }
+.bill-meta strong { color: #1C1712; }
 .bill-totals { display: flex; flex-direction: column; gap: 0.18rem; margin-top: 0.35rem; }
 .bill-row {
   display: flex;
@@ -1557,17 +1557,17 @@ h2.view-heading, .view-heading .display {
   align-items: baseline;
   gap: 0.75rem;
   font-size: var(--fs-2xs);
-  color: #3B4A57;
+  color: #3E362B;
   padding: 0.12rem 0;
 }
-.bill-row strong { color: #15202B; font-weight: 650; }
+.bill-row strong { color: #1C1712; font-weight: 650; }
 .bill-row.is-grand {
   margin-top: 0.28rem;
   padding-top: 0.38rem;
-  border-top: 1.5px solid #B3CBE0;
+  border-top: 1.5px solid #D3BC8B;
   font-size: 0.8rem;
   font-weight: 800;
-  color: #15202B;
+  color: #1C1712;
 }
 
 .admin-footer {

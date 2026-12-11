@@ -140,25 +140,28 @@ test('WhatsApp channel link and its styling are preserved', async () => {
   assert.ok(html.includes('S.browser_fallback_url='));
 });
 
-test('customer theme toggle supports persistent light and dark modes', async () => {
+test('customer theme toggle switches between the obsidian and ivory rooms', async () => {
   const html = await loadHtml();
-  assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to dark theme"/);
+  assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to ivory theme"/);
   assert.match(html, /sj-customer-theme/);
-  assert.match(html, /root\.classList\.toggle\('theme-dark'\)/);
-  // The browser chrome colour follows the storefront tokens: daylight paper / night desk.
-  assert.match(html, /setAttribute\('content', isDark \? '#0D1319' : '#F2F5F8'\)/);
-  assert.match(html, /html\.theme-dark \.shop-hero/);
-  assert.match(html, /html\.theme-dark \.glass-card/);
-  // The default storefront is a light, professional palette; the dark desk is opt-in.
-  assert.match(html, /--sj-accent:#1F4E79/);
-  assert.match(html, /:root\{color-scheme:light;--sj-border:/);
-  assert.ok(!html.includes('--sj-accent:#D4AF37'), 'the gold accent must not return as the primary action colour');
+  assert.match(html, /root\.classList\.toggle\('theme-light'\)/);
+  // The browser chrome colour follows the room: obsidian graphite / ivory alabaster.
+  assert.match(html, /setAttribute\('content', inDaylight \? '#F5F1E8' : '#0E0C0B'\)/);
+  assert.match(html, /html\.theme-light \.shop-hero/);
+  assert.match(html, /html\.theme-light \.glass-card/);
+  // Obsidian & Champagne is the house theme: graphite surfaces, ivory ink, champagne accent.
+  assert.match(html, /:root\{\s*color-scheme:dark;\s*--sj-bg:#070605/);
+  assert.match(html, /--sj-accent:#C9A24A/);
+  assert.match(html, /--sj-ink:#F5EFE3/);
+  // The ivory salon carries the deeper bronze so label text still clears AA.
+  assert.match(html, /html\.theme-light\{[\s\S]{0,400}--sj-accent:#755A16/);
+  assert.ok(!html.includes('--sj-accent:#1F4E79'), 'the corporate navy accent must not return');
 });
 
 test('manifest and service worker are valid, referenced, and prevent cache poisoning', async () => {
   const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'Satyanarayan Jewellers — Live Gold & Silver Price Desk');
-  assert.equal(manifest.theme_color, '#F2F5F8');
+  assert.equal(manifest.theme_color, '#0E0C0B');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   assert.ok(manifest.icons.some(i => i.sizes === '192x192'));
   assert.ok(manifest.icons.some(i => i.sizes === '512x512'));

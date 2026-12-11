@@ -7,8 +7,8 @@
   "scope": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F2F5F8",
-  "theme_color": "#F2F5F8",
+  "background_color": "#0E0C0B",
+  "theme_color": "#0E0C0B",
   "categories": [
     "shopping",
     "finance",
