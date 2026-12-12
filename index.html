@@ -8,7 +8,7 @@
   <meta name="description" content="Satyanarayan Jewellers live gold & silver price desk for Cuttack — retail rates per gram and 10g for 999/995/916/750 purity, ex-GST and incl. 3% GST, plus charts, calculator and Mintu assistant." />
   <meta name="author" content="Satyanarayan Jewellers, Cuttack" />
   <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#090607" id="theme-color-meta" />
+  <meta name="theme-color" content="#300E21" id="theme-color-meta" />
   <script>try{if(localStorage.getItem('sj-customer-theme')!=='light')document.documentElement.classList.add('theme-dark')}catch{}</script>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -498,6 +498,97 @@
     html.theme-dark .customer-theme-toggle{background:#130B0E!important;border-color:#3A232A!important;color:#ECE5E7!important}
     html.theme-dark .customer-theme-toggle:hover{background:#24151A!important;border-color:rgba(212,175,55,.5)!important;color:#F2DC88!important}
     html.theme-dark :focus-visible{outline-color:#E5C55B!important}
+    /* Royal Ruby — storefront chrome and live bullion board */
+    @media screen {
+      :root {
+        --ruby-mast:linear-gradient(145deg,#590920,#8b1536);
+        --ruby-nav:#660d28; --ruby-track:#500a20; --ruby-gold:#f1cd83;
+        --ruby-page:#fff8eb; --ruby-card:#fffdfa; --ruby-outline:#d9c79d;
+        --ruby-title:#76102e; --ruby-ink:#2b1719; --ruby-muted:#6c584e;
+        --ruby-tile:#fffdf7; --ruby-line:#e2d7c1; --ruby-tag:#f7eedb; --ruby-tag-ink:#70491f;
+        --ruby-feature:#fff5df; --ruby-selected:#861433; --ruby-on-selected:#fff9eb;
+        --ruby-closed:#fbe8e6; --ruby-closed-ink:#90283d;
+      }
+      html.theme-dark {
+        --ruby-mast:linear-gradient(145deg,#300e21,#670e2a);
+        --ruby-nav:#301020; --ruby-track:#260e1d;
+        --ruby-page:#110e15; --ruby-card:#211c26; --ruby-outline:#493e49;
+        --ruby-title:#f6dca6; --ruby-ink:#fffbf6; --ruby-muted:#d5ccd8;
+        --ruby-tile:#18151e; --ruby-line:#3e3644; --ruby-tag:#302937; --ruby-tag-ink:#f3edf5;
+        --ruby-feature:#401929; --ruby-selected:#efcd88; --ruby-on-selected:#350e20;
+        --ruby-closed:#451e30; --ruby-closed-ink:#ffbec7;
+      }
+      html body:has(#view-rates:not(.hidden)){background:var(--ruby-page)!important}
+      html:root #app-header{background:var(--ruby-mast)!important;border-bottom:3px double var(--ruby-gold)!important;isolation:isolate}
+      .ruby-lace{position:absolute;inset:0;z-index:-1;opacity:.24;pointer-events:none}
+      #rates-header-bar{max-width:56rem;padding:16px 16px 13px;gap:12px}
+      #rates-header-bar :is(h1,p,select,button,svg,.ruby-status>span){color:#fff6e6!important}
+      .ruby-brand,.ruby-status,.ruby-controls{display:flex;align-items:center;gap:8px;width:100%}
+      .ruby-brand>div:first-child{border-radius:50%;width:clamp(40px,12vw,48px);height:auto;aspect-ratio:1;border-color:var(--ruby-gold)!important;box-shadow:none}
+      .ruby-brand h1{font:700 clamp(14px,4.55vw,22px)/1.25 Georgia,serif;letter-spacing:0}
+      #header-location-subtitle{font-size:11px;margin-top:3px}
+      #rates-header-bar :is(#app-language,.ruby-controls>div:first-child,#customer-theme-toggle,#header-market-pill){background:#28081629!important;border:1px solid #ffead44d!important;border-radius:11px;box-shadow:none}
+      #app-language{margin-left:auto;width:51px;padding:6px 3px 6px 8px;font-size:12px}
+      #rates-header-bar option{color:#321423!important;background:#fff9ea!important}
+      .ruby-status{flex-wrap:wrap;row-gap:4px}
+      #rates-header-bar .ruby-status>span{background:none!important;border:0;padding:0;font-size:clamp(10px,2.6vw,12px)}
+      .ruby-meta{display:flex;align-items:center;flex-basis:100%;gap:6px;color:#fff6e6;font-size:clamp(10px,2.6vw,12px)}
+      #rates-header-bar #customer-version-badge{margin-left:auto;color:var(--ruby-gold)!important;background:#260e1d55!important;border-color:#efcd8366!important}
+      #whatsapp-channel-link{background:#086442;color:white;border:1px solid #88e5b6;padding:5px 9px;gap:5px;font-size:11px;font-weight:600}
+      #whatsapp-channel-link:hover{background:#09764d}
+      #whatsapp-channel-link:focus-visible{outline:2px solid var(--ruby-gold);outline-offset:2px}
+      @media(max-width:350px){.ruby-meta{gap:4px}#whatsapp-channel-link{padding:5px 6px}}
+      #rates-header-bar #header-market-pill{border-radius:24px;padding:4px 10px;font-size:11px}
+      #header-market-pill[data-pill-state=closed]>span,#view-rates [data-badge-state=closed]>span{background:currentColor!important;width:5px;height:5px}
+      .ruby-controls{flex-wrap:wrap;row-gap:11px}
+      .ruby-controls>div:first-child{flex:1;min-height:34px}
+      #location-select,#customer-theme-toggle{font-size:12px;font-weight:700}
+      #customer-theme-toggle{padding:7px 12px;gap:3px;min-height:32px}
+      #rates-header-bar .ruby-controls>div[role=group]{width:100%;border-radius:30px;padding:3px;background:var(--ruby-track)!important;border-color:#efcd837a!important}
+      .ruby-controls [role=group] button{flex:1;border-radius:30px;font-weight:700;padding:7px 2px;font-size:12px;box-shadow:none}
+      #rates-header-bar button:is([aria-pressed=true][id^=btn-mode],.bg-amber-500){background:var(--ruby-gold)!important;color:#380f1c!important}
+      #rates-header-bar :is(button,select):hover{filter:brightness(1.2)}
+      #rates-header-bar :focus-visible{outline:2px solid var(--ruby-gold);outline-offset:2px}
+
+      #view-rates .glass-card{background:var(--ruby-card)!important;border-color:var(--ruby-outline)!important;color:var(--ruby-ink);box-shadow:0 6px 16px #4612210a!important}
+      #view-rates .glass-card h2{font:700 22px/1.2 Georgia,serif;color:var(--ruby-title)!important}
+      #view-rates h2+p{font-size:11px;color:var(--ruby-muted)!important;margin-top:1px}
+      #view-rates [data-badge-state=closed]{font-size:11px;padding:4px 10px;color:var(--ruby-closed-ink)!important;background:var(--ruby-closed)!important;border-color:var(--ruby-line)!important}
+      #inr-rates-section .glass-card>.mb-3{margin-bottom:9px}
+      #inr-rates-section .glass-card>.border-t{padding:0;border:0;margin-top:10px}
+      #inr-rates-section .mb-2{line-height:16px;margin-bottom:7px}
+      #inr-rates-section .mb-2>span:first-child{font:700 clamp(12px,3.5vw,16px)/16px Georgia,serif;color:var(--ruby-title)!important}
+      #inr-rates-section .mb-2>span:first-child::before{content:'◆';color:#b98a38;font-size:7px;vertical-align:2px;margin-right:6px}
+      #inr-rates-section [id$=oz-inr]{color:var(--ruby-muted)!important;font-weight:600}
+      #inr-rates-section .rate-tile{padding:8px 3px 5px;border-radius:10px;container-type:inline-size;background:var(--ruby-tile)!important;border-color:var(--ruby-line)!important;box-shadow:0 2px 6px #36142206!important}
+      #inr-rates-section .price-num{font-size:min(16.8cqi,18px);color:var(--ruby-ink)!important;line-height:20px}
+      #inr-rates-section .price-num+p{font-size:min(13.35cqi,13px);color:var(--ruby-muted)!important;line-height:16px;letter-spacing:-.02em}
+      #inr-rates-section .rate-tile>span{background:var(--ruby-tag)!important;color:var(--ruby-tag-ink)!important;border:none;border-radius:6px;font-size:clamp(10px,2.6vw,13px);line-height:14px;font-weight:700}
+      #inr-rates-section :is(.rate-tile-gold-hi,.rate-tile-silver-hi){background:var(--ruby-feature)!important;border-color:#c59b51!important}
+      #inr-rates-section :is(.rate-tile-gold-hi,.rate-tile-silver-hi)>span{background:var(--ruby-selected)!important;color:var(--ruby-on-selected)!important}
+
+      html:root :is(#desktop-nav-bar,#mobile-nav-bar){background:var(--ruby-nav)!important;border-color:#bd9356!important}
+      #mobile-nav-bar{border-top-width:2px}
+      #mobile-nav-grid{height:57px;padding:0}
+      #mobile-nav-grid button,#desktop-nav-bar button{background:transparent!important;color:#f6dfe2!important;border-color:transparent!important;gap:4px}
+      #mobile-nav-grid button[aria-current],#desktop-nav-bar button[aria-current]{color:var(--ruby-gold)!important;font-weight:bold}
+      #desktop-nav-bar button:is([aria-current],:hover){background:#ffffff14!important}
+      #mobile-nav-grid .nav-label{font-size:10.5px}
+      #mobile-nav-grid svg{width:18px;height:18px}
+      #mobile-nav-grid #mobile-rates-fab{width:44px;height:44px;border:3px solid var(--ruby-nav)!important;margin-top:-22px;box-shadow:none!important}
+      #mobile-nav-grid .center-rate-fab-active{background:var(--ruby-gold)!important;color:#410f1c!important}
+      @media(max-width:767px){
+        #app-header{position:relative}
+        #main-content:has(#view-rates:not(.hidden)){padding:14px 3.55vw 90px}
+        #inr-rates-section .grid{gap:1.3vw}
+      }
+      @media(min-width:768px){
+        #rates-header-bar{padding:18px 24px}
+        .ruby-brand{width:57%}.ruby-status{width:40%;justify-content:flex-end;text-align:right}
+        .ruby-controls [role=group]{max-width:50%}
+        #inr-rates-section .rate-tile{padding:12px}
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
@@ -509,40 +600,55 @@
 
   <!-- Top Navigation Bar -->
   <header id="app-header" class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090607]/98">
+    <svg class="ruby-lace" aria-hidden="true" width="100%" height="100%" fill="none" stroke="#efc679" stroke-width=".8">
+      <defs>
+        <g id="ruby-petal">
+          <path d="M16 0Q30 -17 47 0Q30 17 16 0M25 0Q31 -7 40 0Q31 7 25 0M48 0Q70 -22 91 0Q70 22 48 0M55 0Q68 -13 82 0Q68 13 55 0M61 0Q69 -7 77 0Q69 7 61 0M93 -18Q94 -5 106 0Q94 5 93 18"/>
+        </g>
+        <g id="ruby-quarter">
+          <use href="#ruby-petal"/><use href="#ruby-petal" transform="rotate(22.5)"/>
+          <use href="#ruby-petal" transform="rotate(45)"/><use href="#ruby-petal" transform="rotate(67.5)"/>
+        </g>
+        <g id="ruby-rosette">
+          <circle r="14"/><circle r="18"/><circle r="46"/><circle r="50"/><circle r="72"/><circle r="90"/><circle r="95"/>
+          <use href="#ruby-quarter"/><use href="#ruby-quarter" transform="rotate(90)"/>
+          <use href="#ruby-quarter" transform="rotate(180)"/><use href="#ruby-quarter" transform="rotate(270)"/>
+        </g>
+      </defs>
+      <use x="100%" y="16" href="#ruby-rosette" transform="translate(-6 0)"/>
+      <use x="-30" y="78%" href="#ruby-rosette" opacity=".64"/>
+    </svg>
     <div id="rates-header-bar" class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
+      <div class="ruby-brand">
         <div class="w-10 h-10 rounded-xl overflow-hidden bg-[#0A0A0A] border border-amber-400/40 shadow-lg shadow-amber-500/20 shrink-0 flex items-center justify-center">
           <img decoding="async" src="data:image/jpeg;base64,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" alt="Satyanarayan Jewellers Logo" class="w-full h-full object-cover" />
         </div>
         <div>
-          <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">Satyanarayan Jewellers</h1>
-            <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.43</span>
+            <p id="header-location-subtitle" class="text-xs text-slate-400">Cuttack, Odisha &middot; Connecting...</p>
+        </div>
             <label class="sr-only" for="app-language">App language</label>
             <select id="app-language" class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none" title="App language" aria-label="App language">
               <option value="en">EN</option>
               <option value="or">ଓଡ଼ିଆ</option>
               <option value="hi">हिन्दी</option>
             </select>
-            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25">
-              <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg> Live Bullion Agent
-            </span>
+      </div>
+      <div class="ruby-status">
             <span id="header-market-pill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
               <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Checking...
             </span>
-            <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow on WhatsApp" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 no-underline transition-colors duration-150 shrink-0">
-              <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
-            </a>
-          </div>
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-            <p id="header-location-subtitle" class="text-xs text-slate-400">Cuttack, Odisha &middot; Connecting...</p>
             <span id="header-live-datetime" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-200 bg-slate-900/90 border border-slate-700/90 rounded-md px-2 py-0.5 tabular-nums select-none">--</span>
-            <span class="inline-flex items-center text-[10px] sm:text-[11px] font-mono text-amber-300/85 bg-amber-500/10 border border-amber-500/20 rounded-md px-1.5 py-0.5 select-none">GSTIN: 21AFNPP7926E1ZC</span>
-          </div>
+        <div class="ruby-meta">
+          <span class="font-mono">GSTIN: 21AFNPP7926E1ZC</span>
+          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.44</span>
+          <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow our WhatsApp channel" class="inline-flex items-center rounded-full no-underline">
+            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
+            Channel
+          </a>
         </div>
       </div>
-
-      <div class="flex items-center flex-wrap gap-2">
+      <div class="ruby-controls">
         <div class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 border border-slate-700/90 hover:border-amber-500/50 transition-colors duration-150">
           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
           <label for="location-select" class="sr-only">Select City</label>
@@ -573,12 +679,6 @@
             Global Spot (USD)
           </button>
         </div>
-
-        <button id="btn-install-customer-pwa" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-semibold transition-colors duration-150">
-          Install App
-        </button>
-
-
       </div>
     </div>
     <!-- Desktop / Tablet Tab Bar (5 Tabs — Rates in Middle) -->
@@ -590,7 +690,7 @@
         <button data-app-view="news" type="button" class="app-nav-desktop flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-medium transition-colors duration-150 text-slate-400 hover:text-white border border-transparent hover:bg-slate-900/70">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg> <span data-i18n="nav-news">News</span>
         </button>
-        <button data-app-view="rates" type="button" class="app-nav-desktop flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-colors duration-150 bg-amber-500/15 text-amber-300 border border-amber-500/30">
+        <button data-app-view="rates" type="button" class="app-nav-desktop flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-colors duration-150 bg-amber-500/15 text-amber-300 border border-amber-500/30" aria-current="page">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg> <span data-i18n="nav-rates">Rates</span>
         </button>
         <button data-app-view="products" type="button" class="app-nav-desktop flex-1 inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-medium transition-colors duration-150 text-slate-400 hover:text-white border border-transparent hover:bg-slate-900/70">
@@ -1151,6 +1251,9 @@
       </a>
 
       <footer class="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1">
+        <button id="btn-install-customer-pwa" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-semibold transition-colors duration-150">
+          Install App
+        </button>
         <span id="footer-sync-meta" class="font-mono tabular-nums">--:--:--.---</span>
         <span class="text-amber-300/75 font-mono select-none">GSTIN: 21AFNPP7926E1ZC</span>
       </footer>
@@ -1170,7 +1273,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.43 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.44 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1236,7 +1339,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.43 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.44 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -2102,7 +2205,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.43</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.44</span>
     </div>
 
   </main>
@@ -2120,7 +2223,7 @@
         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
         <span class="nav-label text-[9px] font-medium" data-i18n="nav-news">News</span>
       </button>
-      <button data-app-view="rates" type="button" class="app-nav-mobile relative flex flex-col items-center justify-center gap-0.5 text-amber-400 transition-colors duration-150">
+      <button data-app-view="rates" type="button" class="app-nav-mobile relative flex flex-col items-center justify-center gap-0.5 text-amber-400 transition-colors duration-150" aria-current="page">
         <span id="mobile-rates-fab" class="center-rate-fab center-rate-fab-active -mt-3">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
         </span>
@@ -2146,7 +2249,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.43 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.44 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2206,7 +2309,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.43 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.44 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2270,7 +2373,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.43 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.44 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2292,8 +2395,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.43';
-    const ADMIN_APP_VERSION = 'v1.0.43 Beta';
+    const APP_VERSION = 'v1.0.44';
+    const ADMIN_APP_VERSION = 'v1.0.44 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
@@ -2844,7 +2947,6 @@
 
     const HEADER_DT_FORMATTER = new Intl.DateTimeFormat('en-IN', {
       timeZone: 'Asia/Kolkata',
-      weekday: 'short',
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -10419,7 +10521,7 @@
     button.setAttribute('aria-pressed', String(isDark));
     button.querySelector('.theme-toggle-icon').textContent = isDark ? '☀' : '☾';
     button.querySelector('.theme-toggle-label').textContent = isDark ? 'Light' : 'Dark';
-    if (meta) meta.setAttribute('content', isDark ? '#090607' : '#F7F6F2');
+    if (meta) meta.setAttribute('content', isDark ? '#300E21' : '#590920');
   };
   paintToggle();
   button?.addEventListener('click', () => {
