@@ -360,8 +360,8 @@
     [class*="text-slate-"]{color:#55544E!important}
     [class~="text-white"]{color:#282722!important}
     [class*="border-slate-"]{border-color:#E5E1D7!important}
-    [class*="bg-amber-"]{background-color:#F3EBD8!important}
-    [class*="text-amber-"]{color:#85671F!important}
+    :not(body)[class*="bg-amber-"]{background-color:#F3EBD8!important}
+    :not(body)[class*="text-amber-"]{color:#85671F!important}
     [class*="border-amber-"]{border-color:rgba(161,124,45,.30)!important}
     [class*="bg-rose-"]{background-color:#FCE8E8!important}
     [class*="text-rose-"]{color:#A33A42!important}
@@ -388,6 +388,11 @@
     .shop-btn-ghost:hover{background:#F8F3E8!important;border-color:#B59550!important}
     .shop-trust-item{background:#F7F3E9!important;border-color:#E8DDC5!important;color:#765B21!important}
     .shop-toolbar,.shop-contact,.shop-contact-strip{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 5px 18px rgba(42,39,31,.035)}
+    .shop-contact-title,.shop-contact-block p,.shop-hours dd{color:#282722}
+    .shop-contact-sub,.shop-hours dt,.shop-contact-strip-sub,.shop-contact-gstin,.shop-contact-privacy{color:#66645D}
+    .shop-contact-link,.shop-contact-strip-cta,.shop-contact-gstin a,.shop-contact-privacy a{color:#765B21}
+    .legal-links a{color:#6E6C63}
+    .legal-links a:hover,.legal-links a:focus-visible{color:#765B21}
     .shop-search input{color:#282722!important}.shop-search input::placeholder{color:#726F66!important}
     .shop-search svg,.shop-results-count,.shop-price-now .shop-price-unit,.shop-price-note{color:#6E6C63!important}
     .shop-results-count strong,.shop-clear-btn{color:#85671F!important}
@@ -412,8 +417,19 @@
     .admin-suite-tabs,.admin-subcard,.admin-line-item,.admin-order-item{background:#F8F7F3!important;border-color:#E5E1D7!important}
     .admin-suite-tab{color:#55544E!important}.admin-suite-tab.is-active{background:#F3EBD8!important;border-color:#D9C89E!important;color:#765B21!important}
     .admin-autoprice-bar{background:#F8F3E8!important;border-color:#DCCB9F!important;color:#765B21!important}
-    .shop-skeleton-media,.shop-skeleton-line,.skeleton{background-color:#EAE7DF!important}
+    .shop-skeleton-media,.shop-skeleton-line,.skeleton,.skeleton-gold,.skeleton-silver{background-color:#EAE7DF!important}
     .shop-card-media img,.jewel-media-frame img{background:#F1EFE9}
+    .news-card{background:#FFFFFF!important;border-color:#E7E2D8!important;color:#282722;box-shadow:0 5px 18px rgba(42,39,31,.045)}
+    .news-card:hover{border-color:#C9B27C!important}
+    .news-card .news-media{background:#F1EFE9!important;border-color:#E7E2D8!important}
+    .news-card .news-title{color:#282722!important}
+    .news-card .news-title:hover{color:#765B21!important}
+    .news-card .news-meta{color:#6E6C63!important}
+    .news-card .news-snippet{color:#55544E!important}
+    .news-card .news-read{color:#85671F!important}
+    .news-card .news-read:hover{color:#765B21!important}
+    .news-card .news-ask-mintu{background:#F8F3E8!important;border-color:#DCCB9F!important;color:#765B21!important}
+    .news-card .news-ask-mintu:hover{background:#F3EBD8!important}
     .center-rate-fab-idle{background:linear-gradient(160deg,#FFFFFF 0%,#F3F1EA 100%)!important;color:#765B21!important;border-color:#D9C89E!important;box-shadow:0 4px 12px rgba(42,39,31,.12),0 0 0 3px #F7F6F2!important}
     :focus-visible{outline-color:#9A762E!important}
     .customer-theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:2rem;padding:.4rem .65rem;border:1px solid #E5E1D7;border-radius:.6rem;background:#FFFFFF;color:#55544E;font-size:11px;font-weight:700;white-space:nowrap}
@@ -443,11 +459,11 @@
     html.theme-dark [class~="text-slate-950"]{color:#070506!important}
     html.theme-dark [class~="text-white"]{color:#FFFFFF!important}
     html.theme-dark [class*="border-slate-"]{border-color:#3A232A!important}
-    html.theme-dark [class*="bg-amber-"]{background-color:rgba(212,175,55,.15)!important}
+    html.theme-dark :not(body)[class*="bg-amber-"]{background-color:rgba(212,175,55,.15)!important}
     html.theme-dark [class~="bg-amber-500"]{background-color:#D4AF37!important}
     html.theme-dark [class~="bg-amber-400"]{background-color:#E5C55B!important}
     html.theme-dark [class~="bg-amber-950/90"]{background-color:rgba(31,22,4,.9)!important}
-    html.theme-dark [class*="text-amber-"]{color:#F2DC88!important}
+    html.theme-dark :not(body)[class*="text-amber-"]{color:#F2DC88!important}
     html.theme-dark [class~="text-amber-100"],html.theme-dark [class~="text-amber-200"]{color:#F9EBB8!important}
     html.theme-dark [class~="text-amber-400"]{color:#E5C55B!important}
     html.theme-dark [class~="text-amber-500"]{color:#D4AF37!important}
@@ -472,6 +488,11 @@
     html.theme-dark .shop-btn-ghost{background:rgba(7,5,6,.6)!important;border-color:rgba(212,175,55,.35)!important;color:#F2DC88!important}
     html.theme-dark .shop-trust-item{background:rgba(212,175,55,.1)!important;border-color:rgba(212,175,55,.25)!important;color:#F2DC88!important}
     html.theme-dark .shop-toolbar,html.theme-dark .shop-contact,html.theme-dark .shop-contact-strip{background:linear-gradient(155deg,rgba(24,13,17,.96),rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.22)!important}
+    html.theme-dark .shop-contact-title,html.theme-dark .shop-contact-block p,html.theme-dark .shop-hours dd{color:#FFF8E6}
+    html.theme-dark .shop-contact-sub,html.theme-dark .shop-hours dt,html.theme-dark .shop-contact-strip-sub,html.theme-dark .shop-contact-gstin,html.theme-dark .shop-contact-privacy{color:#B9A9AC}
+    html.theme-dark .shop-contact-link,html.theme-dark .shop-contact-strip-cta,html.theme-dark .shop-contact-gstin a,html.theme-dark .shop-contact-privacy a{color:#F2DC88}
+    html.theme-dark .legal-links a{color:#B9A9AC}
+    html.theme-dark .legal-links a:hover,html.theme-dark .legal-links a:focus-visible{color:#F2DC88}
     html.theme-dark .shop-search input{color:#F7F3F4!important}html.theme-dark .shop-search input::placeholder{color:#908184!important}
     html.theme-dark .shop-results-count,html.theme-dark .shop-price-now .shop-price-unit,html.theme-dark .shop-price-note{color:#8F8083!important}
     html.theme-dark .shop-results-count strong,html.theme-dark .shop-clear-btn{color:#F2DC88!important}
@@ -494,7 +515,20 @@
     html.theme-dark .admin-suite-tab{color:#C4B8BA!important}html.theme-dark .admin-suite-tab.is-active{background:rgba(212,175,55,.18)!important;border-color:rgba(212,175,55,.42)!important;color:#F9EBB8!important}
     html.theme-dark .admin-autoprice-bar{background:rgba(212,175,55,.08)!important;border-color:rgba(212,175,55,.35)!important;color:#F2DC88!important}
     html.theme-dark .shop-skeleton-media,html.theme-dark .shop-skeleton-line,html.theme-dark .skeleton{background-color:rgba(58,35,42,.7)!important}
+    html.theme-dark .skeleton-gold{background-color:rgba(138,105,22,.42)!important}
+    html.theme-dark .skeleton-silver{background-color:rgba(74,58,64,.55)!important}
     html.theme-dark .center-rate-fab-idle{background:linear-gradient(160deg,#24151A,#130B0E)!important;color:#D6C9CC!important;border-color:rgba(212,175,55,.28)!important;box-shadow:0 4px 12px -4px rgba(0,0,0,.7),0 0 0 3px #090607!important}
+    html.theme-dark .news-card{background:linear-gradient(165deg,rgba(22,13,16,.92),rgba(12,7,9,.96))!important;border-color:rgba(212,175,55,.14)!important;color:#F7F3F4!important}
+    html.theme-dark .news-card:hover{border-color:rgba(212,175,55,.34)!important}
+    html.theme-dark .news-card .news-media{background:rgba(7,5,6,.6)!important;border-color:rgba(212,175,55,.15)!important}
+    html.theme-dark .news-card .news-title{color:#F7F3F4!important}
+    html.theme-dark .news-card .news-title:hover{color:#F2DC88!important}
+    html.theme-dark .news-card .news-meta{color:#AD999E!important}
+    html.theme-dark .news-card .news-snippet{color:#AD999E!important}
+    html.theme-dark .news-card .news-read{color:#F2DC88!important}
+    html.theme-dark .news-card .news-read:hover{color:#F9EBB8!important}
+    html.theme-dark .news-card .news-ask-mintu{background:rgba(212,175,55,.1)!important;border-color:rgba(212,175,55,.25)!important;color:#F9EBB8!important}
+    html.theme-dark .news-card .news-ask-mintu:hover{background:rgba(212,175,55,.2)!important}
     html.theme-dark .customer-theme-toggle{background:#130B0E!important;border-color:#3A232A!important;color:#ECE5E7!important}
     html.theme-dark .customer-theme-toggle:hover{background:#24151A!important;border-color:rgba(212,175,55,.5)!important;color:#F2DC88!important}
     html.theme-dark :focus-visible{outline-color:#E5C55B!important}
@@ -640,7 +674,7 @@
             <span id="header-live-datetime" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-200 bg-slate-900/90 border border-slate-700/90 rounded-md px-2 py-0.5 tabular-nums select-none">--</span>
         <div class="ruby-meta">
           <span class="font-mono">GSTIN: 21AFNPP7926E1ZC</span>
-          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.45</span>
+          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.46</span>
           <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow our WhatsApp channel" class="inline-flex items-center rounded-full no-underline">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
             Channel
@@ -1272,7 +1306,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.45 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.46 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1338,7 +1372,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.45 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.46 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -2204,7 +2238,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.45</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.46</span>
     </div>
 
   </main>
@@ -2248,7 +2282,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.45 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.46 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2308,7 +2342,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.45 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.46 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2372,7 +2406,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.45 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.46 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2394,8 +2428,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.45';
-    const ADMIN_APP_VERSION = 'v1.0.45 Beta';
+    const APP_VERSION = 'v1.0.46';
+    const ADMIN_APP_VERSION = 'v1.0.46 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
@@ -5066,6 +5100,10 @@
       let datasets = [];
       let yFormatter = (v) => (v >= 0 ? '+' : '') + Number(v).toLocaleString('en-IN') + '%';
       let isRadial = (chartType === 'doughnut' || chartType === 'polarArea');
+      const isDarkTheme = document.documentElement.classList.contains('theme-dark');
+      const chartPalette = isDarkTheme
+        ? { legend: '#D6C9CC', tick: '#AD999E', grid: 'rgba(212, 175, 55, 0.08)', radialGrid: 'rgba(212,175,55,0.14)', tooltipBg: '#130B0E', tooltipBorder: '#3A232A', tooltipTitle: '#F8FAFC', tooltipBody: '#E2E8F0', silverLine: '#D6C9CC', silverBar: 'rgba(214, 201, 204, 0.45)', silverArea: 'rgba(214, 201, 204, 0.08)', silverAreaPrice: 'rgba(214, 201, 204, 0.14)', silverPoint: '#F7F3F4', radialBorder: '#130B0E' }
+        : { legend: '#55544E', tick: '#6E6C63', grid: 'rgba(161, 124, 45, 0.14)', radialGrid: 'rgba(161,124,45,0.18)', tooltipBg: '#FFFFFF', tooltipBorder: '#E5E1D7', tooltipTitle: '#282722', tooltipBody: '#55544E', silverLine: '#8A7B7E', silverBar: 'rgba(138, 123, 126, 0.45)', silverArea: 'rgba(138, 123, 126, 0.12)', silverAreaPrice: 'rgba(138, 123, 126, 0.18)', silverPoint: '#8A7B7E', radialBorder: '#FFFFFF' };
 
       if (isRadial || state.chartView === 'purityMix') {
         const curP = state.prices || computeCityPrices(state.cityId, 3200, 38, 86);
@@ -5084,7 +5122,7 @@
           backgroundColor: isRadial || chartType === 'bar'
             ? ['rgba(212,175,55,0.88)', 'rgba(229,197,91,0.75)', 'rgba(181,142,34,0.75)', 'rgba(138,105,22,0.72)']
             : 'rgba(212,175,55,0.16)',
-          borderColor: isRadial ? '#130B0E' : '#F2DC88',
+          borderColor: isRadial ? chartPalette.radialBorder : (isDarkTheme ? '#F2DC88' : '#85671F'),
           borderWidth: 2,
           borderRadius: chartType === 'bar' ? 6 : 0,
           fill: isArea,
@@ -5155,15 +5193,15 @@
           {
             label: 'Silver 999 Growth %',
             data: series.map((d) => Number((((d.silver999 - sBase) / sBase) * 100).toFixed(1))),
-            borderColor: '#D6C9CC',
-            backgroundColor: chartType === 'bar' ? 'rgba(214, 201, 204, 0.45)' : 'rgba(214, 201, 204, 0.08)',
+            borderColor: chartPalette.silverLine,
+            backgroundColor: chartType === 'bar' ? chartPalette.silverBar : chartPalette.silverArea,
             borderWidth: chartType === 'bar' ? 1 : 2,
             borderRadius: chartType === 'bar' ? 4 : 0,
             fill: false,
             stepped: isStepped,
             tension: isStepped ? 0 : 0.3,
             pointRadius: 2.5,
-            pointBackgroundColor: '#F7F3F4'
+            pointBackgroundColor: chartPalette.silverPoint
           }
         ];
       } else if (state.chartView === 'yoy') {
@@ -5180,7 +5218,7 @@
           {
             label: 'Gold 24K YoY %',
             data: gYoy,
-            borderColor: '#F2DC88',
+            borderColor: isDarkTheme ? '#F2DC88' : '#85671F',
             backgroundColor: chartType === 'bar' ? 'rgba(212, 175, 55, 0.82)' : 'rgba(212, 175, 55, 0.16)',
             borderWidth: chartType === 'bar' ? 1 : 2,
             borderRadius: chartType === 'bar' ? 4 : 0,
@@ -5191,8 +5229,8 @@
           {
             label: 'Silver 999 YoY %',
             data: sYoy,
-            borderColor: '#D6C9CC',
-            backgroundColor: chartType === 'bar' ? 'rgba(214, 201, 204, 0.45)' : 'rgba(214, 201, 204, 0.08)',
+            borderColor: chartPalette.silverLine,
+            backgroundColor: chartType === 'bar' ? chartPalette.silverBar : chartPalette.silverArea,
             borderWidth: chartType === 'bar' ? 1 : 2,
             borderRadius: chartType === 'bar' ? 4 : 0,
             fill: false,
@@ -5226,15 +5264,15 @@
         datasets = [{
           label: 'Silver 999 (₹/kg)',
           data: series.map((d) => d.silver999),
-          borderColor: '#D6C9CC',
-          backgroundColor: chartType === 'bar' ? 'rgba(214, 201, 204, 0.5)' : 'rgba(214, 201, 204, 0.14)',
+          borderColor: chartPalette.silverLine,
+          backgroundColor: chartType === 'bar' ? chartPalette.silverBar : chartPalette.silverAreaPrice,
           borderWidth: chartType === 'bar' ? 1 : 2,
           borderRadius: chartType === 'bar' ? 4 : 0,
           fill: isArea,
           stepped: isStepped,
           tension: isStepped ? 0 : 0.3,
           pointRadius: 2.5,
-          pointBackgroundColor: '#F7F3F4'
+          pointBackgroundColor: chartPalette.silverPoint
         }];
       }
 
@@ -5249,11 +5287,11 @@
             maintainAspectRatio: false,
             animation: false,
             plugins: {
-              legend: { display: true, position: 'bottom', labels: { color: '#D6C9CC', boxWidth: 12, font: { size: 11 } } },
-              tooltip: { backgroundColor: '#130B0E', borderColor: '#3A232A', borderWidth: 1, titleColor: '#F8FAFC', bodyColor: '#E2E8F0', padding: 10 }
+              legend: { display: true, position: 'bottom', labels: { color: chartPalette.legend, boxWidth: 12, font: { size: 11 } } },
+              tooltip: { backgroundColor: chartPalette.tooltipBg, borderColor: chartPalette.tooltipBorder, borderWidth: 1, titleColor: chartPalette.tooltipTitle, bodyColor: chartPalette.tooltipBody, padding: 10 }
             },
             scales: chartType === 'polarArea'
-              ? { r: { grid: { color: 'rgba(212,175,55,0.14)' }, ticks: { display: false } } }
+              ? { r: { grid: { color: chartPalette.radialGrid }, ticks: { display: false } } }
               : {}
           }
         : {
@@ -5262,12 +5300,12 @@
             animation: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-              legend: { display: true, labels: { color: '#D6C9CC', boxWidth: 12, font: { size: 11 } } },
-              tooltip: { backgroundColor: '#130B0E', borderColor: '#3A232A', borderWidth: 1, titleColor: '#F8FAFC', bodyColor: '#E2E8F0', padding: 10 }
+              legend: { display: true, labels: { color: chartPalette.legend, boxWidth: 12, font: { size: 11 } } },
+              tooltip: { backgroundColor: chartPalette.tooltipBg, borderColor: chartPalette.tooltipBorder, borderWidth: 1, titleColor: chartPalette.tooltipTitle, bodyColor: chartPalette.tooltipBody, padding: 10 }
             },
             scales: {
-              x: { grid: { color: 'rgba(212, 175, 55, 0.08)' }, ticks: { color: '#AD999E', font: { size: 10 }, maxRotation: 45 } },
-              y: { grid: { color: 'rgba(212, 175, 55, 0.08)' }, ticks: { color: '#AD999E', font: { size: 11 }, callback: yFormatter } }
+              x: { grid: { color: chartPalette.grid }, ticks: { color: chartPalette.tick, font: { size: 10 }, maxRotation: 45 } },
+              y: { grid: { color: chartPalette.grid }, ticks: { color: chartPalette.tick, font: { size: 11 }, callback: yFormatter } }
             }
           };
 
@@ -5285,6 +5323,9 @@
         options: chartOptions
       });
     }
+
+    // Canvas colours do not follow CSS automatically when the customer changes rooms.
+    document.addEventListener('customer-theme-change', () => { if (state.activeView === 'charts') renderChart(); });
 
     // =========================================================================
     // LIVE GOLD, SILVER & INDIAN RUPEE NEWS ENGINE (WITH ARTICLE IMAGES)
@@ -6050,27 +6091,27 @@
         if (rawImg) usedRealUrls.add(rawImg);
         const imgSrc = rawImg || uniqueScene;
         const snippetHtml = item.snippet
-          ? `<p class="text-[11px] text-slate-400 leading-relaxed line-clamp-2 mt-1">${escapeHtml(item.snippet)}</p>`
+          ? `<p class="news-snippet text-[11px] text-slate-400 leading-relaxed line-clamp-2 mt-1">${escapeHtml(item.snippet)}</p>`
           : '';
         return `
           <article class="news-card rounded-2xl overflow-hidden">
-            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="block w-full h-44 sm:h-52 overflow-hidden bg-slate-950/60 border-b border-amber-500/15">
+            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="news-media block w-full h-44 sm:h-52 overflow-hidden bg-slate-950/60 border-b border-amber-500/15">
               <img src="${escapeHtml(imgSrc)}" data-news-fallback="${sceneIdx}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
             </a>
             <div class="p-3.5">
               <div class="flex items-center justify-between gap-2 mb-1.5">
                 <div class="flex items-center gap-1.5 min-w-0">
                   ${catBadge(item.category)}
-                  <span class="text-[11px] font-medium text-slate-400 truncate">${escapeHtml(item.source || 'News')}</span>
+                  <span class="news-meta text-[11px] font-medium text-slate-400 truncate">${escapeHtml(item.source || 'News')}</span>
                 </div>
-                <span class="text-[10px] text-slate-500 tabular-nums shrink-0">${escapeHtml(fmtRelativeTime(item.publishedTs))}</span>
+                <span class="news-meta text-[10px] text-slate-500 tabular-nums shrink-0">${escapeHtml(fmtRelativeTime(item.publishedTs))}</span>
               </div>
-              <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="block text-sm sm:text-base font-semibold text-slate-100 hover:text-amber-300 leading-relaxed line-clamp-2 transition-colors duration-150">
+              <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="news-title block text-sm sm:text-base font-semibold text-slate-100 hover:text-amber-300 leading-relaxed line-clamp-2 transition-colors duration-150">
                 ${escapeHtml(item.title)}
               </a>
               ${snippetHtml}
               <div class="mt-3 flex items-center justify-between gap-2">
-                <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-medium text-amber-300/85 hover:text-amber-200 transition-colors duration-150">
+                <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="news-read inline-flex items-center gap-1 text-xs font-medium text-amber-300/85 hover:text-amber-200 transition-colors duration-150">
                   Read story &rarr;
                 </a>
                 <button type="button" data-news-ask-idx="${idx}" class="news-ask-mintu inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-[11px] font-semibold text-amber-200 transition-colors duration-150">
@@ -10527,6 +10568,7 @@
     root.classList.toggle('theme-dark');
     try { localStorage.setItem('sj-customer-theme', dark() ? 'dark' : 'light'); } catch { /* Theme still works for this visit when storage is unavailable. */ }
     paintToggle();
+    document.dispatchEvent(new Event('customer-theme-change'));
   });
 })();
 </script>
