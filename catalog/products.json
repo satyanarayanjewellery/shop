@@ -1,5 +1,29 @@
 [
   {
+    "id": "prod-1797059074973-7vok6",
+    "name": "Necles",
+    "category": "Gold",
+    "purity": "22K 916",
+    "weight": 7.79,
+    "makingPct": 10,
+    "price": 104684,
+    "priceBasis": "metal_making_gst",
+    "sku": "",
+    "stockStatus": "in_stock",
+    "stockQty": 1,
+    "featured": true,
+    "note": "",
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/prod-1797059074973-7vok6-0.webp",
+        "mime": "image/webp"
+      }
+    ],
+    "createdAt": "2026-12-12T07:04:34.973Z",
+    "sample": false
+  },
+  {
     "id": "sj-nk-2201",
     "name": "22K Antique Temple Necklace",
     "category": "Gold",
@@ -14,7 +38,13 @@
     "stockQty": 1,
     "featured": true,
     "note": "Nakshi Lakshmi motif · BIS 916 hallmarked · HUID on piece",
-    "media": [{ "type": "image", "src": "catalog/media/sj-temple-necklace.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-temple-necklace.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-30T10:20:00.000Z",
     "sample": true
   },
@@ -33,7 +63,13 @@
     "stockQty": 2,
     "featured": true,
     "note": "Pair price · filigree engraving · free sizing at the counter",
-    "media": [{ "type": "image", "src": "catalog/media/sj-bridal-kada.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-bridal-kada.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-29T11:05:00.000Z",
     "sample": true
   },
@@ -52,7 +88,13 @@
     "stockQty": 3,
     "featured": false,
     "note": "Freshwater pearl fringe · screw-back posts",
-    "media": [{ "type": "image", "src": "catalog/media/sj-jhumka-earrings.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-jhumka-earrings.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-28T16:40:00.000Z",
     "sample": true
   },
@@ -71,7 +113,13 @@
     "stockQty": 1,
     "featured": false,
     "note": "0.32 ct centre · IGI certificate · pavé shoulders",
-    "media": [{ "type": "image", "src": "catalog/media/sj-diamond-ring.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-diamond-ring.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-27T12:15:00.000Z",
     "sample": true
   },
@@ -90,7 +138,13 @@
     "stockQty": 4,
     "featured": false,
     "note": "Ghungroo bells · adjustable hook · pair price",
-    "media": [{ "type": "image", "src": "catalog/media/sj-silver-payal.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-silver-payal.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-26T09:30:00.000Z",
     "sample": true
   },
@@ -109,7 +163,13 @@
     "stockQty": 6,
     "featured": true,
     "note": "Tamper-proof assay card · buy-back at board rate",
-    "media": [{ "type": "image", "src": "catalog/media/sj-gold-coin-5g.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-gold-coin-5g.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-25T15:00:00.000Z",
     "sample": true
   },
@@ -128,7 +188,13 @@
     "stockQty": 0,
     "featured": false,
     "note": "Kalash, diya and plate · gift-boxed · 5–7 days",
-    "media": [{ "type": "image", "src": "catalog/media/sj-silver-pooja-set.jpg", "mime": "image/jpeg" }],
+    "media": [
+      {
+        "type": "image",
+        "src": "catalog/media/sj-silver-pooja-set.jpg",
+        "mime": "image/jpeg"
+      }
+    ],
     "createdAt": "2026-11-24T10:10:00.000Z",
     "sample": true
   }
