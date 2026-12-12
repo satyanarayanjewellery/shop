@@ -145,7 +145,7 @@ test('customer theme toggle supports persistent light and dark modes', async () 
   assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to light theme"/);
   assert.match(html, /sj-customer-theme/);
   assert.match(html, /root\.classList\.toggle\('theme-dark'\)/);
-  assert.match(html, /setAttribute\('content', isDark \? '#090607' : '#F7F6F2'\)/);
+  assert.match(html, /setAttribute\('content', isDark \? '#300E21' : '#590920'\)/);
   assert.match(html, /html\.theme-dark \.shop-hero/);
   assert.match(html, /html\.theme-dark \.glass-card/);
 });
@@ -153,7 +153,7 @@ test('customer theme toggle supports persistent light and dark modes', async () 
 test('manifest and service worker are valid, referenced, and prevent cache poisoning', async () => {
   const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'Satyanarayan Jewellers — Live Gold & Silver Price Desk');
-  assert.equal(manifest.theme_color, '#090607');
+  assert.equal(manifest.theme_color, '#300E21');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   assert.ok(manifest.icons.some(i => i.sizes === '192x192'));
   assert.ok(manifest.icons.some(i => i.sizes === '512x512'));
@@ -1650,10 +1650,10 @@ test('the gold room is the default room, and the cream room is one tap away', as
   assert.ok(darkRules > 90, `the gold room needs its full rule set (found ${darkRules})`);
 
   // --- first paint must not flash cream: the meta and the manifest claim the gold room -------
-  assert.ok(html.includes('<meta name="theme-color" content="#090607" id="theme-color-meta" />'), 'theme-color must match the gold room at load');
+  assert.ok(html.includes('<meta name="theme-color" content="#300E21" id="theme-color-meta" />'), 'theme-color must match the gold room at load');
   const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
-  assert.equal(manifest.theme_color, '#090607');
-  assert.equal(manifest.background_color, '#090607');
+  assert.equal(manifest.theme_color, '#300E21');
+  assert.equal(manifest.background_color, '#300E21');
 
   // --- the toggle opens the cream room and describes the room you are NOT in -----------------
   assert.ok(html.includes('const dark = () => root.classList.contains(\'theme-dark\');'), 'the toggle must key off the dark room');
