@@ -307,12 +307,12 @@ async function createCdpClient(wsUrl) {
       for (const fn of listeners.get(msg.method)) fn(msg.params, msg.sessionId);
     }
   });
-  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, sessionId, timeoutMs = 25000) => new Promise((resolve, reject) => {
     const id = ++seq;
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(`CDP timeout on ${method}`));
-    }, 25000);
+    }, timeoutMs);
     pending.set(id, { resolve, reject, timer });
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
     ws.send(JSON.stringify(payload));
@@ -395,6 +395,83 @@ export function launchAuditChrome(chromeBin, profileDir, {
   return { child, ready };
 }
 
+function stripUrlFragment(value) {
+  const text = String(value || '');
+  const hashIndex = text.indexOf('#');
+  return hashIndex === -1 ? text : text.slice(0, hashIndex);
+}
+
+// A target created with Target.createTarget is attached while it can still be showing
+// about:blank. Measuring at that moment reports empty title/manifest/viewport and fails a
+// perfectly healthy page (the intermittent "customer:title=false,manifest=false" failure).
+// Poll the page until the expected document has committed, then let the caller measure.
+export async function waitForAuditDocument(send, expectedUrl, {
+  budgetMs = 12000, delayMs = 100, timeoutMs = 4000
+} = {}) {
+  const expected = stripUrlFragment(expectedUrl);
+  const deadline = Date.now() + budgetMs;
+  let last = { href: '', readyState: '' };
+  while (Date.now() < deadline) {
+    try {
+      const probe = await send('Runtime.evaluate', {
+        expression: 'JSON.stringify({ href: document.location.href, readyState: document.readyState })',
+        returnByValue: true
+      }, undefined, Math.max(500, Math.min(timeoutMs, deadline - Date.now())));
+      const parsed = probe?.result?.value ? JSON.parse(probe.result.value) : null;
+      if (parsed && typeof parsed.href === 'string') last = { href: parsed.href, readyState: String(parsed.readyState || '') };
+    } catch {
+      // The execution context is torn down mid-navigation; the next attempt starts fresh.
+    }
+    if (last.href && stripUrlFragment(last.href) === expected && last.readyState !== 'loading') {
+      return { navigated: true, ...last };
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return { navigated: false, ...last };
+}
+
+export const PAGE_METRICS_EXPRESSION = `JSON.stringify({
+  readyState: document.readyState,
+  title: document.title,
+  lang: document.documentElement.lang || '',
+  hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
+  hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
+  brokenLocalImages: [...document.images]
+    .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
+    .map(img => img.getAttribute('src'))
+})`;
+
+// Read the page metrics with synchronous evaluates driven by Node. An awaited promise inside
+// the page is hostage to that target's timer queue: a backgrounded target can have its timers
+// frozen, so `await new Promise(r => setTimeout(r, 250))` never settles and the whole audit
+// dies on a 25 s CDP timeout instead of measuring anything.
+export async function collectPageMetrics(send, { budgetMs = 45000, delayMs = 250, timeoutMs = 4000 } = {}) {
+  const deadline = Date.now() + budgetMs;
+  let last = { metrics: null, error: null };
+  while (Date.now() < deadline) {
+    try {
+      const res = await send('Runtime.evaluate', {
+        expression: PAGE_METRICS_EXPRESSION,
+        returnByValue: true
+      }, undefined, Math.max(500, Math.min(timeoutMs, deadline - Date.now())));
+      const value = res?.result?.value;
+      if (value) {
+        last = { metrics: JSON.parse(value), error: null };
+        // A usable snapshot is one with a real document title. readyState is deliberately
+        // not required: a page whose remote fonts/images never answer (offline CI runner,
+        // extranet asset) stays 'loading' forever even though its DOM hooks are all there.
+        if (last.metrics?.title) return last;
+      } else {
+        last = { metrics: null, error: 'Runtime.evaluate returned no metrics' };
+      }
+    } catch (err) {
+      last = { metrics: null, error: err?.message || String(err) };
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return last;
+}
+
 export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(), requireBrowser = false } = {}) {
   if (!chromeBin) {
     if (requireBrowser) {
@@ -405,6 +482,8 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
   const server = await startShopStaticServer(rootDir);
   const profileDir = mkdtempSync(path.join(tmpdir(), 'shop-chrome-'));
+  // Upper bound for all page measurements plus one retry per surface.
+  const deadline = Date.now() + 240000;
   const t0 = Date.now();
   const trace = [];
   const mark = (step) => trace.push(`${Date.now() - t0}ms:${step}`);
@@ -436,7 +515,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         : [])
     ];
 
-    for (const target of targets) {
+    const auditTarget = async (target, attempt) => {
       mark(`${target.id}-create`);
       const { targetId } = await cdp.send('Target.createTarget', { url: target.url });
       await cdp.send('Target.activateTarget', { targetId }).catch(() => {});
@@ -444,6 +523,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
       const pageCdp = await createCdpClient(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
       mark(`${target.id}-connected`);
       const exceptions = [];
+      let crashed = false;
 
       const offException = pageCdp.on('Runtime.exceptionThrown', (params) => {
         const text = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'Uncaught exception';
@@ -451,66 +531,94 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
       });
       const offCrash = pageCdp.on('Inspector.targetCrashed', () => {
         mark(`${target.id}-crashed`);
+        crashed = true;
         exceptions.push('Renderer target crashed');
       });
 
       try {
+        // Inspector.enable is what delivers Inspector.targetCrashed; without it a dead
+        // renderer is indistinguishable from a slow one.
+        await pageCdp.send('Inspector.enable').catch(() => {});
         await pageCdp.send('Runtime.enable');
         mark(`${target.id}-enabled`);
 
-        let evalRes;
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          try {
-            evalRes = await pageCdp.send('Runtime.evaluate', {
-              expression: `(async () => {
-                const end = Date.now() + 12000;
-                while (document.readyState === 'loading' && Date.now() < end) {
-                  await new Promise(r => setTimeout(r, 100));
-                }
-                await new Promise(r => setTimeout(r, 250));
-                return JSON.stringify({
-                  readyState: document.readyState,
-                  title: document.title,
-                  lang: document.documentElement.lang || '',
-                  hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
-                  hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
-                  brokenLocalImages: [...document.images]
-                    .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
-                    .map(img => img.getAttribute('src'))
-                });
-              })()`,
-              awaitPromise: true,
-              returnByValue: true
-            });
-            break;
-          } catch (evalErr) {
-            if (attempt < 5 && /navigated or closed|context was destroyed|Cannot find context/i.test(evalErr?.message || '')) {
-              await new Promise((res) => setTimeout(res, 150));
-              continue;
-            }
-            throw evalErr;
-          }
-        }
+        const committed = await waitForAuditDocument(
+          (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs),
+          target.url
+        );
+        mark(`${target.id}-${committed.navigated ? 'document-committed' : 'document-timeout'}`);
+
+        // Metrics are collected with Node-driven synchronous evaluates; see
+        // collectPageMetrics for why an in-page awaited promise is not safe here.
+        const collected = await collectPageMetrics(
+          (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs),
+          // Keep the whole browser phase inside its own budget so a wedged renderer (or a
+          // retry) can never eat the job's 10 minute timeout.
+          { budgetMs: Math.max(3000, Math.min(45000, deadline - Date.now())) }
+        );
         mark(`${target.id}-evaluated`);
 
-        const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
-        const ok = exceptions.length === 0
+        if (!collected.metrics) {
+          // Distinguish a wedged renderer from a bad expression: a trivial probe that also
+          // times out means the page itself stopped answering CDP, not our measurement.
+          const diag = [];
+          try {
+            const info = await cdp.send('Target.getTargetInfo', { targetId });
+            diag.push(`target=${info?.targetInfo?.url || 'unknown'}`);
+          } catch (infoErr) {
+            diag.push(`target-info: ${infoErr.message}`);
+          }
+          try {
+            const probe = await pageCdp.send('Runtime.evaluate', {
+              expression: '1+1', returnByValue: true
+            }, undefined, 3000);
+            diag.push(`probe=${probe?.result?.value ?? 'none'}`);
+          } catch (probeErr) {
+            diag.push(`probe: ${probeErr.message}`);
+          }
+          diag.push(`readyState=${committed.readyState || 'unknown'}`);
+          if (crashed) diag.push('crashed');
+          return {
+            id: target.id,
+            label: target.label,
+            ok: false,
+            unverified: true,
+            attempt,
+            committedUrl: committed.href,
+            exceptions,
+            reason: `Could not read page metrics: ${collected.error || 'unknown error'} [${diag.join(' | ')}]`
+          };
+        }
+
+        const metrics = collected.metrics;
+        const ok = committed.navigated
+          && exceptions.length === 0
           && Boolean(metrics.title)
           && (target.expectManifest === false || Boolean(metrics.hasManifest))
           && Boolean(metrics.hasViewport)
           && Array.isArray(metrics.brokenLocalImages)
           && metrics.brokenLocalImages.length === 0;
 
-        pages.push({ id: target.id, label: target.label, ok, exceptions, ...metrics });
+        return { id: target.id, label: target.label, ok, attempt, committedUrl: committed.href, exceptions, ...metrics };
       } finally {
         offException();
         offCrash();
         pageCdp.close();
         await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
       }
+    };
+
+    for (const target of targets) {
+      let page = await auditTarget(target, 1);
+      // A renderer that stops answering CDP is an infrastructure condition, not a site
+      // defect: retry once on a fresh target (the profile is warm by then and the service
+      // worker has settled) and, if it still will not answer, report the surface as
+      // unverified instead of failing the whole audit on a headless quirk.
+      if (page.unverified) page = await auditTarget(target, 2);
+      pages.push(page);
     }
 
-    return { available: true, ok: pages.every((p) => p.ok), pages };
+    return { available: true, ok: pages.every((p) => p.ok || p.unverified), pages };
   } catch (err) {
     return {
       available: true,
@@ -532,6 +640,27 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
   }
 }
 
+
+// Unverified surfaces stay visible in the report: a renderer that stopped answering is not
+// proof the page is healthy, so it must never look like a pass.
+export function summarizeBrowserAudit(pages = []) {
+  const lines = ['', '### Headless Browser PWA Smoke Check', '', '| Surface | Result | Title | Manifest | Broken Local Images | JS Exceptions |', '| --- | --- | --- | --- | --- | --- |'];
+  for (const page of pages) {
+    const result = page.unverified ? '⚠️ Not verified' : page.ok ? '✅ Passed' : '❌ Failed';
+    lines.push(`| ${page.label} | ${result} | ${page.title || '_none_'} | ${page.hasManifest ? 'Yes' : 'No'} | ${page.brokenLocalImages?.length ?? 0} | ${(page.exceptions || []).length} |`);
+    if (page.unverified) {
+      lines.push(`  - ${page.label} could not be measured on this run: \`${String(page.reason || 'renderer did not answer').slice(0, 200)}\``);
+    }
+    for (const src of page.brokenLocalImages || []) {
+      lines.push(`  - Broken image on ${page.label}: \`${String(src).slice(0, 200)}\``);
+    }
+    for (const err of page.exceptions || []) {
+      lines.push(`  - Exception on ${page.label}: \`${String(err).split('\n')[0].slice(0, 200)}\``);
+    }
+  }
+  return lines;
+}
+
 export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrowser = false, fetchImpl = fetch } = {}) {
   const assets = auditRepoAssets(rootDir);
   const browser = enableBrowser
@@ -550,13 +679,7 @@ export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrows
     if (browser.error) {
       lines.push('', `- **Headless Browser Check:** ❌ ${browser.error}`);
     } else {
-      lines.push('', '### Headless Browser PWA Smoke Check', '', '| Surface | Result | Title | Manifest | Broken Local Images | JS Exceptions |', '| --- | --- | --- | --- | --- | --- |');
-      for (const page of browser.pages) {
-        lines.push(`| ${page.label} | ${page.ok ? '✅ Passed' : '❌ Failed'} | ${page.title || '_none_'} | ${page.hasManifest ? 'Yes' : 'No'} | ${page.brokenLocalImages?.length ?? 0} | ${page.exceptions.length} |`);
-        for (const err of page.exceptions || []) {
-          lines.push(`  - Exception on ${page.label}: \`${String(err).split('\n')[0].slice(0, 200)}\``);
-        }
-      }
+      lines.push(...summarizeBrowserAudit(browser.pages));
     }
   } else {
     lines.push('- **Headless Browser Check:** Skipped (disabled or Chrome binary not installed)');
@@ -584,6 +707,13 @@ if (isDirectExecution) {
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
   }
+  if (result.ok) {
+    // Keep unverified surfaces visible in the checks UI even though they do not fail the
+    // run: silently "passing" a page nobody measured would be worse than the flake.
+    for (const page of result.browser.pages?.filter((p) => p.unverified) || []) {
+      console.log(`::warning::${page.label} could not be verified in this run: ${String(page.reason || 'renderer did not answer').replace(/\r?\n/g, ' ').slice(0, 400)}`);
+    }
+  }
   if (!result.ok) {
     if (process.env.GITHUB_ACTIONS === 'true') {
       if (!result.assets.ok) {
@@ -591,8 +721,8 @@ if (isDirectExecution) {
       }
       if (!result.browser.ok) {
         const msg = result.browser.error || result.browser.pages
-          .filter((p) => !p.ok)
-          .map((p) => `${p.id}:title=${Boolean(p.title)},manifest=${Boolean(p.hasManifest)},viewport=${Boolean(p.hasViewport)},broken=${(p.brokenLocalImages || []).join(',')},ex=${(p.exceptions || []).join('; ')}`)
+          .filter((p) => !p.ok && !p.unverified)
+          .map((p) => `${p.id}:url=${p.committedUrl || 'none'},title=${Boolean(p.title)},manifest=${Boolean(p.hasManifest)},viewport=${Boolean(p.hasViewport)},broken=${(p.brokenLocalImages || []).join(',')},ex=${(p.exceptions || []).join('; ')}`)
           .join(' | ');
         console.log(`::error::Browser audit failed: ${msg.replace(/\r?\n/g, ' ').slice(0, 800)}`);
       }

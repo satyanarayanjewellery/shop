@@ -12,10 +12,102 @@ import {
   startShopStaticServer,
   runSiteAudit,
   launchAuditChrome,
-  runBrowserAudit
+  runBrowserAudit,
+  waitForAuditDocument,
+  collectPageMetrics,
+  summarizeBrowserAudit
 } from '../.github/scripts/site-audit-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('browser audit waits out about:blank instead of failing a healthy page', async () => {
+  const expected = 'http://127.0.0.1:4321/shop/';
+  const states = [
+    { href: 'about:blank', readyState: 'complete' },
+    { href: expected, readyState: 'loading' },
+    { href: expected, readyState: 'complete' }
+  ];
+  const calls = [];
+  const send = async (method, params) => {
+    calls.push({ method, params });
+    const state = states[Math.min(calls.length - 1, states.length - 1)];
+    return { result: { value: JSON.stringify(state) } };
+  };
+  const res = await waitForAuditDocument(send, expected, { budgetMs: 2000, delayMs: 1, timeoutMs: 500 });
+  assert.deepEqual(res, { navigated: true, href: expected, readyState: 'complete' });
+  assert.equal(calls.length, 3, 'must keep polling until the real document commits');
+  assert.equal(calls[0].method, 'Runtime.evaluate');
+
+  // A hash-only difference is still the same document.
+  const frag = await waitForAuditDocument(async () => ({
+    result: { value: JSON.stringify({ href: `${expected}#rates`, readyState: 'complete' }) }
+  }), expected, { budgetMs: 500, delayMs: 1, timeoutMs: 100 });
+  assert.equal(frag.navigated, true);
+});
+
+test('page metrics are read synchronously so a frozen timer queue cannot hang the audit', async () => {
+  const calls = [];
+  const send = async (method, params, sessionId, timeoutMs) => {
+    calls.push({ method, params, timeoutMs });
+    const readyState = calls.length < 3 ? 'loading' : 'complete';
+    return {
+      result: {
+        value: JSON.stringify({
+          readyState,
+          // While loading there is no title yet, which is what keeps the audit polling.
+          title: readyState === 'complete' ? 'Satyanarayan Jewellers' : '',
+          hasManifest: true,
+          hasViewport: true,
+          brokenLocalImages: []
+        })
+      }
+    };
+  };
+  const res = await collectPageMetrics(send, { budgetMs: 2000, delayMs: 1, timeoutMs: 500 });
+  assert.equal(res.error, null);
+  assert.equal(res.metrics.readyState, 'complete');
+  assert.equal(calls.length, 3, 'must keep polling until the document finishes loading');
+  for (const call of calls) {
+    assert.equal(call.method, 'Runtime.evaluate');
+    assert.equal(call.params.awaitPromise, undefined, 'no in-page promise may be awaited');
+    assert.equal(call.params.returnByValue, true);
+    assert.equal(call.timeoutMs, 500, 'each probe stays bounded');
+  }
+});
+
+test('a page stuck loading remote assets still yields usable metrics', async () => {
+  // readyState can stay 'loading' forever when third-party fonts/images never answer; the
+  // audit must not spin until its budget runs out in that case.
+  const res = await collectPageMetrics(async () => ({
+    result: {
+      value: JSON.stringify({
+        readyState: 'loading',
+        title: 'Satyanarayan Jewellers',
+        hasManifest: true,
+        hasViewport: true,
+        brokenLocalImages: []
+      })
+    }
+  }), { budgetMs: 5000, delayMs: 1, timeoutMs: 100 });
+  assert.equal(res.error, null);
+  assert.equal(res.metrics.readyState, 'loading');
+  assert.equal(res.metrics.title, 'Satyanarayan Jewellers');
+});
+
+test('page metrics report the failure instead of throwing when the renderer never answers', async () => {
+  const res = await collectPageMetrics(async () => {
+    throw new Error('CDP timeout on Runtime.evaluate');
+  }, { budgetMs: 30, delayMs: 1, timeoutMs: 10 });
+  assert.equal(res.metrics, null);
+  assert.match(res.error, /CDP timeout/);
+});
+
+test('browser audit gives up with the last seen URL when navigation never lands', async () => {
+  const res = await waitForAuditDocument(async () => {
+    throw new Error('Cannot find context with specified id');
+  }, 'http://127.0.0.1:4321/shop/admin/', { budgetMs: 30, delayMs: 1, timeoutMs: 10 });
+  assert.deepEqual(res, { navigated: false, href: '', readyState: '' });
+});
 
 test('auditRepoAssets passes cleanly on the live repository with zero missing assets', () => {
   const res = auditRepoAssets(ROOT);
@@ -92,6 +184,34 @@ test('startShopStaticServer serves Customer & Admin PWAs and blocks path travers
   } finally {
     await server.close();
   }
+});
+
+test('an unverified surface is reported as a warning, never as a pass', () => {
+  const lines = summarizeBrowserAudit([
+    { id: 'customer', label: 'Customer Storefront', ok: true, title: 'Satyanarayan Jewellers', hasManifest: true, brokenLocalImages: [], exceptions: [] },
+    {
+      id: 'admin',
+      label: 'Admin Desk PWA',
+      ok: false,
+      unverified: true,
+      reason: 'Could not read page metrics: CDP timeout on Runtime.evaluate',
+      exceptions: []
+    }
+  ]).join('\n');
+  assert.match(lines, /Customer Storefront \| ✅ Passed/);
+  assert.match(lines, /Admin Desk PWA \| ⚠️ Not verified/);
+  assert.doesNotMatch(lines, /Admin Desk PWA \| ❌ Failed/);
+  assert.match(lines, /could not be measured on this run/);
+  assert.match(lines, /CDP timeout/);
+});
+
+test('a failed surface still renders as a failure', () => {
+  const lines = summarizeBrowserAudit([
+    { id: 'customer', label: 'Customer Storefront', ok: false, title: '', hasManifest: false, brokenLocalImages: ['catalog/media/x.webp'], exceptions: ['boom'] }
+  ]).join('\n');
+  assert.match(lines, /Customer Storefront \| ❌ Failed/);
+  assert.match(lines, /catalog\/media\/x\.webp/);
+  assert.match(lines, /Exception on Customer Storefront: `boom`/);
 });
 
 test('runSiteAudit renders clean Markdown summary', async () => {

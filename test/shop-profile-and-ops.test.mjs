@@ -238,6 +238,16 @@ test('published catalogue ships sample pieces with real, on-disk media', async (
   assert.ok(products.some((item) => item.stockStatus === 'made_to_order'), 'made-to-order state should be demonstrated');
 });
 
+test('every publish path stamps an explicit sample marker on new catalogue records', () => {
+  for (const [label, source] of [['Customer desk', customerHtml], ['Admin desk', adminJs]]) {
+    assert.match(
+      source,
+      /sample: item\.sample === true/,
+      `${label} publish payload must state the sample marker explicitly`
+    );
+  }
+});
+
 test('storefront accepts the published media shape without loosening URL safety', () => {
   const start = customerHtml.indexOf('    function sanitizeCatalogMediaUrl(');
   const end = customerHtml.indexOf('    function mediaExtFromFile(', start);

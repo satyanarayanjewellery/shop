@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.46 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.47 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -3174,7 +3174,11 @@
       featured: Boolean(item.featured),
       note: item.note || '',
       media: publishedMedia,
-      createdAt: item.createdAt || new Date().toISOString()
+      createdAt: item.createdAt || new Date().toISOString(),
+      // The catalogue contract requires every published piece to state whether it is a
+      // demo sample. A real piece published from the desk is never a sample, so stamp the
+      // flag explicitly instead of leaving it undefined (which broke the regression suite).
+      sample: item.sample === true
     };
     const updatedList = [record, ...remote.items.filter((x) => x && x.id !== safeId)];
     const putPayload = {
