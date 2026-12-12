@@ -72,30 +72,5 @@
     ],
     "createdAt": "2026-11-28T16:40:00.000Z",
     "sample": true
-  },
-  {
-    "id": "sj-an-9902",
-    "name": "999 Silver Oxidised Payal",
-    "category": "Silver",
-    "purity": "999 Silver",
-    "weight": 42,
-    "makingPct": 20,
-    "price": 7950,
-    "priceBasis": "metal_making_gst",
-    "priceAsOf": "2026-11-30",
-    "sku": "SJ-AN-9902",
-    "stockStatus": "in_stock",
-    "stockQty": 4,
-    "featured": false,
-    "note": "Ghungroo bells · adjustable hook · pair price",
-    "media": [
-      {
-        "type": "image",
-        "src": "catalog/media/sj-silver-payal.jpg",
-        "mime": "image/jpeg"
-      }
-    ],
-    "createdAt": "2026-11-26T09:30:00.000Z",
-    "sample": true
   }
 ]
