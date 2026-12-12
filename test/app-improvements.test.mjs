@@ -57,6 +57,14 @@ const samplePrices = {
   spotGold: 4100, spotSilver: 48, usdInr: 85
 };
 
+test('catalogue prices are clearly marked indicative and WhatsApp enquiries ask customers to confirm', async () => {
+  const html = await loadHtml();
+  assert.match(html, /'catalog-price-note': 'ଆନୁମାନିକ ଦର/);
+  assert.match(html, /'catalog-price-note': 'संकेतात्मक कीमत/);
+  assert.match(html, /priceNum > 0 \? `<span class="shop-price-note">\$\{t\('catalog-price-note'\) \|\| 'Indicative price · confirm today'\}<\/span>` : ''/);
+  assert.match(html, /price > 0 \? \(t\('catalog-price-note'\) \|\| 'Indicative price · please confirm today'\) : ''/);
+});
+
 test('head has SEO, social and PWA hooks', async () => {
   const html = await loadHtml();
   for (const part of [
