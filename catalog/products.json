@@ -124,31 +124,6 @@
     "sample": true
   },
   {
-    "id": "sj-cn-2405",
-    "name": "24K Gold Coin 5 g (999.9)",
-    "category": "Gold",
-    "purity": "24K 999.9",
-    "weight": 5,
-    "makingPct": 2,
-    "price": 62900,
-    "priceBasis": "metal_making_gst",
-    "priceAsOf": "2026-11-30",
-    "sku": "SJ-CN-2405",
-    "stockStatus": "in_stock",
-    "stockQty": 6,
-    "featured": true,
-    "note": "Tamper-proof assay card · buy-back at board rate",
-    "media": [
-      {
-        "type": "image",
-        "src": "catalog/media/sj-gold-coin-5g.jpg",
-        "mime": "image/jpeg"
-      }
-    ],
-    "createdAt": "2026-11-25T15:00:00.000Z",
-    "sample": true
-  },
-  {
     "id": "sj-ps-9251",
     "name": "925 Silver Pooja Set",
     "category": "Silver",
