@@ -539,37 +539,37 @@
         --ruby-nav:#660d28; --ruby-track:#500a20; --ruby-gold:#f1cd83;
         --ruby-card:#fffdfa; --ruby-outline:#d9c79d;
         --ruby-title:#76102e; --ruby-ink:#2b1719; --ruby-muted:#6c584e;
-        --ruby-tile:#fffdf7; --ruby-line:#e2d7c1;
-        --ruby-button:#f1cd83; --ruby-on-button:#3b0d1e; --ruby-button-line:#c69f57;
+        --ruby-tile:#fffdf7; --ruby-line:#e2d7c1; --ruby-tag:#f7eedb; --ruby-tag-ink:#70491f;
         --ruby-feature:#fff5df; --ruby-feature-line:#c59b51;
+        --ruby-closed:#fbe8e6; --ruby-closed-ink:#90283d;
       }
       html.theme-dark {
         --ruby-mast:linear-gradient(145deg,#300e21,#670e2a);
         --ruby-nav:#301020; --ruby-track:#260e1d;
         --ruby-card:#211c26; --ruby-outline:#493e49;
         --ruby-title:#f6dca6; --ruby-ink:#fffbf6; --ruby-muted:#d5ccd8;
-        --ruby-tile:#18151e; --ruby-line:#3e3644;
-        --ruby-button:#efcd88; --ruby-on-button:#3b0d1e; --ruby-button-line:#c69f57;
+        --ruby-tile:#18151e; --ruby-line:#3e3644; --ruby-tag:#302937; --ruby-tag-ink:#f3edf5;
         --ruby-feature:#401929; --ruby-feature-line:#c59b51;
+        --ruby-closed:#451e30; --ruby-closed-ink:#ffbec7;
       }
       html:root #app-header{background:var(--ruby-mast)!important;border-bottom:3px double var(--ruby-gold)!important;isolation:isolate}
       .ruby-lace{position:absolute;inset:0;z-index:-1;opacity:.24;pointer-events:none}
       #rates-header-bar{max-width:56rem;padding:16px 16px 13px;gap:12px}
-      #rates-header-bar :is(h1,p,svg,.ruby-status>span){color:#fff6e6!important}
+      #rates-header-bar :is(h1,p,select,button,svg,.ruby-status>span){color:#fff6e6!important}
       .ruby-brand,.ruby-status,.ruby-controls{display:flex;align-items:center;gap:8px;width:100%}
       .ruby-brand>div:first-child{border-radius:50%;width:clamp(40px,12vw,48px);height:auto;aspect-ratio:1;border-color:var(--ruby-gold)!important;box-shadow:none}
       .ruby-brand h1{font:700 clamp(14px,4.55vw,22px)/1.25 Georgia,serif;letter-spacing:0}
       #header-location-subtitle{font-size:11px;margin-top:3px}
-      #rates-header-bar :is(#app-language,.ruby-controls>div:first-child,#customer-theme-toggle,#header-market-pill){background:var(--ruby-button)!important;border:1px solid var(--ruby-button-line)!important;border-radius:11px;box-shadow:none;color:var(--ruby-on-button)!important}
+      #rates-header-bar :is(#app-language,.ruby-controls>div:first-child,#customer-theme-toggle,#header-market-pill){background:#28081629!important;border:1px solid #ffead44d!important;border-radius:11px;box-shadow:none}
       #app-language{margin-left:auto;width:51px;padding:6px 3px 6px 8px;font-size:12px}
       #rates-header-bar option{color:#321423!important;background:#fff9ea!important}
       .ruby-status{flex-wrap:wrap;row-gap:4px}
       #rates-header-bar .ruby-status>span{background:none!important;border:0;padding:0;font-size:clamp(10px,2.6vw,12px)}
       .ruby-meta{display:flex;align-items:center;flex-basis:100%;gap:6px;color:#fff6e6;font-size:clamp(10px,2.6vw,12px)}
       #rates-header-bar #customer-version-badge{margin-left:auto;color:var(--ruby-gold)!important;background:#260e1d55!important;border-color:#efcd8366!important}
-      #whatsapp-channel-link{background:var(--ruby-button)!important;color:var(--ruby-on-button)!important;border:1px solid var(--ruby-button-line)!important;padding:5px 9px;gap:5px;font-size:11px;font-weight:600}
-      #whatsapp-channel-link:hover{filter:brightness(1.06)}
-      #whatsapp-channel-link:focus-visible{outline:2px solid var(--ruby-on-button);outline-offset:2px}
+      #whatsapp-channel-link{background:#086442;color:white;border:1px solid #88e5b6;padding:5px 9px;gap:5px;font-size:11px;font-weight:600}
+      #whatsapp-channel-link:hover{background:#09764d}
+      #whatsapp-channel-link:focus-visible{outline:2px solid var(--ruby-gold);outline-offset:2px}
       @media(max-width:350px){.ruby-meta{gap:4px}#whatsapp-channel-link{padding:5px 6px}}
       #rates-header-bar #header-market-pill{border-radius:24px;padding:4px 10px;font-size:11px}
       #header-market-pill[data-pill-state=closed]>span,#view-rates [data-badge-state=closed]>span{background:currentColor!important;width:5px;height:5px}
@@ -579,13 +579,14 @@
       #customer-theme-toggle{padding:7px 12px;gap:3px;min-height:32px}
       #rates-header-bar .ruby-controls>div[role=group]{width:100%;border-radius:30px;padding:3px;background:var(--ruby-track)!important;border-color:#efcd837a!important}
       .ruby-controls [role=group] button{flex:1;border-radius:30px;font-weight:700;padding:7px 2px;font-size:12px;box-shadow:none}
-      #rates-header-bar :is(button,select):hover{filter:brightness(1.06)}
+      #rates-header-bar button:is([aria-pressed=true][id^=btn-mode],.bg-amber-500){background:var(--ruby-gold)!important;color:#380f1c!important}
+      #rates-header-bar :is(button,select):hover{filter:brightness(1.2)}
       #rates-header-bar :focus-visible{outline:2px solid var(--ruby-gold);outline-offset:2px}
 
       #view-rates .glass-card{background:var(--ruby-card)!important;border-color:var(--ruby-outline)!important;color:var(--ruby-ink);box-shadow:0 6px 16px #4612210a!important}
       #view-rates .glass-card h2{font:700 22px/1.2 Georgia,serif;color:var(--ruby-title)!important}
       #view-rates h2+p{font-size:11px;color:var(--ruby-muted)!important;margin-top:1px}
-      #view-rates [data-badge-state=closed]{font-size:11px;padding:4px 10px;color:var(--ruby-on-button)!important;background:var(--ruby-button)!important;border-color:var(--ruby-button-line)!important}
+      #view-rates [data-badge-state=closed]{font-size:11px;padding:4px 10px;color:var(--ruby-closed-ink)!important;background:var(--ruby-closed)!important;border-color:var(--ruby-line)!important}
       #inr-rates-section .glass-card>.mb-3{margin-bottom:9px}
       #inr-rates-section .glass-card>.border-t{padding:0;border:0;margin-top:10px}
       #inr-rates-section .mb-2{line-height:16px;margin-bottom:7px}
@@ -597,25 +598,19 @@
       :is(#inr-rates-section,#usd-spot-section) .rate-tile{padding:8px 3px 5px;border-radius:10px;container-type:inline-size;background:var(--ruby-tile)!important;border-color:var(--ruby-line)!important;box-shadow:0 2px 6px #36142206!important}
       :is(#inr-rates-section,#usd-spot-section) .rate-tile .price-num{font-size:min(16.8cqi,18px);color:var(--ruby-ink)!important;line-height:20px}
       :is(#inr-rates-section,#usd-spot-section) .rate-tile .price-num+p{font-size:min(13.35cqi,13px);color:var(--ruby-muted)!important;line-height:16px;letter-spacing:-.02em}
-      :is(#inr-rates-section,#usd-spot-section) .rate-tile>span{background:var(--ruby-button)!important;color:var(--ruby-on-button)!important;border:none;border-radius:6px;font-size:clamp(10px,2.6vw,13px);line-height:14px;font-weight:700}
+      :is(#inr-rates-section,#usd-spot-section) .rate-tile>span{background:var(--ruby-tag)!important;color:var(--ruby-tag-ink)!important;border:none;border-radius:6px;font-size:clamp(10px,2.6vw,13px);line-height:14px;font-weight:700}
       :is(#inr-rates-section,#usd-spot-section) :is(.rate-tile-gold-hi,.rate-tile-silver-hi){background:var(--ruby-feature)!important;border-color:var(--ruby-feature-line)!important}
 
       html:root :is(#desktop-nav-bar,#mobile-nav-bar){background:var(--ruby-nav)!important;border-color:#bd9356!important}
       #mobile-nav-bar{border-top-width:2px}
       #mobile-nav-grid{height:57px;padding:0}
-      #mobile-nav-grid button,#desktop-nav-bar button{gap:4px;margin-inline:2px}
+      #mobile-nav-grid button,#desktop-nav-bar button{background:transparent!important;color:#f6dfe2!important;border-color:transparent!important;gap:4px}
+      #mobile-nav-grid button[aria-current],#desktop-nav-bar button[aria-current]{color:var(--ruby-gold)!important;font-weight:bold}
+      #desktop-nav-bar button:is([aria-current],:hover){background:#ffffff14!important}
       #mobile-nav-grid .nav-label{font-size:10.5px}
       #mobile-nav-grid svg{width:18px;height:18px}
       #mobile-nav-grid #mobile-rates-fab{width:44px;height:44px;border:3px solid var(--ruby-nav)!important;margin-top:-22px;box-shadow:none!important}
       #mobile-nav-grid .center-rate-fab-active{background:var(--ruby-gold)!important;color:#410f1c!important}
-      /* ---- One button colour for the whole customer desk ----
-         Every control a customer can press wears the same Royal Ruby gold, on both
-         boards and in both rooms. The pressed/selected one is marked with a ring
-         instead of a second fill, so nothing gets lost. */
-      body button:not(#btn-avatar-quick),#app-header select{background:var(--ruby-button)!important;color:var(--ruby-on-button)!important;border-color:var(--ruby-button-line)!important}
-      body button:not(#btn-avatar-quick):hover{filter:brightness(1.06)}
-      body button.is-active,body button[aria-current],body button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ruby-on-button)!important;font-weight:700}
-      #btn-avatar-quick{background:var(--ruby-button)!important;border-color:var(--ruby-button-line)!important}
       @media(max-width:767px){
         #app-header{position:relative}
         #main-content:has(#view-rates:not(.hidden)){padding:14px 3.55vw 90px}
@@ -680,7 +675,7 @@
             <span id="header-live-datetime" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-200 bg-slate-900/90 border border-slate-700/90 rounded-md px-2 py-0.5 tabular-nums select-none">--</span>
         <div class="ruby-meta">
           <span class="font-mono">GSTIN: 21AFNPP7926E1ZC</span>
-          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.52</span>
+          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.53</span>
           <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow our WhatsApp channel" class="inline-flex items-center rounded-full no-underline">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
             Channel
@@ -1312,7 +1307,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.52 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.53 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1378,7 +1373,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.52 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -2244,7 +2239,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.52</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.53</span>
     </div>
 
   </main>
@@ -2288,7 +2283,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.52 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2348,7 +2343,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.52 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2412,7 +2407,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.52 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2434,8 +2429,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.52';
-    const ADMIN_APP_VERSION = 'v1.0.52 Beta';
+    const APP_VERSION = 'v1.0.53';
+    const ADMIN_APP_VERSION = 'v1.0.53 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
