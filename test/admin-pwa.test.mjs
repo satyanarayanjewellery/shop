@@ -599,4 +599,66 @@ test('16. Version gate exempts CI/config/docs-only changes but still guards ship
   }
 });
 
+test('17. Admin owner dashboard shows bid (buy) and ask (sell) prices with configurable buy spread', () => {
+  assert.doesNotThrow(() => new vm.Script(adminJs, { filename: 'admin/app.js' }));
+  const api = loadAdminApi();
+  assert.ok(api, 'Expected __ADMIN_PWA_API__ to be exposed');
+
+  // Default: buyPremiumPct 0 means bid = landed parity; ask = retail board.
+  const prices = api.computeCityPrices('cuttack', 3200, 34.5, 86.5);
+  assert.ok(Number.isFinite(prices.gold999BidExGst));
+  assert.ok(Number.isFinite(prices.gold916BidExGst));
+  assert.ok(Number.isFinite(prices.silver999BidExGst));
+  assert.ok(prices.gold999BidExGst < prices.gold999ExGst, 'default bid (0% buy spread) should be below ask (+1.6% sell spread)');
+  assert.ok(prices.silver999BidExGst < prices.silver999ExGst, 'default silver bid should be below ask');
+
+  // Bid at 0% buy spread equals landed parity (no retail premium).
+  const landedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15; // duty only
+  assert.equal(prices.gold999BidExGst, Math.round(landedGoldPerG * 10));
+  assert.equal(prices.gold916BidExGst, Math.round(landedGoldPerG * 10 * (916 / 999)));
+  assert.equal(prices.gold999Bid, Math.round(landedGoldPerG * 10 * 1.03));
+
+  // Custom buy spread works and is independent from ask spread.
+  const custom = api.computeCityPrices('cuttack', 3200, 34.5, 86.5, {
+    statutory: {
+      gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 2, buyPremiumPct: -1 },
+      silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 3, buyPremiumPct: 0.5 }
+    }
+  });
+  const landedSilverPerKg = ((34.5 * 86.5) / 31.1034768) * 1.15 * 1000;
+  assert.equal(custom.gold999ExGst, Math.round(landedGoldPerG * 10 * 1.02), 'ask uses retailPremiumPct');
+  assert.equal(custom.gold999BidExGst, Math.round(landedGoldPerG * 10 * 0.99), 'bid uses buyPremiumPct');
+  assert.equal(custom.silver999ExGst, Math.round(landedSilverPerKg * 1.03), 'silver ask uses retailPremiumPct');
+  assert.equal(custom.silver999BidExGst, Math.round(landedSilverPerKg * 1.005), 'silver bid uses buyPremiumPct');
+
+  // Dashboard markup exposes bid+ask elements for gold and silver.
+  for (const id of [
+    'r-g916-bid-ex', 'r-g916-bid-gst', 'r-s999-bid-ex', 'r-s999-bid-gst',
+    'r-g999-bid-ex', 'r-g995-bid-ex', 'r-g750-bid-ex', 'r-s925-bid-ex', 'r-s750-bid-ex',
+    'r-g999-bid-gst', 'r-g995-bid-gst', 'r-g750-bid-gst', 'r-s925-bid-gst', 'r-s750-bid-gst'
+  ]) {
+    assert.ok(adminHtml.includes(`id="${id}"`), `Missing bid element #${id} in admin/index.html`);
+  }
+  assert.match(adminHtml, /Ask\s*·\s*Sell/);
+  assert.match(adminHtml, /Bid\s*·\s*Buy/);
+
+  // Statutory form exposes buy-spread inputs and validator accepts them.
+  for (const id of ['st-gold-buy-spread', 'st-silver-buy-spread']) {
+    assert.ok(adminHtml.includes(`id="${id}"`), `Missing statutory buy spread input #${id}`);
+  }
+  const ok = api.validateStatutoryDraft({
+    gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, buyPremiumPct: -0.5, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' },
+    silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, buyPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' }
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.payload.gold.buyPremiumPct, -0.5);
+  assert.equal(ok.payload.silver.buyPremiumPct, 0);
+
+  const badBuy = api.validateStatutoryDraft({
+    gold: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, buyPremiumPct: 99, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' },
+    silver: { importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, buyPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28' }
+  });
+  assert.equal(badBuy.ok, false);
+});
+
 

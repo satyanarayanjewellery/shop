@@ -838,6 +838,27 @@ h2.view-heading, .view-heading .display {
 .hero-metal-sub { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 0.32rem; line-height: 1.45; }
 .hero-metal-sub strong { color: var(--text-2); font-weight: 650; }
 
+/* Bid / Ask price pair (owner desk). Ask = sell (retail board), Bid = buy (buyback). */
+.price-pair { display: grid; grid-template-columns: 1fr; gap: 0.65rem; margin-top: 0.55rem; }
+.price-leg .hero-metal-price { margin-top: 0.1rem; }
+@media (min-width: 520px) { .price-pair { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 0.85rem; align-items: end; } }
+.price-leg { min-width: 0; }
+.price-leg.is-bid { padding-top: 0.1rem; }
+@media (min-width: 520px) { .price-leg.is-bid { border-left: 1px solid var(--border-soft); padding-left: 0.85rem; } }
+.price-leg-tag {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  font-size: var(--fs-2xs); font-weight: 750; letter-spacing: var(--ls-caps); text-transform: uppercase;
+  color: var(--gold-soft); margin-bottom: 0.18rem;
+}
+.price-leg-tag.is-bid { color: var(--text-muted); }
+.price-leg-tag small { font-size: inherit; font-weight: 650; letter-spacing: 0.04em; opacity: 0.85; }
+.hero-metal-price.is-bid {
+  font-size: clamp(1.45rem, 3.2vw, 2rem);
+  color: var(--text-2);
+  margin-top: 0.35rem;
+}
+.hero-metal-price.is-bid .unit { font-size: var(--fs-2xs); }
+
 /* Compact purity grid under the two hero metals. */
 .purity-grid { display: grid; gap: 0.55rem; }
 
@@ -850,6 +871,16 @@ h2.view-heading, .view-heading .display {
 .purity-tile .tile-tag { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.03em; color: var(--text-muted); text-transform: uppercase; }
 .purity-tile .tile-main { font-size: 1.02rem; font-weight: 750; color: var(--text); margin-top: 0.18rem; transition: color var(--dur-2) ease; }
 .purity-tile .tile-sub { font-size: var(--fs-2xs); color: var(--text-dim); margin-top: 0.14rem; line-height: 1.4; }
+.tile-row { display: flex; align-items: baseline; gap: 0.4rem; margin-top: 0.16rem; }
+.tile-row.is-bid { margin-top: 0.08rem; }
+.tile-row .tile-main { margin-top: 0; }
+.tile-row .tile-main.is-bid { font-size: 0.92rem; color: var(--text-2); }
+.tile-row-label {
+  flex: 0 0 auto;
+  font-size: var(--fs-2xs); font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--gold-soft); min-width: 2rem;
+}
+.tile-row-label.is-bid { color: var(--text-muted); }
 
 /* KPI strip — one continuous instrument panel, not four loose boxes. */
 .kpi-strip {
