@@ -53,7 +53,8 @@ test('page metrics are read synchronously so a frozen timer queue cannot hang th
       result: {
         value: JSON.stringify({
           readyState,
-          title: 'Satyanarayan Jewellers',
+          // While loading there is no title yet, which is what keeps the audit polling.
+          title: readyState === 'complete' ? 'Satyanarayan Jewellers' : '',
           hasManifest: true,
           hasViewport: true,
           brokenLocalImages: []
@@ -71,6 +72,25 @@ test('page metrics are read synchronously so a frozen timer queue cannot hang th
     assert.equal(call.params.returnByValue, true);
     assert.equal(call.timeoutMs, 500, 'each probe stays bounded');
   }
+});
+
+test('a page stuck loading remote assets still yields usable metrics', async () => {
+  // readyState can stay 'loading' forever when third-party fonts/images never answer; the
+  // audit must not spin until its budget runs out in that case.
+  const res = await collectPageMetrics(async () => ({
+    result: {
+      value: JSON.stringify({
+        readyState: 'loading',
+        title: 'Satyanarayan Jewellers',
+        hasManifest: true,
+        hasViewport: true,
+        brokenLocalImages: []
+      })
+    }
+  }), { budgetMs: 5000, delayMs: 1, timeoutMs: 100 });
+  assert.equal(res.error, null);
+  assert.equal(res.metrics.readyState, 'loading');
+  assert.equal(res.metrics.title, 'Satyanarayan Jewellers');
 });
 
 test('page metrics report the failure instead of throwing when the renderer never answers', async () => {

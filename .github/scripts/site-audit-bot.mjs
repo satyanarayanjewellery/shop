@@ -445,7 +445,7 @@ export const PAGE_METRICS_EXPRESSION = `JSON.stringify({
 // the page is hostage to that target's timer queue: a backgrounded target can have its timers
 // frozen, so `await new Promise(r => setTimeout(r, 250))` never settles and the whole audit
 // dies on a 25 s CDP timeout instead of measuring anything.
-export async function collectPageMetrics(send, { budgetMs = 20000, delayMs = 400, timeoutMs = 6000 } = {}) {
+export async function collectPageMetrics(send, { budgetMs = 45000, delayMs = 250, timeoutMs = 4000 } = {}) {
   const deadline = Date.now() + budgetMs;
   let last = { metrics: null, error: null };
   while (Date.now() < deadline) {
@@ -457,7 +457,10 @@ export async function collectPageMetrics(send, { budgetMs = 20000, delayMs = 400
       const value = res?.result?.value;
       if (value) {
         last = { metrics: JSON.parse(value), error: null };
-        if (last.metrics?.readyState && last.metrics.readyState !== 'loading') return last;
+        // A usable snapshot is one with a real document title. readyState is deliberately
+        // not required: a page whose remote fonts/images never answer (offline CI runner,
+        // extranet asset) stays 'loading' forever even though its DOM hooks are all there.
+        if (last.metrics?.title) return last;
       } else {
         last = { metrics: null, error: 'Runtime.evaluate returned no metrics' };
       }
