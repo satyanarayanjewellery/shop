@@ -140,28 +140,20 @@ test('WhatsApp channel link and its styling are preserved', async () => {
   assert.ok(html.includes('S.browser_fallback_url='));
 });
 
-test('customer theme toggle switches between the obsidian and ivory rooms', async () => {
+test('customer theme toggle supports persistent light and dark modes', async () => {
   const html = await loadHtml();
-  assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to ivory theme"/);
+  assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to light theme"/);
   assert.match(html, /sj-customer-theme/);
-  assert.match(html, /root\.classList\.toggle\('theme-light'\)/);
-  // The browser chrome colour follows the room: obsidian graphite / ivory alabaster.
-  assert.match(html, /setAttribute\('content', inDaylight \? '#F5F1E8' : '#0E0C0B'\)/);
-  assert.match(html, /html\.theme-light \.shop-hero/);
-  assert.match(html, /html\.theme-light \.glass-card/);
-  // Obsidian & Champagne is the house theme: graphite surfaces, ivory ink, champagne accent.
-  assert.match(html, /:root\{\s*color-scheme:dark;\s*--sj-bg:#070605/);
-  assert.match(html, /--sj-accent:#C9A24A/);
-  assert.match(html, /--sj-ink:#F5EFE3/);
-  // The ivory salon carries the deeper bronze so label text still clears AA.
-  assert.match(html, /html\.theme-light\{[\s\S]{0,400}--sj-accent:#755A16/);
-  assert.ok(!html.includes('--sj-accent:#1F4E79'), 'the corporate navy accent must not return');
+  assert.match(html, /root\.classList\.toggle\('theme-dark'\)/);
+  assert.match(html, /setAttribute\('content', isDark \? '#090607' : '#F7F6F2'\)/);
+  assert.match(html, /html\.theme-dark \.shop-hero/);
+  assert.match(html, /html\.theme-dark \.glass-card/);
 });
 
 test('manifest and service worker are valid, referenced, and prevent cache poisoning', async () => {
   const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'Satyanarayan Jewellers — Live Gold & Silver Price Desk');
-  assert.equal(manifest.theme_color, '#0E0C0B');
+  assert.equal(manifest.theme_color, '#090607');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   assert.ok(manifest.icons.some(i => i.sizes === '192x192'));
   assert.ok(manifest.icons.some(i => i.sizes === '512x512'));
@@ -1643,4 +1635,32 @@ test('rates footer shows sync time, fetch duration and ticks/s alongside GSTIN',
   assert.ok(wsCloseBody.includes('renderFooterSyncMeta();'));
   const disconnectBody = html.slice(html.indexOf('function disconnectLiveWebSocket('), html.indexOf('function sanitizeStatutoryPayload('));
   assert.ok(disconnectBody.includes('renderFooterSyncMeta();'));
+});
+
+test('the gold room is the default room, and the cream room is one tap away', async () => {
+  const html = await loadHtml();
+
+  // --- boot: the gold room is applied unless the visitor explicitly chose the cream room -----
+  const boot = html.match(/<script>try\{if\(localStorage\.getItem\('sj-customer-theme'\)(.*?)\)document\.documentElement\.classList\.add\('theme-dark'\)\}catch\{\}<\/script>/);
+  assert.ok(boot, 'the pre-paint theme boot script must exist');
+  assert.equal(boot[1], "!=='light'", 'the gold room must be the default, not the opt-in');
+
+  // --- the dark room must actually be a full treatment, not a stub ---------------------------
+  const darkRules = (html.match(/html\.theme-dark/g) || []).length;
+  assert.ok(darkRules > 90, `the gold room needs its full rule set (found ${darkRules})`);
+
+  // --- first paint must not flash cream: the meta and the manifest claim the gold room -------
+  assert.ok(html.includes('<meta name="theme-color" content="#090607" id="theme-color-meta" />'), 'theme-color must match the gold room at load');
+  const manifest = JSON.parse(await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.theme_color, '#090607');
+  assert.equal(manifest.background_color, '#090607');
+
+  // --- the toggle opens the cream room and describes the room you are NOT in -----------------
+  assert.ok(html.includes('const dark = () => root.classList.contains(\'theme-dark\');'), 'the toggle must key off the dark room');
+  assert.ok(html.includes("button.querySelector('.theme-toggle-label').textContent = isDark ? 'Light' : 'Dark';"), 'the toggle label must name the room it switches to');
+  assert.ok(html.includes("button.setAttribute('aria-label', `Switch to ${target} theme`);"), 'the toggle must announce the target room');
+
+  // Its resting markup must match the gold room, or a keyboard user hears the wrong state.
+  assert.match(html, /id="customer-theme-toggle"[^>]*aria-pressed="true"/);
+  assert.match(html, /<span class="theme-toggle-label">Light<\/span>/);
 });

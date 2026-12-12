@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.40 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.41 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -17,7 +17,7 @@
 
   const ADMIN_GH_TOKEN_KEY = 'sj_product_admin_gh_token_v1';
   const ADMIN_THEME_KEY = 'sj_admin_theme_v1';
-  const THEME_META_COLORS = { dark: '#070605', light: '#F5F1E8' };
+  const THEME_META_COLORS = { dark: '#0B0908', light: '#F6F1E7' };
   const ADMIN_VERIFIED_META_KEY = 'sj_admin_verified_meta_v1';
   const STORAGE_KEYS = {
     lastRates: 'satyanarayan_last_rates_v1',
@@ -1444,12 +1444,12 @@
     const stamp = todayIstIso();
     return `<div class="bill-preview-paper" style="max-width:52rem;margin:0 auto;">
       <h1 style="font-size:1rem;margin:0 0 0.2rem;">Satyanarayan Jewellers — Inventory Sheet</h1>
-      <p style="margin:0 0 0.5rem;font-size:0.68rem;color:#6E5F46;">Cuttack, Odisha · GSTIN ${SHOP_GSTIN} · Printed ${escapeHtml(stamp)} · ${(items || []).length} item(s)</p>
+      <p style="margin:0 0 0.5rem;font-size:0.68rem;color:#5C4722;">Cuttack, Odisha · GSTIN ${SHOP_GSTIN} · Printed ${escapeHtml(stamp)} · ${(items || []).length} item(s)</p>
       <table>
         <thead><tr><th>Item</th><th>Code</th><th>Purity</th><th>Weight (g)</th><th>Stock</th><th>Pieces</th><th>Price</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7">No inventory items.</td></tr>'}</tbody>
       </table>
-      <p style="margin:0.5rem 0 0;font-size:0.64rem;color:#6E5F46;">Device-generated sheet for counter use. Prices follow the last published basis; confirm against the live board before quoting.</p>
+      <p style="margin:0.5rem 0 0;font-size:0.64rem;color:#5C4722;">Device-generated sheet for counter use. Prices follow the last published basis; confirm against the live board before quoting.</p>
     </div>`;
   }
 
