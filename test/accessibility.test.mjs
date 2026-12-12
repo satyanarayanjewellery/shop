@@ -63,20 +63,14 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
   const LIGHT_SURFACES = ['#FFFFFF', '#F7F6F2'];
   const DARK_SURFACES = ['#070506', '#130B0E', '#24151A', '#0B0709'];
 
-  // Each entry: declaration as it appears in the stylesheet, and the surfaces it is painted on.
-  const LIGHT = {
-    'search placeholder': [/html\.theme-light,?[^{}]*\.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})/, ['.shop-search input::placeholder{color:(#[0-9A-Fa-f]{6})!important'], LIGHT_SURFACES],
-  };
-
-  // The light room's placeholder and eyebrow are plain (non-theme-dark) declarations.
   const lightChecks = [
-    ['.shop-search input::placeholder{color:(#[0-9A-Fa-f]{6})!important}', 'light search placeholder', LIGHT_SURFACES],
-    ['.shop-eyebrow,\.shop-cat-tag{color:(#[0-9A-Fa-f]{6})!important}', 'light eyebrow / category tag', LIGHT_SURFACES],
-    ['.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important', 'light closed pill', ['#FCE8E8']],
-    ['.shop-search svg,\.shop-results-count,\.shop-price-now \.shop-price-unit,\.shop-price-note\{color:(#[0-9A-Fa-f]{6})!important', 'light muted shop text', LIGHT_SURFACES]
+    [/\.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'light search placeholder', LIGHT_SURFACES],
+    [/\.shop-eyebrow,\.shop-cat-tag\{color:(#[0-9A-Fa-f]{6})!important/, 'light eyebrow / category tag', LIGHT_SURFACES],
+    [/\.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'light closed pill', ['#FCE8E8']],
+    [/\.shop-search svg,\.shop-results-count,\.shop-price-now \.shop-price-unit,\.shop-price-note\{color:(#[0-9A-Fa-f]{6})!important/, 'light muted shop text', LIGHT_SURFACES]
   ];
   for (const [re, label, surfaces] of lightChecks) {
-    const m = html.match(new RegExp(re));
+    const m = html.match(re);
     assert.ok(m, `${label} must exist in the light room`);
     for (const surface of surfaces) {
       const ratio = contrastRatio(m[1], surface);
@@ -86,11 +80,11 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
 
   // The dark room's placeholder and its "closed now" pill.
   const darkChecks = [
-    ['html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important', 'dark search placeholder', DARK_SURFACES],
-    ['html\.theme-dark \.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important', 'dark closed pill', ['#24151A']]
+    [/html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'dark search placeholder', DARK_SURFACES],
+    [/html\.theme-dark \.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'dark closed pill', ['#24151A']]
   ];
   for (const [re, label, surfaces] of darkChecks) {
-    const m = html.match(new RegExp(re));
+    const m = html.match(re);
     assert.ok(m, `${label} must exist in the dark room`);
     for (const surface of surfaces) {
       const ratio = contrastRatio(m[1], surface);
