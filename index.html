@@ -356,6 +356,10 @@
     :root{color-scheme:light}
     body{background:#F7F6F2!important;background-image:radial-gradient(ellipse 90% 420px at 50% 0%,rgba(190,158,93,0.10) 0%,rgba(247,246,242,0) 70%)!important;color:#282722!important}
     ::selection{background:rgba(161,124,45,.2);color:#282722}
+    /* Page selection styling lives on body::selection directly. Do NOT put selection:bg-amber-* or
+       selection:text-amber-* utility classes on <body>: the blanket [class*=] theme reskins below
+       match those substrings and would repaint the whole page background (muddy olive on dark). */
+    body::selection{background-color:rgba(212,175,55,.3);color:#F9EBB8}
     [class*="bg-slate-"]{background-color:#FFFFFF!important}
     [class*="text-slate-"]{color:#55544E!important}
     [class~="text-white"]{color:#282722!important}
@@ -591,7 +595,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+<body class="min-h-screen antialiased">
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <div id="rates-live-region" class="visually-hidden" role="status" aria-live="polite"></div>
 
