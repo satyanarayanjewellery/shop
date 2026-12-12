@@ -74,31 +74,6 @@
     "sample": true
   },
   {
-    "id": "sj-rg-1842",
-    "name": "18K Diamond Solitaire Ring",
-    "category": "Other",
-    "purity": "18K 750",
-    "weight": 3.8,
-    "makingPct": 15,
-    "price": 86100,
-    "priceBasis": "metal_making_gst",
-    "priceAsOf": "2026-11-30",
-    "sku": "SJ-RG-1842",
-    "stockStatus": "in_stock",
-    "stockQty": 1,
-    "featured": false,
-    "note": "0.32 ct centre · IGI certificate · pavé shoulders",
-    "media": [
-      {
-        "type": "image",
-        "src": "catalog/media/sj-diamond-ring.jpg",
-        "mime": "image/jpeg"
-      }
-    ],
-    "createdAt": "2026-11-27T12:15:00.000Z",
-    "sample": true
-  },
-  {
     "id": "sj-an-9902",
     "name": "999 Silver Oxidised Payal",
     "category": "Silver",
