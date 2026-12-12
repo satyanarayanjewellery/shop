@@ -702,6 +702,13 @@ if (isDirectExecution) {
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
   }
+  if (result.ok) {
+    // Keep unverified surfaces visible in the checks UI even though they do not fail the
+    // run: silently "passing" a page nobody measured would be worse than the flake.
+    for (const page of result.browser.pages?.filter((p) => p.unverified) || []) {
+      console.log(`::warning::${page.label} could not be verified in this run: ${String(page.reason || 'renderer did not answer').replace(/\r?\n/g, ' ').slice(0, 400)}`);
+    }
+  }
   if (!result.ok) {
     if (process.env.GITHUB_ACTIONS === 'true') {
       if (!result.assets.ok) {
