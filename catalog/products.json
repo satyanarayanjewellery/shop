@@ -1,18 +1,18 @@
 [
   {
     "id": "prod-1797059074973-7vok6",
-    "name": "Necles",
+    "name": "Light weight necklace",
     "category": "Gold",
     "purity": "22K 916",
     "weight": 7.79,
     "makingPct": 10,
-    "price": 104684,
+    "price": 104658,
     "priceBasis": "metal_making_gst",
-    "sku": "",
+    "sku": "004744",
     "stockStatus": "in_stock",
     "stockQty": 1,
     "featured": true,
-    "note": "",
+    "note": "Necles",
     "media": [
       {
         "type": "image",
