@@ -31,10 +31,7 @@ function contrastRatio(fg, bg) {
   return (a + 0.05) / (b + 0.05);
 }
 
-// Surfaces the customer desk's muted text sits on. The house theme is the obsidian
-// finishing room; the ivory daylight salonis the alternate, checked further down.
-const OBSIDIAN_SURFACES = ['#0E0C0B', '#141110', '#1B1715', '#070605'];
-const IVORY_SURFACES = ['#FFFDF8', '#FAF6EE', '#F0E9DB', '#F5F1E8'];
+const SURFACES = ['#070506', '#130B0E', '#24151A'];
 
 // ---------- customer desk ----------
 
@@ -48,25 +45,62 @@ test('customer muted text tokens clear WCAG AA (4.5:1) on every surface they sit
   for (const [label, re] of Object.entries(tokens)) {
     const match = html.match(re);
     assert.ok(match, `${label} token must exist`);
-    for (const surface of OBSIDIAN_SURFACES) {
+    for (const surface of SURFACES) {
       const ratio = contrastRatio(match[1], surface);
       assert.ok(ratio >= 4.5, `${label} ${match[1]} on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
     }
   }
-  // The opt-in ivory salon must keep its muted bronze-greys readable on its own surfaces.
-  for (const surface of IVORY_SURFACES) {
-    for (const ink of ['#6B5D4B', '#6E5F46', '#755A16']) {
-      const ratio = contrastRatio(ink, surface);
-      assert.ok(ratio >= 4.5, `ivory muted ${ink} on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
-    }
-  }
-  // Champagne on obsidian is the signature pairing; it must stay AA for label text.
-  for (const surface of OBSIDIAN_SURFACES) {
-    const ratio = contrastRatio('#C9A24A', surface);
-    assert.ok(ratio >= 4.5, `champagne #C9A24A on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
-  }
   // The old near-invisible values must not creep back.
   for (const retired of ['#6E5B60', '#9A8B8E']) {
+    assert.ok(!html.includes(retired), `${retired} was below AA and must not return`);
+  }
+});
+
+test('both rooms keep their small text above WCAG AA after the luxury rework', async () => {
+  const html = await read('index.html');
+
+  // Light (cream) room sits on white cards and the cream page; dark room sits on near-black plates.
+  const LIGHT_SURFACES = ['#FFFFFF', '#F7F6F2'];
+  const DARK_SURFACES = ['#070506', '#130B0E', '#24151A', '#0B0709'];
+
+  // Each entry: declaration as it appears in the stylesheet, and the surfaces it is painted on.
+  const LIGHT = {
+    'search placeholder': [/html\.theme-light,?[^{}]*\.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})/, ['.shop-search input::placeholder{color:(#[0-9A-Fa-f]{6})!important'], LIGHT_SURFACES],
+  };
+
+  // The light room's placeholder and eyebrow are plain (non-theme-dark) declarations.
+  const lightChecks = [
+    ['.shop-search input::placeholder{color:(#[0-9A-Fa-f]{6})!important}', 'light search placeholder', LIGHT_SURFACES],
+    ['.shop-eyebrow,\.shop-cat-tag{color:(#[0-9A-Fa-f]{6})!important}', 'light eyebrow / category tag', LIGHT_SURFACES],
+    ['.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important', 'light closed pill', ['#FCE8E8']],
+    ['.shop-search svg,\.shop-results-count,\.shop-price-now \.shop-price-unit,\.shop-price-note\{color:(#[0-9A-Fa-f]{6})!important', 'light muted shop text', LIGHT_SURFACES]
+  ];
+  for (const [re, label, surfaces] of lightChecks) {
+    const m = html.match(new RegExp(re));
+    assert.ok(m, `${label} must exist in the light room`);
+    for (const surface of surfaces) {
+      const ratio = contrastRatio(m[1], surface);
+      assert.ok(ratio >= 4.5, `${label} ${m[1]} on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
+    }
+  }
+
+  // The dark room's placeholder and its "closed now" pill.
+  const darkChecks = [
+    ['html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important', 'dark search placeholder', DARK_SURFACES],
+    ['html\.theme-dark \.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important', 'dark closed pill', ['#24151A']]
+  ];
+  for (const [re, label, surfaces] of darkChecks) {
+    const m = html.match(new RegExp(re));
+    assert.ok(m, `${label} must exist in the dark room`);
+    for (const surface of surfaces) {
+      const ratio = contrastRatio(m[1], surface);
+      assert.ok(ratio >= 4.5, `${label} ${m[1]} on ${surface} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
+    }
+  }
+
+  // Values that genuinely failed AA must not creep back. (#A33A42 stays: it is 6.48:1 on white,
+  // it was only ever wrong for the dark room, which now uses its own rose.)
+  for (const retired of ['#89877F', '#77756D']) {
     assert.ok(!html.includes(retired), `${retired} was below AA and must not return`);
   }
 });
