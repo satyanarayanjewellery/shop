@@ -24,31 +24,6 @@
     "sample": false
   },
   {
-    "id": "sj-nk-2201",
-    "name": "22K Antique Temple Necklace",
-    "category": "Gold",
-    "purity": "22K 916 HUID",
-    "weight": 24.6,
-    "makingPct": 14,
-    "price": 346000,
-    "priceBasis": "metal_making_gst",
-    "priceAsOf": "2026-11-30",
-    "sku": "SJ-NK-2201",
-    "stockStatus": "in_stock",
-    "stockQty": 1,
-    "featured": true,
-    "note": "Nakshi Lakshmi motif · BIS 916 hallmarked · HUID on piece",
-    "media": [
-      {
-        "type": "image",
-        "src": "catalog/media/sj-temple-necklace.jpg",
-        "mime": "image/jpeg"
-      }
-    ],
-    "createdAt": "2026-11-30T10:20:00.000Z",
-    "sample": true
-  },
-  {
     "id": "sj-bg-2214",
     "name": "22K Bridal Kada Pair",
     "category": "Gold",
