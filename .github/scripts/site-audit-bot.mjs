@@ -395,6 +395,38 @@ export function launchAuditChrome(chromeBin, profileDir, {
   return { child, ready };
 }
 
+function stripUrlFragment(value) {
+  const text = String(value || '');
+  const hashIndex = text.indexOf('#');
+  return hashIndex === -1 ? text : text.slice(0, hashIndex);
+}
+
+// A target created with Target.createTarget is attached while it can still be showing
+// about:blank. Measuring at that moment reports empty title/manifest/viewport and fails a
+// perfectly healthy page (the intermittent "customer:title=false,manifest=false" failure).
+// Poll the page until the expected document has committed, then let the caller measure.
+export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, delayMs = 100 } = {}) {
+  const expected = stripUrlFragment(expectedUrl);
+  let last = { href: '', readyState: '' };
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const probe = await send('Runtime.evaluate', {
+        expression: 'JSON.stringify({ href: document.location.href, readyState: document.readyState })',
+        returnByValue: true
+      });
+      const parsed = probe?.result?.value ? JSON.parse(probe.result.value) : null;
+      if (parsed && typeof parsed.href === 'string') last = { href: parsed.href, readyState: String(parsed.readyState || '') };
+    } catch {
+      // The execution context is torn down mid-navigation; the next attempt starts fresh.
+    }
+    if (last.href && stripUrlFragment(last.href) === expected && last.readyState !== 'loading') {
+      return { navigated: true, ...last };
+    }
+    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return { navigated: false, ...last };
+}
+
 export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(), requireBrowser = false } = {}) {
   if (!chromeBin) {
     if (requireBrowser) {
@@ -458,6 +490,12 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         await pageCdp.send('Runtime.enable');
         mark(`${target.id}-enabled`);
 
+        const committed = await waitForAuditDocument(
+          (method, params) => pageCdp.send(method, params),
+          target.url
+        );
+        mark(`${target.id}-${committed.navigated ? 'document-committed' : 'document-timeout'}`);
+
         let evalRes;
         for (let attempt = 0; attempt < 6; attempt += 1) {
           try {
@@ -494,14 +532,15 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         mark(`${target.id}-evaluated`);
 
         const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
-        const ok = exceptions.length === 0
+        const ok = committed.navigated
+          && exceptions.length === 0
           && Boolean(metrics.title)
           && (target.expectManifest === false || Boolean(metrics.hasManifest))
           && Boolean(metrics.hasViewport)
           && Array.isArray(metrics.brokenLocalImages)
           && metrics.brokenLocalImages.length === 0;
 
-        pages.push({ id: target.id, label: target.label, ok, exceptions, ...metrics });
+        pages.push({ id: target.id, label: target.label, ok, committedUrl: committed.href, exceptions, ...metrics });
       } finally {
         offException();
         offCrash();
@@ -592,7 +631,7 @@ if (isDirectExecution) {
       if (!result.browser.ok) {
         const msg = result.browser.error || result.browser.pages
           .filter((p) => !p.ok)
-          .map((p) => `${p.id}:title=${Boolean(p.title)},manifest=${Boolean(p.hasManifest)},viewport=${Boolean(p.hasViewport)},broken=${(p.brokenLocalImages || []).join(',')},ex=${(p.exceptions || []).join('; ')}`)
+          .map((p) => `${p.id}:url=${p.committedUrl || 'none'},title=${Boolean(p.title)},manifest=${Boolean(p.hasManifest)},viewport=${Boolean(p.hasViewport)},broken=${(p.brokenLocalImages || []).join(',')},ex=${(p.exceptions || []).join('; ')}`)
           .join(' | ');
         console.log(`::error::Browser audit failed: ${msg.replace(/\r?\n/g, ' ').slice(0, 800)}`);
       }

@@ -12,10 +12,43 @@ import {
   startShopStaticServer,
   runSiteAudit,
   launchAuditChrome,
-  runBrowserAudit
+  runBrowserAudit,
+  waitForAuditDocument
 } from '../.github/scripts/site-audit-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('browser audit waits out about:blank instead of failing a healthy page', async () => {
+  const expected = 'http://127.0.0.1:4321/shop/';
+  const states = [
+    { href: 'about:blank', readyState: 'complete' },
+    { href: expected, readyState: 'loading' },
+    { href: expected, readyState: 'complete' }
+  ];
+  const calls = [];
+  const send = async (method, params) => {
+    calls.push({ method, params });
+    const state = states[Math.min(calls.length - 1, states.length - 1)];
+    return { result: { value: JSON.stringify(state) } };
+  };
+  const res = await waitForAuditDocument(send, expected, { attempts: 10, delayMs: 1 });
+  assert.deepEqual(res, { navigated: true, href: expected, readyState: 'complete' });
+  assert.equal(calls.length, 3, 'must keep polling until the real document commits');
+  assert.equal(calls[0].method, 'Runtime.evaluate');
+
+  // A hash-only difference is still the same document.
+  const frag = await waitForAuditDocument(async () => ({
+    result: { value: JSON.stringify({ href: `${expected}#rates`, readyState: 'complete' }) }
+  }), expected, { attempts: 2, delayMs: 1 });
+  assert.equal(frag.navigated, true);
+});
+
+test('browser audit gives up with the last seen URL when navigation never lands', async () => {
+  const res = await waitForAuditDocument(async () => {
+    throw new Error('Cannot find context with specified id');
+  }, 'http://127.0.0.1:4321/shop/admin/', { attempts: 3, delayMs: 1 });
+  assert.deepEqual(res, { navigated: false, href: '', readyState: '' });
+});
 
 test('auditRepoAssets passes cleanly on the live repository with zero missing assets', () => {
   const res = auditRepoAssets(ROOT);
