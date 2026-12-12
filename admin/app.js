@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.47 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.48 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -43,12 +43,12 @@
   const TROY_OZ_TO_GRAMS = 31.1034768;
   const DEFAULT_STATUTORY_RATES = {
     gold: {
-      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, buyPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
       note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.6% Cuttack retail board spread',
       sources: ['https://www.cbic.gov.in/entities/view-sticky/38', 'https://www.indiabudget.gov.in/']
     },
     silver: {
-      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29',
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, buyPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29',
       note: '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026); 3% GST; +1.55% retail board spread (AIB-aligned)',
       sources: ['https://www.cbic.gov.in/entities/view-sticky/38', 'https://www.indiabudget.gov.in/']
     }
@@ -636,10 +636,14 @@
     const rawPrem = (found && found.retailPremiumPct !== undefined && found.retailPremiumPct !== null && found.retailPremiumPct !== '')
       ? Number(found.retailPremiumPct)
       : NaN;
+    const rawBuyPrem = (found && found.buyPremiumPct !== undefined && found.buyPremiumPct !== null && found.buyPremiumPct !== '')
+      ? Number(found.buyPremiumPct)
+      : NaN;
     return {
       importDutyPct: Number.isFinite(duty) && duty > 0 && duty <= 60 ? duty : fallback.importDutyPct,
       gstPct: Number.isFinite(gst) && gst >= 0 && gst <= 30 ? gst : fallback.gstPct,
       retailPremiumPct: Number.isFinite(rawPrem) && rawPrem >= -10 && rawPrem <= 25 ? rawPrem : fallback.retailPremiumPct,
+      buyPremiumPct: Number.isFinite(rawBuyPrem) && rawBuyPrem >= -10 && rawBuyPrem <= 25 ? rawBuyPrem : (Number(fallback.buyPremiumPct) || 0),
       effectiveFrom: (found && typeof found.effectiveFrom === 'string' && found.effectiveFrom) || fallback.effectiveFrom,
       verifiedOn: (found && typeof found.verifiedOn === 'string' && found.verifiedOn) || fallback.verifiedOn,
       note: (found && typeof found.note === 'string' && found.note) || fallback.note,
@@ -659,6 +663,10 @@
     return 1 + statutoryRatesFor(metal, overrideStatutory).retailPremiumPct / 100;
   }
 
+  function buyPremiumMultiplier(metal, overrideStatutory = null) {
+    return 1 + statutoryRatesFor(metal, overrideStatutory).buyPremiumPct / 100;
+  }
+
   function formatSpreadPct(pct) {
     const n = Number(pct);
     if (!Number.isFinite(n) || n === 0) return '0%';
@@ -668,10 +676,9 @@
 
   function statutoryLabel(metal, overrideStatutory = null) {
     const r = statutoryRatesFor(metal, overrideStatutory);
-    if (!r.retailPremiumPct) return `${r.importDutyPct}% duty + ${r.gstPct}% GST`;
-    const sign = r.retailPremiumPct > 0 ? '+' : '−';
-    const abs = Number(Math.abs(r.retailPremiumPct).toFixed(2));
-    return `${r.importDutyPct}% duty ${sign} ${abs}% retail board + ${r.gstPct}% GST`;
+    const ask = formatSpreadPct(r.retailPremiumPct);
+    const bid = formatSpreadPct(r.buyPremiumPct);
+    return `${r.importDutyPct}% duty · ask ${ask} / bid ${bid} board + ${r.gstPct}% GST`;
   }
 
   function statutoryIsStale(now = Date.now(), overrideStatutory = null) {
@@ -689,15 +696,19 @@
       const gst = Number(m.gstPct);
       const hasPrem = m.retailPremiumPct !== undefined && m.retailPremiumPct !== null && m.retailPremiumPct !== '';
       const prem = hasPrem ? Number(m.retailPremiumPct) : DEFAULT_STATUTORY_RATES[metal].retailPremiumPct;
+      const hasBuyPrem = m.buyPremiumPct !== undefined && m.buyPremiumPct !== null && m.buyPremiumPct !== '';
+      const buyPrem = hasBuyPrem ? Number(m.buyPremiumPct) : (Number(DEFAULT_STATUTORY_RATES[metal].buyPremiumPct) || 0);
       if (!Number.isFinite(duty) || duty <= 0 || duty > 60) return null;
       if (!Number.isFinite(gst) || gst < 0 || gst > 30) return null;
       if (!Number.isFinite(prem) || prem < -10 || prem > 25) return null;
+      if (!Number.isFinite(buyPrem) || buyPrem < -10 || buyPrem > 25) return null;
       const eff = typeof m.effectiveFrom === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.effectiveFrom) ? m.effectiveFrom : DEFAULT_STATUTORY_RATES[metal].effectiveFrom;
       const ver = typeof m.verifiedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.verifiedOn) ? m.verifiedOn : DEFAULT_STATUTORY_RATES[metal].verifiedOn;
       out[metal] = {
         importDutyPct: Number(duty.toFixed(4)),
         gstPct: Number(gst.toFixed(4)),
         retailPremiumPct: Number(prem.toFixed(4)),
+        buyPremiumPct: Number(buyPrem.toFixed(4)),
         effectiveFrom: eff,
         verifiedOn: ver,
         note: typeof m.note === 'string' ? m.note.trim().slice(0, 220) : '',
@@ -717,9 +728,12 @@
       const gst = Number(m.gstPct);
       const hasPrem = m.retailPremiumPct !== undefined && m.retailPremiumPct !== null;
       const prem = hasPrem ? Number(m.retailPremiumPct) : DEFAULT_STATUTORY_RATES[metal].retailPremiumPct;
+      const hasBuyPrem = m.buyPremiumPct !== undefined && m.buyPremiumPct !== null;
+      const buyPrem = hasBuyPrem ? Number(m.buyPremiumPct) : (Number(DEFAULT_STATUTORY_RATES[metal].buyPremiumPct) || 0);
       if (!Number.isFinite(duty) || duty <= 0 || duty > 60) errors.push(`${metal.toUpperCase()} import duty must be between 0.1% and 60%.`);
       if (!Number.isFinite(gst) || gst < 0 || gst > 30) errors.push(`${metal.toUpperCase()} GST must be between 0% and 30%.`);
       if (!Number.isFinite(prem) || prem < -10 || prem > 25) errors.push(`${metal.toUpperCase()} retail board spread must be between -10% and +25%.`);
+      if (!Number.isFinite(buyPrem) || buyPrem < -10 || buyPrem > 25) errors.push(`${metal.toUpperCase()} buy (bid) board spread must be between -10% and +25%.`);
       if (!dateRe.test(String(m.effectiveFrom || ''))) errors.push(`${metal.toUpperCase()} effective date must be YYYY-MM-DD.`);
       if (!dateRe.test(String(m.verifiedOn || ''))) errors.push(`${metal.toUpperCase()} verified date must be YYYY-MM-DD.`);
     }
@@ -740,22 +754,29 @@
     const silverGst = gstMultiplier('silver', opts.statutory);
     const goldRetail = retailPremiumMultiplier('gold', opts.statutory);
     const silverRetail = retailPremiumMultiplier('silver', opts.statutory);
+    const goldBuy = buyPremiumMultiplier('gold', opts.statutory);
+    const silverBuy = buyPremiumMultiplier('silver', opts.statutory);
 
     const goldPerGramLanded = ((spotGold * usdInr) / TROY_OZ_TO_GRAMS) * goldDuty;
     const silverPerGramLanded = ((spotSilver * usdInr) / TROY_OZ_TO_GRAMS) * silverDuty;
 
     const gold24ExGstRaw = goldPerGramLanded * 10 * goldRetail * city.factor;
     const gold24GstRaw = gold24ExGstRaw * goldGst;
+    const gold24BidExGstRaw = goldPerGramLanded * 10 * goldBuy * city.factor;
+    const gold24BidGstRaw = gold24BidExGstRaw * goldGst;
     const silverMCXRaw = silverPerGramLanded * 1000 * SILVER_MCX_PREMIUM;
     const silverMCXGstRaw = silverMCXRaw * silverGst;
     const silver999ExGstRaw = silverMCXRaw * silverRetail * city.factor;
     const silver999GstRaw = silver999ExGstRaw * silverGst;
+    const silver999BidExGstRaw = silverMCXRaw * silverBuy * city.factor;
+    const silver999BidGstRaw = silver999BidExGstRaw * silverGst;
 
     return {
       spotGold,
       spotSilver,
       usdInr,
       cityId: city && city.id ? city.id : (cityId || 'cuttack'),
+      // ASK (sell) — retail board prices, the rate the shop sells to customers.
       gold999ExGst: Math.round(gold24ExGstRaw),
       gold995ExGst: Math.round(gold24ExGstRaw * (995 / 999)),
       gold916ExGst: Math.round(gold24ExGstRaw * (916 / 999)),
@@ -773,6 +794,23 @@
       gold995ExGstGram: (gold24ExGstRaw * (995 / 999)) / 10,
       gold916ExGstGram: (gold24ExGstRaw * (916 / 999)) / 10,
       gold18ExGstGram: (gold24ExGstRaw * (750 / 999)) / 10,
+      // BID (buy) — buyback/owner buy board, the rate the shop pays to buy from customers.
+      gold999BidExGst: Math.round(gold24BidExGstRaw),
+      gold995BidExGst: Math.round(gold24BidExGstRaw * (995 / 999)),
+      gold916BidExGst: Math.round(gold24BidExGstRaw * (916 / 999)),
+      gold18BidExGst: Math.round(gold24BidExGstRaw * (750 / 999)),
+      gold999Bid: Math.round(gold24BidGstRaw),
+      gold995Bid: Math.round(gold24BidGstRaw * (995 / 999)),
+      gold916Bid: Math.round(gold24BidGstRaw * (916 / 999)),
+      gold18Bid: Math.round(gold24BidGstRaw * (750 / 999)),
+      gold999BidGram: gold24BidGstRaw / 10,
+      gold995BidGram: (gold24BidGstRaw * (995 / 999)) / 10,
+      gold916BidGram: (gold24BidGstRaw * (916 / 999)) / 10,
+      gold18BidGram: (gold24BidGstRaw * (750 / 999)) / 10,
+      gold999BidExGstGram: gold24BidExGstRaw / 10,
+      gold995BidExGstGram: (gold24BidExGstRaw * (995 / 999)) / 10,
+      gold916BidExGstGram: (gold24BidExGstRaw * (916 / 999)) / 10,
+      gold18BidExGstGram: (gold24BidExGstRaw * (750 / 999)) / 10,
       silverMCX: Math.round(silverMCXRaw),
       silverMCXGst: Math.round(silverMCXGstRaw),
       silver999ExGst: Math.round(silver999ExGstRaw),
@@ -788,7 +826,20 @@
       silverMCXGstGram: silverMCXGstRaw / 1000,
       silver999ExGstGram: silver999ExGstRaw / 1000,
       silver925ExGstGram: (silver999ExGstRaw * (925 / 999)) / 1000,
-      silver750ExGstGram: (silver999ExGstRaw * (750 / 999)) / 1000
+      silver750ExGstGram: (silver999ExGstRaw * (750 / 999)) / 1000,
+      // BID (buy) — silver buyback board.
+      silver999BidExGst: Math.round(silver999BidExGstRaw),
+      silver925BidExGst: Math.round(silver999BidExGstRaw * (925 / 999)),
+      silver750BidExGst: Math.round(silver999BidExGstRaw * (750 / 999)),
+      silver999Bid: Math.round(silver999BidGstRaw),
+      silver925Bid: Math.round(silver999BidGstRaw * (925 / 999)),
+      silver750Bid: Math.round(silver999BidGstRaw * (750 / 999)),
+      silver999BidGram: silver999BidGstRaw / 1000,
+      silver925BidGram: (silver999BidGstRaw * (925 / 999)) / 1000,
+      silver750BidGram: (silver999BidGstRaw * (750 / 999)) / 1000,
+      silver999BidExGstGram: silver999BidExGstRaw / 1000,
+      silver925BidExGstGram: (silver999BidExGstRaw * (925 / 999)) / 1000,
+      silver750BidExGstGram: (silver999BidExGstRaw * (750 / 999)) / 1000
     };
   }
 
@@ -2595,6 +2646,10 @@
 
     const gDiff = prev ? p.gold999ExGst - prev.gold999ExGst : 0;
     const sDiff = prev ? p.silver999ExGst - prev.silver999ExGst : 0;
+    const gBidDiff = prev && Number.isFinite(p.gold999BidExGst) && Number.isFinite(prev.gold999BidExGst)
+      ? p.gold999BidExGst - prev.gold999BidExGst : 0;
+    const sBidDiff = prev && Number.isFinite(p.silver999BidExGst) && Number.isFinite(prev.silver999BidExGst)
+      ? p.silver999BidExGst - prev.silver999BidExGst : 0;
 
     const setVal = (id, text, diff = 0) => {
       const el = $(id);
@@ -2605,32 +2660,50 @@
       }
     };
 
-    // The sub-line under each tile is the GST-INCLUSIVE per-gram price — exactly the figure the
-    // Customer Desk prints in its "GST" row (p.gold916Gram, p.silver999Gram ...). It used to print
-    // the ex-GST gram rate here, so the admin saw ₹9,610/g where customers saw ₹9,899/g (a 3% gap).
+    // Ask = sell (retail board). Bid = buy (buyback board). Both are ex-GST headline with
+    // GST-inclusive per-gram on the sub-line (matching the Customer Desk's GST row).
     setVal('r-g999-ex', fmtINR(p.gold999ExGst), gDiff);
-    setVal('r-g999-gst', `Incl. GST: ${fmtINR(p.gold999)} · 1g: ${fmtINR(p.gold999Gram, 2)}`);
+    setVal('r-g999-gst', `Ask incl. GST: ${fmtINR(p.gold999)} · 1g: ${fmtINR(p.gold999Gram, 2)}`);
+    setVal('r-g999-bid-ex', fmtINR(p.gold999BidExGst), gBidDiff);
+    setVal('r-g999-bid-gst', `Bid incl. GST: ${fmtINR(p.gold999Bid)} · 1g: ${fmtINR(p.gold999BidGram, 2)}`);
+
     setVal('r-g995-ex', fmtINR(p.gold995ExGst), gDiff);
-    setVal('r-g995-gst', `Incl. GST: ${fmtINR(p.gold995)} · 1g: ${fmtINR(p.gold995Gram, 2)}`);
+    setVal('r-g995-gst', `Ask incl. GST: ${fmtINR(p.gold995)} · 1g: ${fmtINR(p.gold995Gram, 2)}`);
+    setVal('r-g995-bid-ex', fmtINR(p.gold995BidExGst), gBidDiff);
+    setVal('r-g995-bid-gst', `Bid incl. GST: ${fmtINR(p.gold995Bid)} · 1g: ${fmtINR(p.gold995BidGram, 2)}`);
+
     setVal('r-g916-ex', fmtINR(p.gold916ExGst), gDiff);
-    setVal('r-g916-gst', `Incl. GST: ${fmtINR(p.gold916)} · 1g: ${fmtINR(p.gold916Gram, 2)}`);
+    setVal('r-g916-gst', `Ask incl. GST: ${fmtINR(p.gold916)} · 1g: ${fmtINR(p.gold916Gram, 2)}`);
+    setVal('r-g916-bid-ex', fmtINR(p.gold916BidExGst), gBidDiff);
+    setVal('r-g916-bid-gst', `Bid incl. GST: ${fmtINR(p.gold916Bid)} · 1g: ${fmtINR(p.gold916BidGram, 2)}`);
+
     setVal('r-g750-ex', fmtINR(p.gold18ExGst), gDiff);
-    setVal('r-g750-gst', `Incl. GST: ${fmtINR(p.gold18)} · 1g: ${fmtINR(p.gold18Gram, 2)}`);
+    setVal('r-g750-gst', `Ask incl. GST: ${fmtINR(p.gold18)} · 1g: ${fmtINR(p.gold18Gram, 2)}`);
+    setVal('r-g750-bid-ex', fmtINR(p.gold18BidExGst), gBidDiff);
+    setVal('r-g750-bid-gst', `Bid incl. GST: ${fmtINR(p.gold18Bid)} · 1g: ${fmtINR(p.gold18BidGram, 2)}`);
 
     setVal('r-s999-ex', fmtINR(p.silver999ExGst), sDiff);
-    setVal('r-s999-gst', `Incl. GST: ${fmtINR(p.silver999)} · 1g: ${fmtINR(p.silver999Gram, 2)}`);
+    setVal('r-s999-gst', `Ask incl. GST: ${fmtINR(p.silver999)} · 1g: ${fmtINR(p.silver999Gram, 2)}`);
+    setVal('r-s999-bid-ex', fmtINR(p.silver999BidExGst), sBidDiff);
+    setVal('r-s999-bid-gst', `Bid incl. GST: ${fmtINR(p.silver999Bid)} · 1g: ${fmtINR(p.silver999BidGram, 2)}`);
+
     setVal('r-s925-ex', fmtINR(p.silver925ExGst), sDiff);
-    setVal('r-s925-gst', `Incl. GST: ${fmtINR(p.silver925)} · 1g: ${fmtINR(p.silver925Gram, 2)}`);
+    setVal('r-s925-gst', `Ask incl. GST: ${fmtINR(p.silver925)} · 1g: ${fmtINR(p.silver925Gram, 2)}`);
+    setVal('r-s925-bid-ex', fmtINR(p.silver925BidExGst), sBidDiff);
+    setVal('r-s925-bid-gst', `Bid incl. GST: ${fmtINR(p.silver925Bid)} · 1g: ${fmtINR(p.silver925BidGram, 2)}`);
+
     setVal('r-s750-ex', fmtINR(p.silver750ExGst), sDiff);
-    setVal('r-s750-gst', `Incl. GST: ${fmtINR(p.silver750)} · 1g: ${fmtINR(p.silver750Gram, 2)}`);
+    setVal('r-s750-gst', `Ask incl. GST: ${fmtINR(p.silver750)} · 1g: ${fmtINR(p.silver750Gram, 2)}`);
+    setVal('r-s750-bid-ex', fmtINR(p.silver750BidExGst), sBidDiff);
+    setVal('r-s750-bid-gst', `Bid incl. GST: ${fmtINR(p.silver750Bid)} · 1g: ${fmtINR(p.silver750BidGram, 2)}`);
 
     setVal('silver-mcx-badge', `MCX: ${fmtINR(p.silverMCX)}`);
     setVal('gold-source-badge', state.live.goldSource || 'Live');
 
     const gStat = statutoryRatesFor('gold');
     const sStat = statutoryRatesFor('silver');
-    setVal('gold-calib-note', `${gStat.retailPremiumPct ? `Cuttack retail board (${formatSpreadPct(gStat.retailPremiumPct)})` : 'Landed parity'} · ${statutoryLabel('gold')}`);
-    setVal('silver-calib-note', `${sStat.retailPremiumPct ? `Cuttack retail board (${formatSpreadPct(sStat.retailPremiumPct)})` : 'Landed parity'} · ${statutoryLabel('silver')}`);
+    setVal('gold-calib-note', `Ask ${formatSpreadPct(gStat.retailPremiumPct)} · Bid ${formatSpreadPct(gStat.buyPremiumPct)} board spread · ${statutoryLabel('gold')}`);
+    setVal('silver-calib-note', `Ask ${formatSpreadPct(sStat.retailPremiumPct)} · Bid ${formatSpreadPct(sStat.buyPremiumPct)} board spread · ${statutoryLabel('silver')}`);
 
     setVal('r-spot-gold', `${fmtUSD(p.spotGold)}/oz`, gDiff);
     setVal('r-spot-gold-g', `Per gram: ${fmtUSD(p.spotGold / TROY_OZ_TO_GRAMS)}`);
@@ -2651,9 +2724,7 @@
     const statShort = gStat.importDutyPct === sStat.importDutyPct && gStat.gstPct === sStat.gstPct
       ? `${gStat.importDutyPct}% + ${gStat.gstPct}%`
       : `Au ${gStat.importDutyPct}% · Ag ${sStat.importDutyPct}%`;
-    const statSub = (gStat.retailPremiumPct || sStat.retailPremiumPct)
-      ? `Au ${formatSpreadPct(gStat.retailPremiumPct)} · Ag ${formatSpreadPct(sStat.retailPremiumPct)} board`
-      : `Verified ${gStat.verifiedOn}`;
+    const statSub = `Ask Au ${formatSpreadPct(gStat.retailPremiumPct)} / Ag ${formatSpreadPct(sStat.retailPremiumPct)} · Bid Au ${formatSpreadPct(gStat.buyPremiumPct)} / Ag ${formatSpreadPct(sStat.buyPremiumPct)}`;
     setVal('fx-statutory', statShort);
     setVal('kpi-statutory', statShort);
     setVal('kpi-statutory-sub', statSub);
@@ -2786,12 +2857,14 @@
     set('st-gold-duty', g.importDutyPct);
     set('st-gold-gst', g.gstPct);
     set('st-gold-spread', g.retailPremiumPct);
+    set('st-gold-buy-spread', g.buyPremiumPct);
     set('st-gold-eff', g.effectiveFrom);
     set('st-gold-ver', g.verifiedOn);
     set('st-gold-note', g.note);
     set('st-silver-duty', s.importDutyPct);
     set('st-silver-gst', s.gstPct);
     set('st-silver-spread', s.retailPremiumPct);
+    set('st-silver-buy-spread', s.buyPremiumPct);
     set('st-silver-eff', s.effectiveFrom);
     set('st-silver-ver', s.verifiedOn);
     set('st-silver-note', s.note);
@@ -2808,6 +2881,7 @@
         importDutyPct: readNum('st-gold-duty'),
         gstPct: readNum('st-gold-gst'),
         retailPremiumPct: readNum('st-gold-spread'),
+        buyPremiumPct: readNum('st-gold-buy-spread'),
         effectiveFrom: ($('st-gold-eff')?.value || '').trim(),
         verifiedOn: ($('st-gold-ver')?.value || '').trim(),
         note: ($('st-gold-note')?.value || '').trim(),
@@ -2817,6 +2891,7 @@
         importDutyPct: readNum('st-silver-duty'),
         gstPct: readNum('st-silver-gst'),
         retailPremiumPct: readNum('st-silver-spread'),
+        buyPremiumPct: readNum('st-silver-buy-spread'),
         effectiveFrom: ($('st-silver-eff')?.value || '').trim(),
         verifiedOn: ($('st-silver-ver')?.value || '').trim(),
         note: ($('st-silver-note')?.value || '').trim(),
@@ -2840,32 +2915,25 @@
     if (!check.ok || !state.prices) return;
     const current = computeCityPrices('cuttack', state.live.spotGold, state.live.spotSilver, state.live.usdInr);
     const preview = computeCityPrices('cuttack', state.live.spotGold, state.live.spotSilver, state.live.usdInr, { statutory: check.payload });
-    const parity = computeCityPrices('cuttack', state.live.spotGold, state.live.spotSilver, state.live.usdInr, {
-      statutory: {
-        gold: { ...check.payload.gold, retailPremiumPct: 0 },
-        silver: { ...check.payload.silver, retailPremiumPct: 0 }
-      }
-    });
-    const paint = (valId, diffId, next, cur) => {
-      const d = next - cur;
+    const paint = (valId, diffId, nextAsk, curAsk, nextBid, curBid) => {
+      const d = nextAsk - curAsk;
+      const dBid = nextBid - curBid;
       const ve = $(valId);
       const de = $(diffId);
-      if (ve) ve.textContent = fmtINR(next);
+      if (ve) ve.textContent = `Ask ${fmtINR(nextAsk)} · Bid ${fmtINR(nextBid)}`;
       if (de) {
-        de.textContent = d === 0 ? 'No change vs live' : `${d > 0 ? '+' : '−'}${fmtINR(Math.abs(d))} vs live`;
-        de.style.color = d === 0 ? 'var(--text-dim)' : d > 0 ? 'var(--green-soft)' : 'var(--red-soft)';
+        const fmtD = (x) => (x === 0 ? 'no change' : `${x > 0 ? '+' : '−'}${fmtINR(Math.abs(x))}`);
+        de.textContent = `Ask ${fmtD(d)} · Bid ${fmtD(dBid)} vs live`;
+        de.style.color = (d === 0 && dBid === 0) ? 'var(--text-dim)' : (d >= 0 && dBid >= 0) ? 'var(--green-soft)' : 'var(--red-soft)';
       }
     };
-    paint('st-prev-g999', 'st-diff-g999', preview.gold999, current.gold999);
-    paint('st-prev-g916', 'st-diff-g916', preview.gold916, current.gold916);
-    paint('st-prev-s999', 'st-diff-s999', preview.silver999, current.silver999);
+    paint('st-prev-g999', 'st-diff-g999', preview.gold999, current.gold999, preview.gold999Bid, current.gold999Bid);
+    paint('st-prev-g916', 'st-diff-g916', preview.gold916, current.gold916, preview.gold916Bid, current.gold916Bid);
+    paint('st-prev-s999', 'st-diff-s999', preview.silver999, current.silver999, preview.silver999Bid, current.silver999Bid);
 
     const summaryEl = $('st-spread-summary');
     if (summaryEl) {
-      const gDelta = preview.gold999ExGst - parity.gold999ExGst;
-      const sDelta = preview.silver999ExGst - parity.silver999ExGst;
-      const fmtDelta = (d, unit) => (d === 0 ? 'landed parity' : `${d > 0 ? '+' : '−'}${fmtINR(Math.abs(d))}/${unit} over parity`);
-      summaryEl.textContent = `Cuttack ex-GST board: Gold 24K ${fmtINR(preview.gold999ExGst)}/10g (${formatSpreadPct(check.payload.gold.retailPremiumPct)}, ${fmtDelta(gDelta, '10g')}) · Silver 999 ${fmtINR(preview.silver999ExGst)}/kg (${formatSpreadPct(check.payload.silver.retailPremiumPct)}, ${fmtDelta(sDelta, 'kg')}).`;
+      summaryEl.textContent = `Cuttack ex-GST board: Gold 24K ask ${fmtINR(preview.gold999ExGst)}/10g (${formatSpreadPct(check.payload.gold.retailPremiumPct)}) bid ${fmtINR(preview.gold999BidExGst)}/10g (${formatSpreadPct(check.payload.gold.buyPremiumPct)}) · Silver 999 ask ${fmtINR(preview.silver999ExGst)}/kg (${formatSpreadPct(check.payload.silver.retailPremiumPct)}) bid ${fmtINR(preview.silver999BidExGst)}/kg (${formatSpreadPct(check.payload.silver.buyPremiumPct)}).`;
     }
   }
 
@@ -2905,7 +2973,7 @@
         silver: check.payload.silver
       };
       const putBody = {
-        message: `Update statutory duty/GST & retail spread (Au ${check.payload.gold.importDutyPct}%/${check.payload.gold.gstPct}%/${formatSpreadPct(check.payload.gold.retailPremiumPct)}, Ag ${check.payload.silver.importDutyPct}%/${check.payload.silver.gstPct}%/${formatSpreadPct(check.payload.silver.retailPremiumPct)})`,
+        message: `Update statutory duty/GST & board spread (Au duty ${check.payload.gold.importDutyPct}% GST ${check.payload.gold.gstPct}% ask ${formatSpreadPct(check.payload.gold.retailPremiumPct)} bid ${formatSpreadPct(check.payload.gold.buyPremiumPct)}, Ag duty ${check.payload.silver.importDutyPct}% GST ${check.payload.silver.gstPct}% ask ${formatSpreadPct(check.payload.silver.retailPremiumPct)} bid ${formatSpreadPct(check.payload.silver.buyPremiumPct)})`,
         content: utf8ToBase64(`${JSON.stringify(fileContent, null, 2)}\n`),
         branch: CATALOG_REPO_BRANCH
       };
@@ -5350,20 +5418,24 @@
     });
 
     // Statutory & Retail Spread Publisher
-    ['st-gold-duty', 'st-gold-gst', 'st-gold-spread', 'st-gold-eff', 'st-gold-ver', 'st-gold-note',
-      'st-silver-duty', 'st-silver-gst', 'st-silver-spread', 'st-silver-eff', 'st-silver-ver', 'st-silver-note']
+    ['st-gold-duty', 'st-gold-gst', 'st-gold-spread', 'st-gold-buy-spread', 'st-gold-eff', 'st-gold-ver', 'st-gold-note',
+      'st-silver-duty', 'st-silver-gst', 'st-silver-spread', 'st-silver-buy-spread', 'st-silver-eff', 'st-silver-ver', 'st-silver-note']
       .forEach((id) => $(id)?.addEventListener('input', renderStatutoryPreview));
     $('btn-st-preset-cuttack')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '1.6';
       if ($('st-silver-spread')) $('st-silver-spread').value = '1.55';
+      if ($('st-gold-buy-spread')) $('st-gold-buy-spread').value = '0';
+      if ($('st-silver-buy-spread')) $('st-silver-buy-spread').value = '0';
       renderStatutoryPreview();
-      showToast('Loaded Cuttack retail board spread (+1.6% Gold, +1.55% Silver). Click Publish to save.', 'info');
+      showToast('Loaded Cuttack board spread (Ask +1.6% Au / +1.55% Ag, Bid 0%). Click Publish to save.', 'info');
     });
     $('btn-st-preset-parity')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '0';
       if ($('st-silver-spread')) $('st-silver-spread').value = '0';
+      if ($('st-gold-buy-spread')) $('st-gold-buy-spread').value = '0';
+      if ($('st-silver-buy-spread')) $('st-silver-buy-spread').value = '0';
       renderStatutoryPreview();
-      showToast('Loaded IBJA landed parity (0% spread on Gold & Silver). Click Publish to save.', 'info');
+      showToast('Loaded IBJA landed parity (0% ask/bid spread on Gold & Silver). Click Publish to save.', 'info');
     });
     $('btn-reload-statutory')?.addEventListener('click', () => loadStatutoryRates(true).then(() => showToast('Reloaded catalog/statutory-rates.json.', 'success')));
     $('btn-st-mark-today')?.addEventListener('click', () => {

@@ -48,7 +48,7 @@
             </div>
             <div>
               <p class="auth-eyebrow">Private Owner App</p>
-              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.0.47 Beta</span>
+              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.0.48 Beta</span>
             </div>
           </div>
           <h1 id="auth-title" class="auth-title" style="margin-top:1.15rem;">Satyanarayan Jewellers</h1>
@@ -122,7 +122,7 @@
 
         <div class="auth-version-row">
           <span>SJ Admin Desk · offline-first PWA</span>
-          <span data-admin-version class="mono">v1.0.47 Beta</span>
+          <span data-admin-version class="mono">v1.0.48 Beta</span>
         </div>
       </div>
     </div>
@@ -141,7 +141,7 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.47 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.48 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
@@ -262,8 +262,18 @@
                     </span>
                     <span id="gold-source-badge" class="pill">--</span>
                   </div>
-                  <div class="hero-metal-price tabular"><span id="r-g916-ex">₹--</span> <span class="unit">ex-GST</span></div>
-                  <p id="r-g916-gst" class="hero-metal-sub tabular">Incl. GST: ₹-- · 1g: ₹--</p>
+                  <div class="price-pair" aria-label="Gold 22K bid and ask prices">
+                    <div class="price-leg">
+                      <span class="price-leg-tag is-ask">Ask · Sell</span>
+                      <div class="hero-metal-price tabular"><span id="r-g916-ex">₹--</span> <span class="unit">ex-GST</span></div>
+                      <p id="r-g916-gst" class="hero-metal-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</p>
+                    </div>
+                    <div class="price-leg is-bid">
+                      <span class="price-leg-tag is-bid">Bid · Buy</span>
+                      <div class="hero-metal-price is-bid tabular"><span id="r-g916-bid-ex">₹--</span> <span class="unit">ex-GST</span></div>
+                      <p id="r-g916-bid-gst" class="hero-metal-sub tabular">Incl. GST: ₹-- · 1g: ₹--</p>
+                    </div>
+                  </div>
                   <p id="gold-calib-note" class="hero-metal-sub" style="font-size:var(--fs-2xs);color:var(--text-dim);">Cuttack retail board · excl. &amp; incl. GST</p>
                 </div>
                 <div class="hero-metal is-silver">
@@ -274,8 +284,18 @@
                     </span>
                     <span id="silver-mcx-badge" class="pill tabular">MCX: ₹--</span>
                   </div>
-                  <div class="hero-metal-price tabular"><span id="r-s999-ex">₹--</span> <span class="unit">ex-GST</span></div>
-                  <p id="r-s999-gst" class="hero-metal-sub tabular">Incl. GST: ₹-- · 1g: ₹--</p>
+                  <div class="price-pair" aria-label="Silver 999 bid and ask prices">
+                    <div class="price-leg">
+                      <span class="price-leg-tag is-ask">Ask · Sell</span>
+                      <div class="hero-metal-price tabular"><span id="r-s999-ex">₹--</span> <span class="unit">ex-GST</span></div>
+                      <p id="r-s999-gst" class="hero-metal-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</p>
+                    </div>
+                    <div class="price-leg is-bid">
+                      <span class="price-leg-tag is-bid">Bid · Buy</span>
+                      <div class="hero-metal-price is-bid tabular"><span id="r-s999-bid-ex">₹--</span> <span class="unit">ex-GST</span></div>
+                      <p id="r-s999-bid-gst" class="hero-metal-sub tabular">Incl. GST: ₹-- · 1g: ₹--</p>
+                    </div>
+                  </div>
                   <p id="silver-calib-note" class="hero-metal-sub" style="font-size:var(--fs-2xs);color:var(--text-dim);">Retail &amp; MCX landed parity</p>
                 </div>
               </div>
@@ -291,28 +311,38 @@
                   <div class="purity-grid">
                     <div class="purity-tile">
                       <div class="tile-tag">Gold 999</div>
-                      <div id="r-g999-ex" class="tile-main tabular">₹--</div>
-                      <div id="r-g999-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                      <div class="tile-row"><span class="tile-row-label is-ask">Ask</span><span id="r-g999-ex" class="tile-main tabular">₹--</span></div>
+                      <div class="tile-row is-bid"><span class="tile-row-label is-bid">Bid</span><span id="r-g999-bid-ex" class="tile-main is-bid tabular">₹--</span></div>
+                      <div id="r-g999-gst" class="tile-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</div>
+                      <div id="r-g999-bid-gst" class="tile-sub tabular">Bid incl. GST: ₹-- · 1g: ₹--</div>
                     </div>
                     <div class="purity-tile">
                       <div class="tile-tag">Gold 995</div>
-                      <div id="r-g995-ex" class="tile-main tabular">₹--</div>
-                      <div id="r-g995-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                      <div class="tile-row"><span class="tile-row-label is-ask">Ask</span><span id="r-g995-ex" class="tile-main tabular">₹--</span></div>
+                      <div class="tile-row is-bid"><span class="tile-row-label is-bid">Bid</span><span id="r-g995-bid-ex" class="tile-main is-bid tabular">₹--</span></div>
+                      <div id="r-g995-gst" class="tile-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</div>
+                      <div id="r-g995-bid-gst" class="tile-sub tabular">Bid incl. GST: ₹-- · 1g: ₹--</div>
                     </div>
                     <div class="purity-tile">
                       <div class="tile-tag">Gold 750</div>
-                      <div id="r-g750-ex" class="tile-main tabular">₹--</div>
-                      <div id="r-g750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                      <div class="tile-row"><span class="tile-row-label is-ask">Ask</span><span id="r-g750-ex" class="tile-main tabular">₹--</span></div>
+                      <div class="tile-row is-bid"><span class="tile-row-label is-bid">Bid</span><span id="r-g750-bid-ex" class="tile-main is-bid tabular">₹--</span></div>
+                      <div id="r-g750-gst" class="tile-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</div>
+                      <div id="r-g750-bid-gst" class="tile-sub tabular">Bid incl. GST: ₹-- · 1g: ₹--</div>
                     </div>
                     <div class="purity-tile">
                       <div class="tile-tag">Silver 925</div>
-                      <div id="r-s925-ex" class="tile-main tabular">₹--</div>
-                      <div id="r-s925-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                      <div class="tile-row"><span class="tile-row-label is-ask">Ask</span><span id="r-s925-ex" class="tile-main tabular">₹--</span></div>
+                      <div class="tile-row is-bid"><span class="tile-row-label is-bid">Bid</span><span id="r-s925-bid-ex" class="tile-main is-bid tabular">₹--</span></div>
+                      <div id="r-s925-gst" class="tile-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</div>
+                      <div id="r-s925-bid-gst" class="tile-sub tabular">Bid incl. GST: ₹-- · 1g: ₹--</div>
                     </div>
                     <div class="purity-tile">
                       <div class="tile-tag">Silver 750</div>
-                      <div id="r-s750-ex" class="tile-main tabular">₹--</div>
-                      <div id="r-s750-gst" class="tile-sub tabular">Incl. GST: ₹-- · 1g: ₹--</div>
+                      <div class="tile-row"><span class="tile-row-label is-ask">Ask</span><span id="r-s750-ex" class="tile-main tabular">₹--</span></div>
+                      <div class="tile-row is-bid"><span class="tile-row-label is-bid">Bid</span><span id="r-s750-bid-ex" class="tile-main is-bid tabular">₹--</span></div>
+                      <div id="r-s750-gst" class="tile-sub tabular">Ask incl. GST: ₹-- · 1g: ₹--</div>
+                      <div id="r-s750-bid-gst" class="tile-sub tabular">Bid incl. GST: ₹-- · 1g: ₹--</div>
                     </div>
                     <div class="purity-tile">
                       <div class="tile-tag">Duty + GST</div>
@@ -1163,15 +1193,15 @@
             <div class="section-head">
               <div>
                 <h3 class="section-title">Statutory Tax &amp; Cuttack Retail Board Spread</h3>
-                <p class="section-sub">Publishes directly to <span class="mono">catalog/statutory-rates.json</span> — updates both Customer &amp; Admin PWAs on next load with zero code edit. Set spread to <span class="mono">0%</span> for IBJA landed parity or <span class="mono">+1.6%</span> for the Cuttack / Odisha retail board.</p>
+                <p class="section-sub">Publishes directly to <span class="mono">catalog/statutory-rates.json</span> — updates both Customer &amp; Admin PWAs on next load with zero code edit. <strong>Ask</strong> = sell price, <strong>Bid</strong> = buy price. Set spread to <span class="mono">0%</span> for IBJA landed parity or <span class="mono">+1.6%</span> for the Cuttack / Odisha retail board.</p>
               </div>
               <button id="btn-reload-statutory" type="button" class="btn btn-ghost btn-sm">↻ Reload Live File</button>
             </div>
 
             <div class="actions-row" style="margin-bottom:0.85rem;">
               <span class="field-label" style="margin:0;">Quick Presets:</span>
-              <button id="btn-st-preset-cuttack" type="button" class="btn btn-ghost btn-sm">Cuttack Retail Board (+1.6% Au · +1.55% Ag)</button>
-              <button id="btn-st-preset-parity" type="button" class="btn btn-ghost btn-sm">IBJA Landed Parity (0% Spread)</button>
+              <button id="btn-st-preset-cuttack" type="button" class="btn btn-ghost btn-sm">Cuttack Board (Ask +1.6% Au · +1.55% Ag, Bid 0%)</button>
+              <button id="btn-st-preset-parity" type="button" class="btn btn-ghost btn-sm">IBJA Landed Parity (0% Ask/Bid)</button>
             </div>
 
             <form id="statutory-form" style="display:flex;flex-direction:column;gap:0.9rem;" novalidate>
@@ -1187,9 +1217,13 @@
                       <span class="field-label">GST (%)</span>
                       <input id="st-gold-gst" class="input tabular" type="number" min="0" max="30" step="0.25" required />
                     </label>
-                    <label class="field span-2">
-                      <span class="field-label">Cuttack Retail Board Spread (%)</span>
+                    <label class="field">
+                      <span class="field-label">Ask (Sell) Spread (%)</span>
                       <input id="st-gold-spread" class="input tabular" type="number" min="-10" max="25" step="0.05" required />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bid (Buy) Spread (%)</span>
+                      <input id="st-gold-buy-spread" class="input tabular" type="number" min="-10" max="25" step="0.05" required />
                     </label>
                     <label class="field">
                       <span class="field-label">Effective From</span>
@@ -1217,9 +1251,13 @@
                       <span class="field-label">GST (%)</span>
                       <input id="st-silver-gst" class="input tabular" type="number" min="0" max="30" step="0.25" required />
                     </label>
-                    <label class="field span-2">
-                      <span class="field-label">Cuttack Retail Board Spread (%)</span>
+                    <label class="field">
+                      <span class="field-label">Ask (Sell) Spread (%)</span>
                       <input id="st-silver-spread" class="input tabular" type="number" min="-10" max="25" step="0.05" required />
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Bid (Buy) Spread (%)</span>
+                      <input id="st-silver-buy-spread" class="input tabular" type="number" min="-10" max="25" step="0.05" required />
                     </label>
                     <label class="field">
                       <span class="field-label">Effective From</span>
@@ -1294,7 +1332,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.47 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.48 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1367,7 +1405,7 @@
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.47 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.48 Beta</span>
       </footer>
     </main>
 
@@ -1408,7 +1446,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.47 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.48 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1526,7 +1564,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.47 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.48 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>
