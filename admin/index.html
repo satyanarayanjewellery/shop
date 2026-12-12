@@ -48,7 +48,7 @@
             </div>
             <div>
               <p class="auth-eyebrow">Private Owner App</p>
-              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.0.49 Beta</span>
+              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.0.50 Beta</span>
             </div>
           </div>
           <h1 id="auth-title" class="auth-title" style="margin-top:1.15rem;">Satyanarayan Jewellers</h1>
@@ -122,7 +122,7 @@
 
         <div class="auth-version-row">
           <span>SJ Admin Desk · offline-first PWA</span>
-          <span data-admin-version class="mono">v1.0.49 Beta</span>
+          <span data-admin-version class="mono">v1.0.50 Beta</span>
         </div>
       </div>
     </div>
@@ -141,7 +141,7 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.49 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.0.50 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
@@ -587,8 +587,8 @@
           <form id="upload-form" style="display:flex;flex-direction:column;gap:0.85rem;">
             <div>
               <div id="upload-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose jewellery photos or videos">
-                <input id="upload-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" />
-                <input id="upload-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+                <input id="upload-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" aria-label="Choose jewellery photos or videos to upload" />
+                <input id="upload-camera-input" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo of the jewellery item" />
                 <p style="font-size:0.86rem;font-weight:700;color:var(--gold-cream);">Tap or drop jewellery photos &amp; videos</p>
                 <p style="font-size:0.7rem;color:var(--text-muted);margin-top:0.2rem;">JPG, PNG, WebP, GIF (≤ 12 MB) · MP4, WebM, MOV (≤ 20 MB live publish, ≤ 50 MB local) · Max 6 files</p>
                 <div style="display:flex;justify-content:center;gap:0.5rem;margin-top:0.65rem;flex-wrap:wrap;">
@@ -711,8 +711,8 @@
               <button type="button" class="filter-pill" data-cat-filter="Silver">Silver</button>
               <button type="button" class="filter-pill" data-cat-filter="Other">Other</button>
             </div>
-            <input id="catalog-search" class="input" type="search" placeholder="Search name, purity, SKU…" style="flex:1;min-width:11rem;padding:0.42rem 0.7rem;font-size:0.78rem;" />
-            <select id="catalog-sort" class="select" style="width:auto;padding:0.42rem 0.65rem;font-size:0.76rem;">
+            <input id="catalog-search" class="input" type="search" aria-label="Search inventory by name, purity or SKU" placeholder="Search name, purity, SKU…" style="flex:1;min-width:11rem;padding:0.42rem 0.7rem;font-size:0.78rem;" />
+            <select id="catalog-sort" aria-label="Sort inventory" class="select" style="width:auto;padding:0.42rem 0.65rem;font-size:0.76rem;">
               <option value="new">Newest</option>
               <option value="price-asc">Price: Low → High</option>
               <option value="price-desc">Price: High → Low</option>
@@ -741,13 +741,13 @@
           </div>
 
           <div class="filter-bar">
-            <input id="ex-search" class="input" type="search" placeholder="Search exchange, city or country…" style="flex:1;min-width:11rem;padding:0.45rem 0.75rem;font-size:0.8rem;" />
+            <input id="ex-search" class="input" type="search" aria-label="Search exchanges by name, city or country" placeholder="Search exchange, city or country…" style="flex:1;min-width:11rem;padding:0.45rem 0.75rem;font-size:0.8rem;" />
             <div class="filter-pills" role="group" aria-label="Metal filter">
               <button type="button" class="filter-pill is-active" data-ex-metal="gold">Gold</button>
               <button type="button" class="filter-pill" data-ex-metal="silver">Silver</button>
               <button type="button" class="filter-pill" data-ex-metal="both">Both</button>
             </div>
-            <select id="ex-sort" class="select" style="width:auto;padding:0.45rem 0.65rem;font-size:0.78rem;">
+            <select id="ex-sort" aria-label="Sort exchange comparison" class="select" style="width:auto;padding:0.45rem 0.65rem;font-size:0.78rem;">
               <option value="diff">Closest to us</option>
               <option value="az">Name A → Z</option>
             </select>
@@ -793,7 +793,7 @@
               <p class="section-sub">Audit live exchange feeds against the exact board price customers see. Variance is reported, never applied — one price list, both PWAs.</p>
             </div>
             <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-              <select id="acc-metal" class="select" style="width:auto;padding:0.42rem 0.65rem;font-size:0.78rem;">
+              <select id="acc-metal" aria-label="Metal to audit against live feeds" class="select" style="width:auto;padding:0.42rem 0.65rem;font-size:0.78rem;">
                 <option value="gold">Gold</option>
                 <option value="silver">Silver</option>
               </select>
@@ -992,7 +992,7 @@
               <div class="info-box" style="margin-bottom:0.8rem;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.55rem;">
                   <strong>Add Jewellery Line Item</strong>
-                  <select id="bill-pick-catalog" class="select" style="width:auto;max-width:13rem;padding:0.28rem 0.55rem;font-size:0.7rem;">
+                  <select id="bill-pick-catalog" aria-label="Pick a catalogue item to add as a bill line" class="select" style="width:auto;max-width:13rem;padding:0.28rem 0.55rem;font-size:0.7rem;">
                     <option value="">+ Pick from Catalogue…</option>
                   </select>
                 </div>
@@ -1332,7 +1332,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.49 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.0.50 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1367,7 +1367,7 @@
                 <p><strong>Last export:</strong> <span id="backup-last-export">Never on this device</span></p>
                 <p style="margin-top:0.25rem;"><strong>Orders in book:</strong> <span id="backup-order-count" class="tabular">0</span> · <strong>Local drafts:</strong> <span id="backup-draft-count" class="tabular">0</span></p>
               </div>
-              <input id="import-backup-input" type="file" accept="application/json,.json" class="hidden" />
+              <input id="import-backup-input" type="file" accept="application/json,.json" class="hidden" aria-label="Choose a JSON backup file to import" />
               <div class="actions-row">
                 <button id="btn-import-backup" type="button" class="btn btn-gold btn-sm">Restore from Backup JSON</button>
                 <button id="btn-export-backup-here" type="button" class="btn btn-ghost btn-sm">Download Fresh Backup</button>
@@ -1405,7 +1405,7 @@
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.49 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.0.50 Beta</span>
       </footer>
     </main>
 
@@ -1446,7 +1446,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.49 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.50 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1564,7 +1564,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.0.49 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.0.50 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>

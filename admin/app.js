@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.49 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.50 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -711,7 +711,7 @@
         buyPremiumPct: Number(buyPrem.toFixed(4)),
         effectiveFrom: eff,
         verifiedOn: ver,
-        note: typeof m.note === 'string' ? m.note.trim().slice(0, 220) : '',
+        note: typeof m.note === 'string' ? m.note.trim().slice(0, 240) : '',
         sources: Array.isArray(m.sources) ? m.sources.filter((s) => typeof s === 'string' && /^https:\/\//.test(s)) : DEFAULT_STATUTORY_RATES[metal].sources
       };
     }
