@@ -14,7 +14,8 @@ import {
   launchAuditChrome,
   runBrowserAudit,
   waitForAuditDocument,
-  collectPageMetrics
+  collectPageMetrics,
+  summarizeBrowserAudit
 } from '../.github/scripts/site-audit-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -183,6 +184,34 @@ test('startShopStaticServer serves Customer & Admin PWAs and blocks path travers
   } finally {
     await server.close();
   }
+});
+
+test('an unverified surface is reported as a warning, never as a pass', () => {
+  const lines = summarizeBrowserAudit([
+    { id: 'customer', label: 'Customer Storefront', ok: true, title: 'Satyanarayan Jewellers', hasManifest: true, brokenLocalImages: [], exceptions: [] },
+    {
+      id: 'admin',
+      label: 'Admin Desk PWA',
+      ok: false,
+      unverified: true,
+      reason: 'Could not read page metrics: CDP timeout on Runtime.evaluate',
+      exceptions: []
+    }
+  ]).join('\n');
+  assert.match(lines, /Customer Storefront \| ✅ Passed/);
+  assert.match(lines, /Admin Desk PWA \| ⚠️ Not verified/);
+  assert.doesNotMatch(lines, /Admin Desk PWA \| ❌ Failed/);
+  assert.match(lines, /could not be measured on this run/);
+  assert.match(lines, /CDP timeout/);
+});
+
+test('a failed surface still renders as a failure', () => {
+  const lines = summarizeBrowserAudit([
+    { id: 'customer', label: 'Customer Storefront', ok: false, title: '', hasManifest: false, brokenLocalImages: ['catalog/media/x.webp'], exceptions: ['boom'] }
+  ]).join('\n');
+  assert.match(lines, /Customer Storefront \| ❌ Failed/);
+  assert.match(lines, /catalog\/media\/x\.webp/);
+  assert.match(lines, /Exception on Customer Storefront: `boom`/);
 });
 
 test('runSiteAudit renders clean Markdown summary', async () => {
