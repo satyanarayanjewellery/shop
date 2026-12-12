@@ -24,10 +24,10 @@
     tagline: 'Live gold & silver price desk · Cuttack, Odisha',
 
     /* --- Contact ------------------------------------------------------ */
-    // TODO: 10-digit Indian mobile that receives WhatsApp enquiries, e.g. '9876543210'.
-    whatsapp: '',
-    // TODO: display/callable number, e.g. '+91 98765 43210'.
-    phone: '',
+    // WhatsApp enquiry number (10-digit Indian mobile).
+    whatsapp: '9583201185',
+    // Display/callable showroom number.
+    phone: '+91 95832 01185',
     // TODO: enquiry mailbox, e.g. 'care@satyanarayanjewellers.in'.
     email: '',
 
