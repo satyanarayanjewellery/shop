@@ -482,6 +482,8 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
   const server = await startShopStaticServer(rootDir);
   const profileDir = mkdtempSync(path.join(tmpdir(), 'shop-chrome-'));
+  // Upper bound for all page measurements plus one retry per surface.
+  const deadline = Date.now() + 240000;
   const t0 = Date.now();
   const trace = [];
   const mark = (step) => trace.push(`${Date.now() - t0}ms:${step}`);
@@ -549,7 +551,10 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         // Metrics are collected with Node-driven synchronous evaluates; see
         // collectPageMetrics for why an in-page awaited promise is not safe here.
         const collected = await collectPageMetrics(
-          (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs)
+          (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs),
+          // Keep the whole browser phase inside its own budget so a wedged renderer (or a
+          // retry) can never eat the job's 10 minute timeout.
+          { budgetMs: Math.max(3000, Math.min(45000, deadline - Date.now())) }
         );
         mark(`${target.id}-evaluated`);
 
