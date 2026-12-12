@@ -49,19 +49,18 @@ const adminJs = await read('admin/app.js');
 // 1. Shop profile
 // ---------------------------------------------------------------------------
 
-test('shop profile loads and never ships a fake phone number', () => {
+test('shop profile publishes the owner-supplied contact number without a placeholder', () => {
   const shop = loadShopConfig(configSource);
   const profile = shop.profile;
   assert.equal(profile.name, 'Satyanarayan Jewellers');
   assert.equal(profile.gstin, '21AFNPP7926E1ZC');
   assert.equal(profile.address.locality, 'Cuttack');
   assert.equal(profile.address.region, 'Odisha');
-  // A placeholder number would dial a stranger, so an unfilled profile must stay blank.
-  for (const key of ['phone', 'email']) {
-    assert.equal(typeof profile[key], 'string');
-    assert.match(profile[key], /^$|^\S+@|^\+?[\d\s-]+$/, `${key} must be blank or a real value`);
-  }
-  assert.equal(profile.whatsapp, '');
+  assert.equal(profile.whatsapp, '9583201185');
+  assert.equal(profile.phone, '+91 95832 01185');
+  assert.equal(shop.whatsappNumber(), '919583201185');
+  assert.equal(shop.telHref(), 'tel:+919583201185');
+  assert.equal(profile.email, '', 'unpublished email must remain blank rather than being invented');
   assert.ok(Array.isArray(profile.hours) && profile.hours.length === 7, 'one hours entry per day');
   assert.deepEqual([...profile.languages], ['en', 'or', 'hi']);
 });
@@ -81,9 +80,9 @@ test('WhatsApp numbers normalise to wa.me country-code form and encode the messa
   assert.equal(shop.whatsappHref('Hi'), 'https://wa.me/?text=Hi');
 });
 
-test('call, email, map and address helpers degrade safely when details are unpublished', () => {
+test('call, email, map and address helpers produce safe contact links', () => {
   const shop = loadShopConfig(configSource);
-  assert.equal(shop.telHref(), '');
+  assert.equal(shop.telHref(), 'tel:+919583201185');
   assert.equal(shop.mailtoHref('Hi'), '');
   shop.profile.phone = '9876543210';
   shop.profile.email = 'care@example.in';
@@ -124,9 +123,7 @@ test('opening hours resolve in IST, not the visitor timezone, and honour holiday
 
 test('profile completeness lists exactly the unpublished contact fields', () => {
   const shop = loadShopConfig(configSource);
-  assert.deepEqual([...shop.missingFields()], ['whatsapp', 'phone', 'email', 'street', 'postalCode', 'geo']);
-  shop.profile.whatsapp = '9876543210';
-  shop.profile.phone = '+91 98765 43210';
+  assert.deepEqual([...shop.missingFields()], ['email', 'street', 'postalCode', 'geo']);
   shop.profile.email = 'care@example.in';
   shop.profile.address.street = 'Balu Bazar';
   shop.profile.address.postalCode = '753002';
