@@ -489,25 +489,51 @@ test('health probes stay aligned with every Customer and Admin feed URL', async 
   }
 });
 
-test('runHealth: persistent Bybit 403s remain failures with runner-specific guidance', async () => {
+test('runHealth: persistent Bybit 403s are disclosed as runner restrictions, never as outages', async () => {
   const { github, context, core, output } = healthHarness();
   let denied = 0;
   await runHealth({ github, context, core, recheckDelayMs: 0, fetchImpl: async (url) => {
     if (new URL(url).hostname === 'api.bybit.com') {
       denied += 1;
-      return { ok: false, status: 403 };
+      // Real Bybit 403s carry CloudFront's geo-block wording in the body.
+      return { ok: false, status: 403,
+        text: async () => JSON.stringify({ error: 'The Amazon CloudFront distribution is configured to block access from your country' }) };
     }
     return siteOk(url);
   } });
-  assert.equal(denied, 4, 'both metals rechecked; restrictions are not suppressed');
-  assert.equal(output.issueWrites[0], 'create');
+  assert.equal(denied, 4, 'both metals rechecked; the restriction is still probed, not skipped');
+  assert.ok(!output.issueWrites.includes('create'), 'a provider refusal of the runner is not an outage');
   const [summary] = output.summaries;
-  assert.match(summary, /Degraded:\*\* 2\/20/);
-  assert.match(summary, /Bybit XAUUSDT — HTTP 403 · still failing on recheck/);
-  assert.match(summary, /Bybit XAGUSDT — HTTP 403 · still failing on recheck/);
+  // Every actionable check passes; the two Bybit rungs are disclosed separately.
+  assert.match(summary, /\*\*Healthy:\*\* 18\/18 checks passing · 2 restricted from this runner/);
+  assert.doesNotMatch(summary, /\*\*Degraded:\*\*/);
+  assert.match(summary, /\| Gold spot ladder \| ⚠️ Serving \(4\/5 rungs up\) \|/);
+  assert.match(summary, /Bybit XAUUSDT: HTTP 403 · still failing on recheck · restricted from this runner/);
+  assert.match(summary, /### Restricted from this runner/);
+  assert.match(summary, /The Amazon CloudFront distribution is configured to block access from your country/,
+    'the provider’s own reason is quoted as evidence');
   assert.match(summary, /possibly a regional or provider restriction/);
+  assert.match(summary, /do not bypass provider restrictions/);
   assert.match(summary, /not a browser\/CORS or quote-freshness test/);
+  assert.doesNotMatch(summary, /is fully down/);
+  assert.doesNotMatch(summary, /Partial outage/);
   assert.doesNotMatch(summary, /so live pricing continues/);
+});
+
+test('runHealth: a confirmed failure still alerts alongside disclosed restrictions', async () => {
+  const { github, context, core, output } = healthHarness();
+  await runHealth({ github, context, core, recheckDelayMs: 0, fetchImpl: async (url) => {
+    if (new URL(url).hostname === 'api.bybit.com') return { ok: false, status: 403 };
+    if (url.includes('price/XAU')) return { ok: false, status: 502 };
+    return siteOk(url);
+  } });
+  assert.equal(output.issueWrites[0], 'create', 'a confirmed failure still opens the alert');
+  const [summary] = output.summaries;
+  assert.match(summary, /\*\*Degraded:\*\* 1\/18 checks failing · 2 restricted from this runner/);
+  assert.match(summary, /### Failing checks/);
+  assert.match(summary, /gold-api XAU — HTTP 502 · still failing on recheck/);
+  assert.match(summary, /### Restricted from this runner/);
+  assert.match(summary, /Bybit XAUUSDT — HTTP 403 · still failing on recheck/);
 });
 
 test('health FX fallbacks validate their own payloads and reject bad shapes', async () => {
