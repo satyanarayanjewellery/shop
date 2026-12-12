@@ -32,7 +32,7 @@ test('browser audit waits out about:blank instead of failing a healthy page', as
     const state = states[Math.min(calls.length - 1, states.length - 1)];
     return { result: { value: JSON.stringify(state) } };
   };
-  const res = await waitForAuditDocument(send, expected, { attempts: 10, delayMs: 1 });
+  const res = await waitForAuditDocument(send, expected, { budgetMs: 2000, delayMs: 1, timeoutMs: 500 });
   assert.deepEqual(res, { navigated: true, href: expected, readyState: 'complete' });
   assert.equal(calls.length, 3, 'must keep polling until the real document commits');
   assert.equal(calls[0].method, 'Runtime.evaluate');
@@ -40,7 +40,7 @@ test('browser audit waits out about:blank instead of failing a healthy page', as
   // A hash-only difference is still the same document.
   const frag = await waitForAuditDocument(async () => ({
     result: { value: JSON.stringify({ href: `${expected}#rates`, readyState: 'complete' }) }
-  }), expected, { attempts: 2, delayMs: 1 });
+  }), expected, { budgetMs: 500, delayMs: 1, timeoutMs: 100 });
   assert.equal(frag.navigated, true);
 });
 
@@ -61,7 +61,7 @@ test('page metrics are read synchronously so a frozen timer queue cannot hang th
       }
     };
   };
-  const res = await collectPageMetrics(send, { attempts: 5, delayMs: 1, timeoutMs: 500 });
+  const res = await collectPageMetrics(send, { budgetMs: 2000, delayMs: 1, timeoutMs: 500 });
   assert.equal(res.error, null);
   assert.equal(res.metrics.readyState, 'complete');
   assert.equal(calls.length, 3, 'must keep polling until the document finishes loading');
@@ -76,7 +76,7 @@ test('page metrics are read synchronously so a frozen timer queue cannot hang th
 test('page metrics report the failure instead of throwing when the renderer never answers', async () => {
   const res = await collectPageMetrics(async () => {
     throw new Error('CDP timeout on Runtime.evaluate');
-  }, { attempts: 2, delayMs: 1, timeoutMs: 10 });
+  }, { budgetMs: 30, delayMs: 1, timeoutMs: 10 });
   assert.equal(res.metrics, null);
   assert.match(res.error, /CDP timeout/);
 });
@@ -84,7 +84,7 @@ test('page metrics report the failure instead of throwing when the renderer neve
 test('browser audit gives up with the last seen URL when navigation never lands', async () => {
   const res = await waitForAuditDocument(async () => {
     throw new Error('Cannot find context with specified id');
-  }, 'http://127.0.0.1:4321/shop/admin/', { attempts: 3, delayMs: 1 });
+  }, 'http://127.0.0.1:4321/shop/admin/', { budgetMs: 30, delayMs: 1, timeoutMs: 10 });
   assert.deepEqual(res, { navigated: false, href: '', readyState: '' });
 });
 

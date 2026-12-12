@@ -405,15 +405,18 @@ function stripUrlFragment(value) {
 // about:blank. Measuring at that moment reports empty title/manifest/viewport and fails a
 // perfectly healthy page (the intermittent "customer:title=false,manifest=false" failure).
 // Poll the page until the expected document has committed, then let the caller measure.
-export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, delayMs = 100, timeoutMs = 8000 } = {}) {
+export async function waitForAuditDocument(send, expectedUrl, {
+  budgetMs = 12000, delayMs = 100, timeoutMs = 4000
+} = {}) {
   const expected = stripUrlFragment(expectedUrl);
+  const deadline = Date.now() + budgetMs;
   let last = { href: '', readyState: '' };
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
+  while (Date.now() < deadline) {
     try {
       const probe = await send('Runtime.evaluate', {
         expression: 'JSON.stringify({ href: document.location.href, readyState: document.readyState })',
         returnByValue: true
-      }, undefined, timeoutMs);
+      }, undefined, Math.max(500, Math.min(timeoutMs, deadline - Date.now())));
       const parsed = probe?.result?.value ? JSON.parse(probe.result.value) : null;
       if (parsed && typeof parsed.href === 'string') last = { href: parsed.href, readyState: String(parsed.readyState || '') };
     } catch {
@@ -422,7 +425,7 @@ export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, 
     if (last.href && stripUrlFragment(last.href) === expected && last.readyState !== 'loading') {
       return { navigated: true, ...last };
     }
-    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   return { navigated: false, ...last };
 }
@@ -442,14 +445,15 @@ export const PAGE_METRICS_EXPRESSION = `JSON.stringify({
 // the page is hostage to that target's timer queue: a backgrounded target can have its timers
 // frozen, so `await new Promise(r => setTimeout(r, 250))` never settles and the whole audit
 // dies on a 25 s CDP timeout instead of measuring anything.
-export async function collectPageMetrics(send, { attempts = 6, delayMs = 500, timeoutMs = 8000 } = {}) {
+export async function collectPageMetrics(send, { budgetMs = 20000, delayMs = 400, timeoutMs = 6000 } = {}) {
+  const deadline = Date.now() + budgetMs;
   let last = { metrics: null, error: null };
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
+  while (Date.now() < deadline) {
     try {
       const res = await send('Runtime.evaluate', {
         expression: PAGE_METRICS_EXPRESSION,
         returnByValue: true
-      }, undefined, timeoutMs);
+      }, undefined, Math.max(500, Math.min(timeoutMs, deadline - Date.now())));
       const value = res?.result?.value;
       if (value) {
         last = { metrics: JSON.parse(value), error: null };
@@ -460,7 +464,7 @@ export async function collectPageMetrics(send, { attempts = 6, delayMs = 500, ti
     } catch (err) {
       last = { metrics: null, error: err?.message || String(err) };
     }
-    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   return last;
 }
@@ -530,8 +534,7 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
 
         const committed = await waitForAuditDocument(
           (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs),
-          target.url,
-          { timeoutMs: 8000 }
+          target.url
         );
         mark(`${target.id}-${committed.navigated ? 'document-committed' : 'document-timeout'}`);
 
