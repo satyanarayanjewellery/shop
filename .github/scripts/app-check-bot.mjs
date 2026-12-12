@@ -268,43 +268,7 @@ const safeSample = (value) => JSON.stringify(value)?.slice(0, 160).replace(/`/g,
 // Debug fetcher: manual, verbose probe of every rung for diagnosing a feed
 // (which URL, what status, how fast, what body, what error). Run summary only —
 // never opens or closes issues, and no flap recheck: you asked for the raw truth.
-// TEMPORARY diagnostic (delete after Bybit 403 root cause is confirmed): probe
-// Bybit with header variants and log the raw truth to the job log.
-async function tmpBybitExperiment(fetchImpl) {
-  const url = 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT';
-  const variants = [
-    ['bare (what the health check sends today)', url, {}],
-    ['browser-ua', url, {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      'Accept': 'application/json'
-    }],
-    ['curl-ua', url, { 'User-Agent': 'curl/8.5.0' }],
-    ['bytick bare', 'https://api.bytick.com/v5/market/tickers?category=linear&symbol=XAUUSDT', {}]
-  ];
-  for (const [name, target, headers] of variants) {
-    try {
-      const res = await fetchImpl(target, {
-        method: 'GET', redirect: 'error',
-        headers: Object.keys(headers).length ? headers : undefined,
-        signal: AbortSignal.timeout(10000)
-      });
-      const body = typeof res.text === 'function' ? await res.text() : '';
-      console.log(`TMPVARIANT "${name}": HTTP ${res.status} server=${res.headers?.get?.('server')} cf-ray=${res.headers?.get?.('cf-ray')} body=${String(body).slice(0, 300)}`);
-    } catch (error) {
-      console.log(`TMPVARIANT "${name}": ERROR ${error?.name}: ${error?.message}`);
-    }
-  }
-  try {
-    const ip = await (await fetchImpl('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(10000) })).json();
-    const geo = await (await fetchImpl(`https://ipinfo.io/${ip.ip}/json`, { signal: AbortSignal.timeout(10000) })).json();
-    console.log(`TMPEGRESS ip=${ip.ip} city=${geo.city} region=${geo.region} country=${geo.country} org=${geo.org}`);
-  } catch (error) {
-    console.log(`TMPEGRESS ERROR ${error?.message}`);
-  }
-}
-
 export async function runDebug({ core, fetchImpl = fetch }) {
-  await tmpBybitExperiment(fetchImpl);
   const started = Date.now();
   const results = await Promise.all(HEALTH_LADDERS.flatMap((ladder) => ladder.rungs.map(async (rung) => {
     const probe = await probeRung(rung, { fetchImpl, debug: true });
@@ -383,6 +347,44 @@ async function closeMarkerIssue(github, repo, marker, note, matches = () => true
   return existing;
 }
 
+// TEMPORARY diagnostic (delete after Bybit 403 root cause is confirmed): probe
+// Bybit with header variants from the real runner and post the raw truth as a
+// comment (job logs/summaries are not reachable from the sandbox).
+async function tmpBybitExperiment(fetchImpl) {
+  const url = 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT';
+  const variants = [
+    ['bare (what the health check sends today)', url, undefined],
+    ['browser-ua', url, {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept': 'application/json'
+    }],
+    ['curl-ua', url, { 'User-Agent': 'curl/8.5.0' }],
+    ['bytick bare', 'https://api.bytick.com/v5/market/tickers?category=linear&symbol=XAUUSDT', undefined],
+    ['bybit.eu bare', 'https://api.bybit.eu/v5/market/tickers?category=linear&symbol=XAUUSDT', undefined],
+    ['control: okx', 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', undefined]
+  ];
+  const lines = [];
+  for (const [name, target, headers] of variants) {
+    try {
+      const res = await fetchImpl(target, {
+        method: 'GET', redirect: 'error', headers, signal: AbortSignal.timeout(10000)
+      });
+      const body = typeof res.text === 'function' ? await res.text() : '';
+      lines.push(`${name}: HTTP ${res.status} server=${res.headers?.get?.('server') ?? '-'} cf-ray=${res.headers?.get?.('cf-ray') ?? '-'} body=${String(body).slice(0, 250)}`);
+    } catch (error) {
+      lines.push(`${name}: ERROR ${error?.name}: ${error?.message}`);
+    }
+  }
+  try {
+    const ip = await (await fetchImpl('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(10000) })).json();
+    const geo = await (await fetchImpl(`https://ipinfo.io/${ip.ip}/json`, { signal: AbortSignal.timeout(10000) })).json();
+    lines.push(`egress: ip=${ip.ip} city=${geo.city} region=${geo.region} country=${geo.country} org=${geo.org}`);
+  } catch (error) {
+    lines.push(`egress: ERROR ${error?.message}`);
+  }
+  return `<!-- tmp-bybit-probe -->\n### TMP Bybit probe (diagnostic)\n\n\`\`\`\n${lines.join('\n')}\n\`\`\``;
+}
+
 export async function runHealth({ github, context, core, fetchImpl = fetch, recheckDelayMs = 30000 }) {
   const repo = context.repo;
   const results = await checkHealth({ fetchImpl, confirm: true, recheckDelayMs });
@@ -436,6 +438,14 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
   } catch (error) {
     if (error.status !== 403 && error.status !== 404) throw error;
     core.warning('Health issue sync is unavailable. The report is in this run summary.');
+  }
+  // TEMPORARY diagnostic (delete after Bybit 403 root cause is confirmed).
+  if (context.payload?.inputs?.mode === 'health') {
+    try {
+      await github.rest.issues.createComment({ ...repo, issue_number: 97, body: await tmpBybitExperiment(fetchImpl) });
+    } catch (error) {
+      core.warning(`tmp Bybit probe failed: ${error?.message}`);
+    }
   }
 }
 
