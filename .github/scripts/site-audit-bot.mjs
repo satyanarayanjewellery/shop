@@ -542,7 +542,25 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         );
         mark(`${target.id}-evaluated`);
         if (!collected.metrics) {
-          exceptions.push(`Could not read page metrics: ${collected.error || 'unknown error'}`);
+          // Distinguish a wedged renderer from a bad expression: a trivial probe that also
+          // times out means the page itself stopped answering CDP, not our measurement.
+          const diag = [];
+          try {
+            const info = await cdp.send('Target.getTargetInfo', { targetId });
+            diag.push(`target=${info?.targetInfo?.url || 'unknown'}${info?.targetInfo?.attached ? ' (attached)' : ''}`);
+          } catch (infoErr) {
+            diag.push(`target-info: ${infoErr.message}`);
+          }
+          try {
+            const probe = await pageCdp.send('Runtime.evaluate', {
+              expression: '1+1', returnByValue: true
+            }, undefined, 3000);
+            diag.push(`probe=${probe?.result?.value ?? 'none'}`);
+          } catch (probeErr) {
+            diag.push(`probe: ${probeErr.message}`);
+          }
+          diag.push(`readyState=${committed.readyState || 'unknown'}`);
+          exceptions.push(`Could not read page metrics: ${collected.error || 'unknown error'} [${diag.join(' | ')}]`);
         }
         const metrics = collected.metrics || {};
         const ok = committed.navigated
