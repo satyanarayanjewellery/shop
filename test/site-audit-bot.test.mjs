@@ -13,7 +13,8 @@ import {
   runSiteAudit,
   launchAuditChrome,
   runBrowserAudit,
-  waitForAuditDocument
+  waitForAuditDocument,
+  collectPageMetrics
 } from '../.github/scripts/site-audit-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,6 +42,43 @@ test('browser audit waits out about:blank instead of failing a healthy page', as
     result: { value: JSON.stringify({ href: `${expected}#rates`, readyState: 'complete' }) }
   }), expected, { attempts: 2, delayMs: 1 });
   assert.equal(frag.navigated, true);
+});
+
+test('page metrics are read synchronously so a frozen timer queue cannot hang the audit', async () => {
+  const calls = [];
+  const send = async (method, params, sessionId, timeoutMs) => {
+    calls.push({ method, params, timeoutMs });
+    const readyState = calls.length < 3 ? 'loading' : 'complete';
+    return {
+      result: {
+        value: JSON.stringify({
+          readyState,
+          title: 'Satyanarayan Jewellers',
+          hasManifest: true,
+          hasViewport: true,
+          brokenLocalImages: []
+        })
+      }
+    };
+  };
+  const res = await collectPageMetrics(send, { attempts: 5, delayMs: 1, timeoutMs: 500 });
+  assert.equal(res.error, null);
+  assert.equal(res.metrics.readyState, 'complete');
+  assert.equal(calls.length, 3, 'must keep polling until the document finishes loading');
+  for (const call of calls) {
+    assert.equal(call.method, 'Runtime.evaluate');
+    assert.equal(call.params.awaitPromise, undefined, 'no in-page promise may be awaited');
+    assert.equal(call.params.returnByValue, true);
+    assert.equal(call.timeoutMs, 500, 'each probe stays bounded');
+  }
+});
+
+test('page metrics report the failure instead of throwing when the renderer never answers', async () => {
+  const res = await collectPageMetrics(async () => {
+    throw new Error('CDP timeout on Runtime.evaluate');
+  }, { attempts: 2, delayMs: 1, timeoutMs: 10 });
+  assert.equal(res.metrics, null);
+  assert.match(res.error, /CDP timeout/);
 });
 
 test('browser audit gives up with the last seen URL when navigation never lands', async () => {

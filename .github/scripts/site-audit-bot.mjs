@@ -307,12 +307,12 @@ async function createCdpClient(wsUrl) {
       for (const fn of listeners.get(msg.method)) fn(msg.params, msg.sessionId);
     }
   });
-  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, sessionId, timeoutMs = 25000) => new Promise((resolve, reject) => {
     const id = ++seq;
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(`CDP timeout on ${method}`));
-    }, 25000);
+    }, timeoutMs);
     pending.set(id, { resolve, reject, timer });
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
     ws.send(JSON.stringify(payload));
@@ -405,7 +405,7 @@ function stripUrlFragment(value) {
 // about:blank. Measuring at that moment reports empty title/manifest/viewport and fails a
 // perfectly healthy page (the intermittent "customer:title=false,manifest=false" failure).
 // Poll the page until the expected document has committed, then let the caller measure.
-export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, delayMs = 100 } = {}) {
+export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, delayMs = 100, timeoutMs = 8000 } = {}) {
   const expected = stripUrlFragment(expectedUrl);
   let last = { href: '', readyState: '' };
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -413,7 +413,7 @@ export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, 
       const probe = await send('Runtime.evaluate', {
         expression: 'JSON.stringify({ href: document.location.href, readyState: document.readyState })',
         returnByValue: true
-      });
+      }, undefined, timeoutMs);
       const parsed = probe?.result?.value ? JSON.parse(probe.result.value) : null;
       if (parsed && typeof parsed.href === 'string') last = { href: parsed.href, readyState: String(parsed.readyState || '') };
     } catch {
@@ -425,6 +425,44 @@ export async function waitForAuditDocument(send, expectedUrl, { attempts = 120, 
     if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   return { navigated: false, ...last };
+}
+
+export const PAGE_METRICS_EXPRESSION = `JSON.stringify({
+  readyState: document.readyState,
+  title: document.title,
+  lang: document.documentElement.lang || '',
+  hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
+  hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
+  brokenLocalImages: [...document.images]
+    .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
+    .map(img => img.getAttribute('src'))
+})`;
+
+// Read the page metrics with synchronous evaluates driven by Node. An awaited promise inside
+// the page is hostage to that target's timer queue: a backgrounded target can have its timers
+// frozen, so `await new Promise(r => setTimeout(r, 250))` never settles and the whole audit
+// dies on a 25 s CDP timeout instead of measuring anything.
+export async function collectPageMetrics(send, { attempts = 6, delayMs = 500, timeoutMs = 8000 } = {}) {
+  let last = { metrics: null, error: null };
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const res = await send('Runtime.evaluate', {
+        expression: PAGE_METRICS_EXPRESSION,
+        returnByValue: true
+      }, undefined, timeoutMs);
+      const value = res?.result?.value;
+      if (value) {
+        last = { metrics: JSON.parse(value), error: null };
+        if (last.metrics?.readyState && last.metrics.readyState !== 'loading') return last;
+      } else {
+        last = { metrics: null, error: 'Runtime.evaluate returned no metrics' };
+      }
+    } catch (err) {
+      last = { metrics: null, error: err?.message || String(err) };
+    }
+    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return last;
 }
 
 export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(), requireBrowser = false } = {}) {
@@ -491,47 +529,22 @@ export async function runBrowserAudit(rootDir, { chromeBin = findChromeBinary(),
         mark(`${target.id}-enabled`);
 
         const committed = await waitForAuditDocument(
-          (method, params) => pageCdp.send(method, params),
-          target.url
+          (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs),
+          target.url,
+          { timeoutMs: 8000 }
         );
         mark(`${target.id}-${committed.navigated ? 'document-committed' : 'document-timeout'}`);
 
-        let evalRes;
-        for (let attempt = 0; attempt < 6; attempt += 1) {
-          try {
-            evalRes = await pageCdp.send('Runtime.evaluate', {
-              expression: `(async () => {
-                const end = Date.now() + 12000;
-                while (document.readyState === 'loading' && Date.now() < end) {
-                  await new Promise(r => setTimeout(r, 100));
-                }
-                await new Promise(r => setTimeout(r, 250));
-                return JSON.stringify({
-                  readyState: document.readyState,
-                  title: document.title,
-                  lang: document.documentElement.lang || '',
-                  hasManifest: Boolean(document.querySelector('link[rel="manifest"]')),
-                  hasViewport: Boolean(document.querySelector('meta[name="viewport"]')),
-                  brokenLocalImages: [...document.images]
-                    .filter(img => img.src && img.src.startsWith(location.origin) && img.complete && img.naturalWidth === 0)
-                    .map(img => img.getAttribute('src'))
-                });
-              })()`,
-              awaitPromise: true,
-              returnByValue: true
-            });
-            break;
-          } catch (evalErr) {
-            if (attempt < 5 && /navigated or closed|context was destroyed|Cannot find context/i.test(evalErr?.message || '')) {
-              await new Promise((res) => setTimeout(res, 150));
-              continue;
-            }
-            throw evalErr;
-          }
-        }
+        // Metrics are collected with Node-driven synchronous evaluates; see
+        // collectPageMetrics for why an in-page awaited promise is not safe here.
+        const collected = await collectPageMetrics(
+          (method, params, sessionId, timeoutMs) => pageCdp.send(method, params, sessionId, timeoutMs)
+        );
         mark(`${target.id}-evaluated`);
-
-        const metrics = evalRes?.result?.value ? JSON.parse(evalRes.result.value) : {};
+        if (!collected.metrics) {
+          exceptions.push(`Could not read page metrics: ${collected.error || 'unknown error'}`);
+        }
+        const metrics = collected.metrics || {};
         const ok = committed.navigated
           && exceptions.length === 0
           && Boolean(metrics.title)
