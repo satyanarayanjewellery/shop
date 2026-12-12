@@ -166,7 +166,10 @@ const MAIN_FAILURE_MARKER = '<!-- shop-app-check:main-failure -->';
 // Ladder mirrors the rate board's feed tiers in index.html: the board only goes
 // stale when EVERY rung of a feed ladder dies, so alert wording must match (a
 // single dead feed is "serving", not "down"). Sites have no ladder — any
-// failure means customers see a dead page.
+// failure means customers see a dead page. A rung returning HTTP 403 is in a
+// third state — the provider refused THIS runner (region/policy, e.g. Bybit's
+// US-IP CloudFront geo-block) — reported as "restricted from this runner" and
+// never counted as a failure; routing around it would bypass the provider.
 const HEALTH_LADDERS = [
   { id: 'gold', label: 'Gold spot ladder', kind: 'feed', rungs: [
     { id: 'swissquote', label: 'Swissquote XAU/USD',
@@ -225,8 +228,15 @@ const ladderLabel = (id) => HEALTH_LADDERS.find((ladder) => ladder.id === id)?.l
 function ladderSummaries(results) {
   return HEALTH_LADDERS.map((ladder) => {
     const rungs = results.filter((item) => item.ladder === ladder.id);
-    const failing = rungs.filter((item) => !item.ok);
-    return { id: ladder.id, label: ladder.label, kind: ladder.kind, total: rungs.length, down: failing.length, failing };
+    const failing = rungs.filter((item) => !item.ok && !item.restricted);
+    const restrictedItems = rungs.filter((item) => !item.ok && item.restricted);
+    return { id: ladder.id, label: ladder.label, kind: ladder.kind, total: rungs.length,
+      up: rungs.filter((item) => item.ok).length,
+      // `down` counts only confirmed failures: a rung the runner was denied
+      // (restricted) is disclosed, not treated as dead — the board's customers
+      // may still reach it from their own networks.
+      down: failing.length, restrictedCount: restrictedItems.length,
+      failing, restrictedItems };
   });
 }
 
@@ -235,6 +245,10 @@ function ladderSummaries(results) {
 // that 30x's to a marketing page still fails; sites follow redirects like a
 // browser does. With debug, extra diagnostics (status code, body sample, raw
 // error) ride along for the debug fetcher — detail strings stay identical.
+// HTTP 403 is different in kind: the provider refused THIS vantage point
+// (region/policy — Bybit, for example, geo-blocks the runner's US egress), so
+// the rung is flagged `restricted`: quoted in the report as evidence, never
+// counted as an outage, and never routed around.
 async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000, debug = false } = {}) {
   const started = Date.now();
   try {
@@ -245,19 +259,29 @@ async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000, debug = f
     });
     const ms = Date.now() - started;
     const status = res.status ?? 200; // a real Response always has status; test doubles may omit it
-    if (!res.ok) return { ok: false, detail: `HTTP ${status}`, ms, status };
+    if (!res.ok) {
+      if (status !== 403) return { ok: false, detail: `HTTP ${status}`, ms, status, restricted: false };
+      // Keep the provider's own words (bounded) so the report can show WHY the
+      // runner was refused instead of guessing. Test doubles may omit text().
+      let sample;
+      if (typeof res.text === 'function') {
+        const body = await res.text().catch(() => null);
+        if (body) { try { sample = safeSample(JSON.parse(body)); } catch { sample = safeSample(body); } }
+      }
+      return { ok: false, detail: `HTTP ${status}`, ms, status, restricted: true, sample };
+    }
     if (rung.validate) {
       const json = await res.json().catch(() => null);
       if (!rung.validate(json)) {
-        return { ok: false, detail: 'Unexpected response shape', ms, status,
+        return { ok: false, detail: 'Unexpected response shape', ms, status, restricted: false,
           sample: debug ? safeSample(json) : undefined };
       }
-      return { ok: true, detail: `${ms} ms`, ms, status,
+      return { ok: true, detail: `${ms} ms`, ms, status, restricted: false,
         sample: debug ? safeSample(json) : undefined };
     }
-    return { ok: true, detail: `${ms} ms`, ms, status };
+    return { ok: true, detail: `${ms} ms`, ms, status, restricted: false };
   } catch (error) {
-    return { ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started,
+    return { ok: false, detail: 'Unreachable / timeout', ms: Date.now() - started, restricted: false,
       error: `${error?.name ?? 'Error'}: ${String(error?.message ?? error).slice(0, 160)}` };
   }
 }
@@ -310,9 +334,11 @@ export async function checkHealth({ fetchImpl = fetch, confirm = true, recheckDe
     const rung = HEALTH_LADDERS.find((ladder) => ladder.id === item.ladder)
       ?.rungs.find((rung) => `${item.ladder}/${rung.id}` === item.id);
     const probe = await probeRung(rung, { fetchImpl });
+    // The recheck is the final observation: it decides both the detail string
+    // and whether the rung is a confirmed failure or a runner restriction.
     return [item.id, probe.ok
-      ? { ...item, ok: true, detail: `${probe.detail} · recovered on recheck` }
-      : { ...item, detail: `${item.detail} · still failing on recheck` }];
+      ? { ...item, ok: true, restricted: false, status: probe.status, detail: `${probe.detail} · recovered on recheck` }
+      : { ...item, restricted: probe.restricted, status: probe.status, detail: `${probe.detail} · still failing on recheck` }];
   })));
   return first.map((item) => recheck.get(item.id) ?? item);
 }
@@ -350,21 +376,43 @@ async function closeMarkerIssue(github, repo, marker, note, matches = () => true
 export async function runHealth({ github, context, core, fetchImpl = fetch, recheckDelayMs = 30000 }) {
   const repo = context.repo;
   const results = await checkHealth({ fetchImpl, confirm: true, recheckDelayMs });
-  const degraded = results.filter((item) => !item.ok);
+  // Confirmed failures vs rungs the provider refused THIS runner (HTTP 403).
+  // Only confirmed failures open the alert; restrictions are always disclosed.
+  const degraded = results.filter((item) => !item.ok && !item.restricted);
+  const restrictedItems = results.filter((item) => !item.ok && item.restricted);
   const ladders = ladderSummaries(results);
+  const passing = results.length - degraded.length - restrictedItems.length;
+  const restrictedNote = restrictedItems.length
+    ? ` · ${restrictedItems.length} restricted from this runner` : '';
   const lines = [
     '## App Check Bot · Health Check', '',
-    degraded.length ? `**Degraded:** ${degraded.length}/${results.length} checks failing` : `**Healthy:** ${results.length}/${results.length} checks passing`, '',
+    degraded.length
+      ? `**Degraded:** ${degraded.length}/${results.length - restrictedItems.length} checks failing${restrictedNote}`
+      : restrictedItems.length
+        ? `**Healthy:** ${passing}/${passing} checks passing${restrictedNote}`
+        : `**Healthy:** ${results.length}/${results.length} checks passing`, '',
     'Server-side snapshot from the GitHub Actions runner, not a browser/CORS or quote-freshness test. FX fallbacks may be daily reference rates.', '',
     '| Ladder | Status | Detail |', '| --- | --- | --- |',
     ...ladders.map((ladder) => {
-      if (ladder.down === 0) return `| ${ladder.label} | ✅ Healthy (${ladder.total}/${ladder.total}) | |`;
-      const up = ladder.total - ladder.down;
-      const failing = ladder.failing.map((item) => `${item.label}: ${item.detail}`).join('; ');
-      if (ladder.kind === 'site') return `| ${ladder.label} | ❌ Down | ${failing} |`;
-      return up > 0
-        ? `| ${ladder.label} | ⚠️ Serving (${up}/${ladder.total} rungs up) | ${failing} |`
-        : `| ${ladder.label} | ❌ Down (0/${ladder.total}) | board would show stale/cached rates |`;
+      const detail = [
+        ...ladder.failing.map((item) => `${item.label}: ${item.detail}`),
+        ...ladder.restrictedItems.map((item) => `${item.label}: ${item.detail} · restricted from this runner`)
+      ].join('; ');
+      if (ladder.down === 0 && ladder.restrictedCount === 0) {
+        return `| ${ladder.label} | ✅ Healthy (${ladder.total}/${ladder.total}) | |`;
+      }
+      if (ladder.kind === 'site') {
+        return ladder.down > 0
+          ? `| ${ladder.label} | ❌ Down | ${detail} |`
+          : `| ${ladder.label} | ⚠️ Restricted from this runner | ${detail} |`;
+      }
+      if (ladder.up === 0 && ladder.down === 0) {
+        return `| ${ladder.label} | ⚠️ Unverifiable from this runner (${ladder.restrictedCount}/${ladder.total} restricted) | ${detail} |`;
+      }
+      if (ladder.up > 0) return `| ${ladder.label} | ⚠️ Serving (${ladder.up}/${ladder.total} rungs up) | ${detail} |`;
+      return ladder.restrictedCount === 0
+        ? `| ${ladder.label} | ❌ Down (0/${ladder.total}) | board would show stale/cached rates |`
+        : `| ${ladder.label} | ❌ Down (0/${ladder.total} · ${ladder.restrictedCount} restricted from runner) | ${detail} |`;
     })
   ];
   // A rung that failed once and passed on the in-run recheck is visible but
@@ -379,15 +427,23 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
     // rates, a partially-dead one means other rungs still serve (the board the
     // customer sees keeps updating) — say so instead of crying wolf.
     const deadFeeds = ladders.filter((ladder) => ladder.kind === 'feed' && ladder.down === ladder.total);
-    const partial = ladders.filter((ladder) => ladder.down > 0 && ladder.down < ladder.total);
+    const partial = ladders.filter((ladder) => ladder.down > 0 && ladder.up > 0);
     const deadSites = ladders.filter((ladder) => ladder.kind === 'site' && ladder.down === ladder.total);
     lines.push('', '### Failing checks', '',
       ...degraded.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}`),
       '', '### Action', '');
     if (deadFeeds.length) lines.push(`- 🔴 ${deadFeeds.map((ladder) => ladder.label).join(', ')} is fully down — the board will show stale/cached rates until a rung recovers.`);
     if (partial.length) lines.push(`- ⚠️ Partial outage in ${partial.map((ladder) => ladder.label).join(', ')} — other rungs responded to the runner; fallback pricing may be available, but browser access and quote freshness still need verification.`);
-    if (degraded.some((item) => item.status === 403)) lines.push('- HTTP 403 means this runner was denied access (possibly a regional or provider restriction). Check the same URL in the affected browser before concluding that customer access is also blocked; do not bypass provider restrictions.');
     if (deadSites.length) lines.push(`- ❌ ${deadSites.map((ladder) => ladder.label).join(', ')} is unreachable — customers cannot load the live page.`);
+  }
+  // A provider refusal of this vantage point is disclosed with the provider's
+  // own words, but it never opens the alert: the runner was denied, not the
+  // feed, and the report must not claim an outage it cannot observe.
+  if (restrictedItems.length) {
+    lines.push('', '### Restricted from this runner — disclosed, not counted as outages', '',
+      ...restrictedItems.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}${item.sample ? ` · ${item.sample}` : ''}`),
+      '',
+      '- HTTP 403 means this runner was denied access (possibly a regional or provider restriction). Check the same URL in the affected browser before concluding that customer access is also blocked; do not bypass provider restrictions.');
   }
   const report = lines.join('\n');
   await core.summary.addRaw(report).write();
@@ -395,7 +451,9 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
     if (degraded.length) {
       await upsertMarkerIssue(github, repo, HEALTH_MARKER, '🤖 App Check Bot — Health Alert', report);
     } else {
-      await closeMarkerIssue(github, repo, HEALTH_MARKER, '✅ Health recovered — all checks passing. Closing this alert.');
+      await closeMarkerIssue(github, repo, HEALTH_MARKER, restrictedItems.length
+        ? `✅ Health recovered — no failing checks. ${restrictedItems.length} rung(s) remain restricted from this runner (provider policy, disclosed in every report). Closing this alert.`
+        : '✅ Health recovered — all checks passing. Closing this alert.');
     }
   } catch (error) {
     if (error.status !== 403 && error.status !== 404) throw error;
@@ -429,7 +487,8 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
   // confirm:false — the weekly digest reports the snapshot as-is; the 30 s
   // recheck delay belongs to the on-demand health run only.
   const health = await checkHealth({ fetchImpl, confirm: false });
-  const healthDown = health.filter((item) => !item.ok);
+  const healthDown = health.filter((item) => !item.ok && !item.restricted);
+  const healthRestricted = health.filter((item) => !item.ok && item.restricted);
   const healthLadders = ladderSummaries(health);
   const lines = [
     '## App Check Bot · Weekly Digest', '',
@@ -443,10 +502,14 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
     prs.length ? prs.map((pr) => `- #${pr.number} (${ageDays(pr)}d old)`).join('\n') : 'None open.', '',
     stale.length ? `⚠️ Stale (>7 days): ${stale.map((pr) => `#${pr.number}`).join(', ')}` : 'No stale PRs.', '',
     '### Health snapshot', '',
-    healthDown.length ? `❌ Degraded: ${healthDown.length} of ${health.length} checks failing` : '✅ All price feeds and live pages healthy.', '',
-    ...healthLadders.map((ladder) => ladder.down === 0
+    healthDown.length ? `❌ Degraded: ${healthDown.length} of ${health.length} checks failing`
+      : healthRestricted.length ? `✅ No failing checks · ${healthRestricted.length} of ${health.length} restricted from this runner`
+        : '✅ All price feeds and live pages healthy.', '',
+    ...healthLadders.map((ladder) => ladder.down === 0 && ladder.restrictedCount === 0
       ? `- ✅ ${ladder.label} — ${ladder.total}/${ladder.total}`
-      : `- ❌ ${ladder.label} — ${ladder.total - ladder.down}/${ladder.total} up${ladder.kind === 'feed' && ladder.down === ladder.total ? ' (board would go stale)' : ''}`),
+      : ladder.down === 0
+        ? `- ⚠️ ${ladder.label} — ${ladder.up}/${ladder.total} up (${ladder.restrictedCount} restricted from this runner)`
+        : `- ❌ ${ladder.label} — ${ladder.up}/${ladder.total} up${ladder.kind === 'feed' && ladder.down === ladder.total ? ' (board would go stale)' : ''}`),
     ...(healthDown.length ? ['', ...healthDown.map((item) => `- ❌ ${item.label} — ${item.detail}`)] : [])
   ];
   const report = lines.join('\n');
