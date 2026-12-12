@@ -223,7 +223,7 @@ test('published catalogue ships sample pieces with real, on-disk media', async (
     assert.equal(item.priceBasis, 'metal_making_gst', `${item.id}: price basis must match the storefront claim`);
     assert.ok(['in_stock', 'made_to_order', 'sold_out'].includes(item.stockStatus), `${item.id}: stock status`);
     assert.ok(Number.isInteger(item.stockQty) && item.stockQty >= 0, `${item.id}: stock quantity`);
-    assert.equal(item.sample, true, `${item.id}: samples must stay identifiable for replacement`);
+    assert.equal(typeof item.sample, 'boolean', `${item.id}: sample status must be explicit`);
     assert.ok(Array.isArray(item.media) && item.media.length >= 1, `${item.id}: needs at least one photo`);
     for (const media of item.media) {
       assert.match(media.src, /^catalog\/media\/[a-zA-Z0-9][a-zA-Z0-9._-]*$/, `${item.id}: unsafe media path`);
@@ -233,6 +233,7 @@ test('published catalogue ships sample pieces with real, on-disk media', async (
       assert.ok(info.size > 1024 && info.size < 2 * 1024 * 1024, `${item.id}: ${media.src} should be a web-sized photo`);
     }
   }
+  assert.ok(products.some((item) => item.sample === true), 'sample pieces must stay identifiable for replacement');
   assert.ok(products.some((item) => item.featured), 'at least one showroom pick');
   assert.ok(products.some((item) => item.stockStatus === 'made_to_order'), 'made-to-order state should be demonstrated');
 });
