@@ -1260,6 +1260,21 @@ test('statutory duty & GST match the current Indian law and are data-overridable
     assert.match(policy[metal].verifiedOn, /^\d{4}-\d{2}-\d{2}$/);
   }
 
+  // A published policy must not contradict itself. The note is prose the owner reads in the Admin
+  // form and the desk surfaces to customers, so the number it quotes has to be the number that
+  // actually prices the board — a lost decimal point here silently misprices every silver rupee.
+  for (const metal of ['gold', 'silver']) {
+    const quoted = policy[metal].note.match(/\+([\d.]+)%/);
+    assert.ok(quoted, `${metal} note must quote its board spread (e.g. "+1.6% Cuttack retail board spread")`);
+    assert.equal(
+      Number(quoted[1]),
+      policy[metal].retailPremiumPct,
+      `${metal} note quotes +${quoted[1]}% but retailPremiumPct is ${policy[metal].retailPremiumPct}`
+    );
+    // The note is rendered in full by both PWAs; a truncated one reads as a bug to the owner.
+    assert.ok(!/\u00d7$/.test(policy[metal].note.trim()), `${metal} note must not end mid-sentence (truncated at a length cap)`);
+  }
+
   // A duty or retail board spread change is a data edit: an override replaces the default for THAT metal only…
   const overridden = await loadStatutoryEngine({
     statutory: {
