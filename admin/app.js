@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.56 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.57 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1576,7 +1576,13 @@
       const stateNow = SJ_SHOP.openState();
       const today = SJ_SHOP.hoursFor(SJ_SHOP.istNow().day);
       const todayText = today ? `${today.open}–${today.close}` : 'closed today';
-      hours.textContent = `${stateNow.open ? 'Open now' : 'Closed now'} · ${todayText} IST`;
+      const reason = stateNow.reason === 'holiday' ? 'Closed today (holiday)' : `${stateNow.open ? 'Open now' : 'Closed now'} · ${todayText} IST`;
+      hours.textContent = reason;
+    }
+    const addressEl = $('shop-profile-address');
+    if (addressEl) {
+      // Same helper the customer showroom strip uses, so the desk previews exactly what ships.
+      addressEl.textContent = SJ_SHOP.addressLines().join(', ');
     }
     if (list) {
       list.innerHTML = missing.length
@@ -4528,6 +4534,8 @@
       showToast('Fresh JSON backup downloaded.', 'success');
     });
     $('btn-open-customer-shop')?.addEventListener('click', () => {
+      // #shop is the collection view; the showroom strip (address, open/closed, call,
+      // directions) is rendered at the top of it from shop-config.js.
       window.open('../index.html#shop', '_blank', 'noopener,noreferrer');
     });
     $('btn-refresh-profile')?.addEventListener('click', () => {

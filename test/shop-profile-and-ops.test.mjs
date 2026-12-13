@@ -152,6 +152,74 @@ test('customer app keeps the shared profile wired without the removed showroom c
   assert.ok(customerHtml.includes('role="status" aria-live="polite"'), 'live regions must stay announced');
 });
 
+test('customer showroom strip renders address, IST open state and call/WhatsApp/directions from the profile', () => {
+  // The strip is the customer-visible counterpart of the admin Shop Profile card: the visitor can
+  // see where the showroom is, whether it is open right now, and act on it without leaving the app.
+  for (const id of ['showroom-strip-title', 'showroom-strip-address', 'showroom-strip-open',
+    'showroom-strip-open-text', 'showroom-strip-call', 'showroom-strip-whatsapp', 'showroom-strip-directions']) {
+    assert.ok(customerHtml.includes(`id="${id}"`), `showroom strip must expose #${id}`);
+  }
+  // It must sit inside the collection view, above the filter toolbar, and never print on the rate board.
+  const stripIdx = customerHtml.indexOf('id="showroom-strip-title"');
+  assert.ok(stripIdx > customerHtml.indexOf('id="view-products"'), 'strip belongs to the storefront view');
+  assert.ok(stripIdx < customerHtml.indexOf('class="glass-card shop-toolbar"'), 'strip leads the storefront');
+  assert.match(customerHtml, /<section class="showroom-strip no-print"/, 'strip must stay off the printed rate board');
+
+  // Every value is derived from shop-config.js — no invented address, phone or map link.
+  assert.ok(customerHtml.includes('function renderShowroomStrip()'));
+  assert.ok(customerHtml.includes('renderShowroomStrip();'), 'the strip must paint on boot');
+  assert.ok(customerHtml.includes('function refreshShowroomOpenState()'));
+  for (const fn of ['addressLines()', 'telHref()', 'whatsappHref(', 'mapsHref()', 'openState()']) {
+    assert.ok(customerHtml.includes(`SJ_SHOP.${fn}`), `showroom strip must read SJ_SHOP.${fn}`);
+  }
+  // Unpublished fields hide their control instead of rendering a dead link.
+  assert.ok(customerHtml.includes("callEl.hidden = true"), 'a blank phone must hide the call action');
+
+  // Execute the shipped renderer against a stub DOM to prove the live values resolve.
+  const start = customerHtml.indexOf('    function renderShowroomStrip()');
+  const end = customerHtml.indexOf('    function renderShowroomStructuredData', start) > 0
+    ? customerHtml.indexOf('    function renderShowroomStructuredData', start)
+    : customerHtml.indexOf('    function renderCatalogStructuredData()', start);
+  assert.ok(start >= 0 && end > start, 'showroom renderer must be locatable');
+  const nodes = new Map();
+  const makeNode = (id) => {
+    const node = { id, hidden: true, textContent: '', href: '#', dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+    nodes.set(id, node);
+    return node;
+  };
+  for (const id of ['showroom-strip-title', 'showroom-strip-address', 'showroom-strip-call',
+    'showroom-strip-whatsapp', 'showroom-strip-directions', 'showroom-strip-open', 'showroom-strip-open-text']) makeNode(id);
+
+  const shopCtx = vm.createContext({ URL, Date, Number, Math, Array, Object, JSON, String, encodeURIComponent });
+  vm.runInContext(configSource, shopCtx, { filename: 'shop-config.js' });
+  const ctx = vm.createContext({
+    window: { setInterval: () => 1 },
+    URL, Date, Number, Math, Array, Object, JSON, String, setTimeout, setInterval,
+    SJ_SHOP: shopCtx.SJShop,
+    SHOP_PROFILE: shopCtx.SJShop.profile,
+    document: { hidden: false, getElementById: (id) => nodes.get(id) || null }
+  });
+  vm.runInContext(`${customerHtml.slice(start, end)}\nthis.render = renderShowroomStrip;`, ctx, { filename: 'showroom-strip.js' });
+  ctx.render();
+
+  const address = nodes.get('showroom-strip-address');
+  assert.equal(address.textContent, 'Cuttack, Odisha, India', 'address comes from addressLines() without repeating the shop name');
+  const call = nodes.get('showroom-strip-call');
+  assert.equal(call.hidden, false);
+  assert.equal(call.href, 'tel:+919583201185', 'call action dials the published landline/mobile');
+  const wa = nodes.get('showroom-strip-whatsapp');
+  assert.equal(wa.hidden, false);
+  assert.match(wa.href, /^https:\/\/wa\.me\/919583201185\?text=/, 'WhatsApp pre-fills the showroom number');
+  const directions = nodes.get('showroom-strip-directions');
+  assert.equal(directions.hidden, false);
+  assert.match(directions.href, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/, 'directions use the profile map query');
+  const open = nodes.get('showroom-strip-open');
+  assert.equal(open.hidden, false, 'the open/closed pill is always painted');
+  assert.match(open.dataset.openState, /^(open|closed)$/, 'the pill states open or closed');
+  assert.match(nodes.get('showroom-strip-open-text').textContent, /(Open now · until \d{2}:\d{2} IST|Closed now · .* IST|Closed today · holiday)/,
+    'the pill carries an IST wall-clock sentence');
+});
+
 test('customer footer links to the legal pages and privacy disclosure', () => {
   for (const href of ['legal.html#privacy', 'legal.html#terms', 'legal.html#returns', '.well-known/security.txt']) {
     assert.ok(customerHtml.includes(`href="${href}"`), `footer must link ${href}`);

@@ -65,9 +65,12 @@ low-stock alerts with a printable inventory sheet, a device-local audit log of e
 publish/delete/reprice/restore, JSON backup **restore**, and on-device customer crash/usage
 diagnostics (LCP, CLS and the last live-fetch duration).
 
-**Trust & accessibility** — WhatsApp enquiry from product cards (rendered only when the
-number is published), privacy & terms pages, English / ଓଡ଼ିଆ / हिन्दी language switch,
-deep-linkable views (`#shop`, `#charts`, `#news`, `#tools`) and four PWA shortcuts.
+**Trust & accessibility** — a "Visit the showroom" strip at the top of the collection carrying
+the published address, a live IST open/closed pill and Call / WhatsApp / Directions actions
+(each one hidden when its detail is unpublished), WhatsApp enquiry from product cards
+(rendered only when the number is published), privacy & terms pages, English / ଓଡ଼ିଆ / हिन्दी
+language switch, deep-linkable views (`#shop`, `#charts`, `#news`, `#tools`), a text equivalent
+for the bullion chart, and four PWA shortcuts.
 
 > **Catalogue note:** `catalog/products.json` ships with clearly-flagged sample pieces
 > (`"sample": true`) and AI-generated product photography so the shop grid is never empty.
@@ -87,9 +90,10 @@ hours: [ /* 0 = Sunday … 6 = Saturday */ ]
 ```
 
 Fill a value in and it flows automatically to: WhatsApp enquiry messages from product cards,
-the `JewelryStore` JSON-LD (telephone, e-mail, hours, map), the legal-page contact block, and
-the Admin *Shop Profile* completeness check. Until a value is set the UI hides the action
-rather than showing a broken or invented number.
+the storefront "Visit the showroom" strip (address, IST open/closed state, call, WhatsApp and
+directions), the `JewelryStore` JSON-LD (telephone, e-mail, hours, map), the legal-page contact
+block, and the Admin *Shop Profile* completeness check. Until a value is set the UI hides the
+action rather than showing a broken or invented number.
 
 ## Privacy & data
 

@@ -228,6 +228,23 @@
     .shop-empty svg{width:2.2rem;height:2.2rem;color:rgba(212,175,55,0.45)}
     .shop-empty h4{margin:0;font-size:12.5px;font-weight:700;color:#FFF8E6}
     .shop-empty p{margin:0;font-size:11px;line-height:1.6;color:#8F8083;max-width:24rem}
+    .showroom-strip{display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem 0.7rem;padding:0.6rem 0.75rem;border-radius:0.75rem;background:rgba(19,11,14,0.72);border:1px solid rgba(212,175,55,0.22)}
+    .showroom-strip-head{display:inline-flex;align-items:center;gap:0.32rem;font-size:10px;font-weight:800;letter-spacing:0.09em;text-transform:uppercase;color:#F2DC88}
+    .showroom-strip-head svg{width:12px;height:12px;flex-shrink:0}
+    .showroom-strip-address{margin:0;flex:1 1 13rem;min-width:0;font-size:11px;line-height:1.5;color:#D6C9CC}
+    .showroom-strip-open{display:inline-flex;align-items:center;gap:0.28rem;padding:0.14rem 0.5rem;border-radius:9999px;font-size:10px;font-weight:700;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.32);color:#6EE7B7}
+    .showroom-strip-open[data-open-state='closed']{background:rgba(244,63,94,0.14);border-color:rgba(244,63,94,0.32);color:#FDA4AF}
+    .showroom-strip-open-dot{width:5px;height:5px;border-radius:9999px;background:currentColor}
+    .showroom-strip-actions{display:inline-flex;flex-wrap:wrap;gap:0.3rem;margin-left:auto}
+    .showroom-action{display:inline-flex;align-items:center;gap:0.28rem;padding:0.32rem 0.6rem;border-radius:0.5rem;font-size:11px;font-weight:700;text-decoration:none;background:rgba(212,175,55,0.14);border:1px solid rgba(212,175,55,0.35);color:#F2DC88}
+    .showroom-action:hover{background:rgba(212,175,55,0.24)}
+    .showroom-action svg{width:12px;height:12px;flex-shrink:0}
+    .showroom-action.is-call{background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.35);color:#6EE7B7}
+    .showroom-action.is-call:hover{background:rgba(16,185,129,0.24)}
+    /* The display utilities above outrank the UA [hidden] rule, so an unpublished field must
+       be hidden explicitly — otherwise a blank phone would still render a dead "Call" button. */
+    .showroom-strip-open[hidden],.showroom-action[hidden]{display:none}
+
     .legal-links{display:inline-flex;flex-wrap:wrap;gap:0.1rem 0.45rem}
     .legal-links a{color:#B9A9AC;text-decoration:none}
     .legal-links a:hover,.legal-links a:focus-visible{color:#F2DC88;text-decoration:underline}
@@ -345,6 +362,15 @@
     .shop-btn-ghost{background:#FFFFFF!important;border-color:#D9C89E!important;color:#765B21!important}
     .shop-btn-ghost:hover{background:#F8F3E8!important;border-color:#B59550!important}
     .shop-trust-item{background:#F7F3E9!important;border-color:#E8DDC5!important;color:#765B21!important}
+    .showroom-strip{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 5px 18px rgba(42,39,31,.035)!important}
+    .showroom-strip-head{color:#8A6A22!important}
+    .showroom-strip-address{color:#55544E!important}
+    .showroom-strip-open{background:#E7F3EB!important;border-color:#C6E2CF!important;color:#28734A!important}
+    .showroom-strip-open[data-open-state='closed']{background:#FBEAE8!important;border-color:#F0C9C4!important;color:#A33A42!important}
+    .showroom-action{background:#F8F3E8!important;border-color:#DCCB9F!important;color:#765B21!important}
+    .showroom-action:hover{background:#F3EBD8!important;border-color:#C9B27C!important}
+    .showroom-action.is-call{background:#E7F3EB!important;border-color:#C6E2CF!important;color:#28734A!important}
+    .showroom-action.is-call:hover{background:#DCEEDF!important;border-color:#A9D3B8!important}
     .shop-toolbar{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 5px 18px rgba(42,39,31,.035)}
     .legal-links a{color:#6E6C63}
     .legal-links a:hover,.legal-links a:focus-visible{color:#765B21}
@@ -443,6 +469,15 @@
     html.theme-dark .shop-btn-primary{background:linear-gradient(135deg,#F2DC88,#D4AF37)!important;border-color:transparent!important;color:#1A1005!important}
     html.theme-dark .shop-btn-ghost{background:rgba(7,5,6,.6)!important;border-color:rgba(212,175,55,.35)!important;color:#F2DC88!important}
     html.theme-dark .shop-trust-item{background:rgba(212,175,55,.1)!important;border-color:rgba(212,175,55,.25)!important;color:#F2DC88!important}
+    html.theme-dark .showroom-strip{background:rgba(19,11,14,.72)!important;border-color:rgba(212,175,55,.22)!important;box-shadow:none!important}
+    html.theme-dark .showroom-strip-head{color:#F2DC88!important}
+    html.theme-dark .showroom-strip-address{color:#D6C9CC!important}
+    html.theme-dark .showroom-strip-open{background:rgba(16,185,129,.15)!important;border-color:rgba(16,185,129,.32)!important;color:#6EE7B7!important}
+    html.theme-dark .showroom-strip-open[data-open-state='closed']{background:rgba(244,63,94,.14)!important;border-color:rgba(244,63,94,.32)!important;color:#FDA4AF!important}
+    html.theme-dark .showroom-action{background:rgba(212,175,55,.14)!important;border-color:rgba(212,175,55,.35)!important;color:#F2DC88!important}
+    html.theme-dark .showroom-action:hover{background:rgba(212,175,55,.24)!important}
+    html.theme-dark .showroom-action.is-call{background:rgba(16,185,129,.14)!important;border-color:rgba(16,185,129,.35)!important;color:#6EE7B7!important}
+    html.theme-dark .showroom-action.is-call:hover{background:rgba(16,185,129,.24)!important}
     html.theme-dark .shop-toolbar{background:linear-gradient(155deg,rgba(24,13,17,.96),rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.22)!important}
     html.theme-dark .legal-links a{color:#B9A9AC}
     html.theme-dark .legal-links a:hover,html.theme-dark .legal-links a:focus-visible{color:#F2DC88}
@@ -641,7 +676,7 @@
             <span id="header-live-datetime" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-200 bg-slate-900/90 border border-slate-700/90 rounded-md px-2 py-0.5 tabular-nums select-none">--</span>
         <div class="ruby-meta">
           <span class="font-mono">GSTIN: 21AFNPP7926E1ZC</span>
-          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.56</span>
+          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.57</span>
           <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow our WhatsApp channel" class="inline-flex items-center rounded-full no-underline">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
             Channel
@@ -1264,7 +1299,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.56 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.57 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1286,6 +1321,33 @@
               Shop the collection
             </button>
           </div>
+        </div>
+      </section>
+
+      <!-- SHOWROOM CONTACT STRIP: address, live open/closed state, call, WhatsApp & directions -->
+      <section class="showroom-strip no-print" aria-labelledby="showroom-strip-title">
+        <span class="showroom-strip-head" id="showroom-strip-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          Visit the showroom
+        </span>
+        <p class="showroom-strip-address" id="showroom-strip-address">Cuttack, Odisha</p>
+        <span class="showroom-strip-open" id="showroom-strip-open" data-open-state="closed" hidden>
+          <span class="showroom-strip-open-dot" aria-hidden="true"></span>
+          <span id="showroom-strip-open-text">Closed</span>
+        </span>
+        <div class="showroom-strip-actions">
+          <a class="showroom-action is-call" id="showroom-strip-call" href="#" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/></svg>
+            <span id="showroom-strip-call-text">Call</span>
+          </a>
+          <a class="showroom-action" id="showroom-strip-whatsapp" href="#" target="_blank" rel="noopener noreferrer" hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
+            WhatsApp
+          </a>
+          <a class="showroom-action" id="showroom-strip-directions" href="#" target="_blank" rel="noopener noreferrer" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 22 2l-9 19-2-8-8-2Z"/></svg>
+            Directions
+          </a>
         </div>
       </section>
 
@@ -1330,7 +1392,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.56 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.57 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -1724,8 +1786,11 @@
           <button data-chart-view="purityMix" type="button" class="chart-tab-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition-colors duration-150">Purity Compare</button>
         </div>
 
-        <div class="relative h-80 sm:h-96 w-full">
+        <div class="relative h-80 sm:h-96 w-full" role="img" aria-labelledby="chart-title" aria-describedby="chart-caption">
           <canvas id="priceChart"></canvas>
+          <!-- Text equivalent: the canvas is unreadable to screen readers and stays blank if the
+               chart library cannot load offline, so the series figures are always in the DOM. -->
+          <p id="chart-sr-summary" class="sr-only">Gold and silver growth chart. Open the chart range buttons to switch the period.</p>
         </div>
       </section>
     </div>
@@ -2161,7 +2226,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.56</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.57</span>
     </div>
 
   </main>
@@ -2205,7 +2270,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.56 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.57 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2265,7 +2330,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.56 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.57 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2329,7 +2394,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.56 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.57 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2351,8 +2416,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.56';
-    const ADMIN_APP_VERSION = 'v1.0.56 Beta';
+    const APP_VERSION = 'v1.0.57';
+    const ADMIN_APP_VERSION = 'v1.0.57 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
@@ -5009,6 +5074,14 @@
       if (sCagrEl) sCagrEl.textContent = `${silverCagr.toFixed(1)}% / yr`;
       if (sRangeEl) sRangeEl.textContent = `${fmtINR(startItem.silver999)} → ${fmtINR(endItem.silver999)}`;
 
+      // Text equivalent of the plotted series for screen readers (and when Chart.js is unavailable).
+      const srSummary = document.getElementById('chart-sr-summary');
+      if (srSummary) {
+        srSummary.textContent = `${startItem.year} to ${endItem.year}: gold 24K ${fmtINR(startItem.gold24)} to ${fmtINR(endItem.gold24)} `
+          + `(${Math.round(goldTotalPct)}% total, ${goldCagr.toFixed(1)}% per year); silver 999 ${fmtINR(startItem.silver999)} to ${fmtINR(endItem.silver999)} `
+          + `(${Math.round(silverTotalPct)}% total, ${silverCagr.toFixed(1)}% per year).`;
+      }
+
       const rangeGroup = document.getElementById('chart-range-group');
       const isRadialStyle = state.chartStyle === 'doughnut' || state.chartStyle === 'polarArea';
       const hideRange = state.chartView === 'liveTick' || state.chartView === 'purityMix' || isRadialStyle;
@@ -7204,6 +7277,8 @@
     // profile in shop-config.js — never hardcode a phone number in this file.
     const SJ_SHOP = (typeof window !== 'undefined' && window.SJShop) || null;
     const SHOP_PROFILE = SJ_SHOP ? SJ_SHOP.profile : null;
+    // Single call site for the enquiry number: every WhatsApp action goes through
+    // SJ_SHOP.whatsappHref() / this normalised number, so no phone is ever hardcoded here.
     const SHOP_WHATSAPP_NUMBER = SJ_SHOP ? SJ_SHOP.whatsappNumber() : '';
     const CLIENT_ERRORS_KEY = 'satyanarayan_client_errors_v1';
     const USAGE_KEY = 'satyanarayan_usage_v1';
@@ -7378,6 +7453,81 @@
         data.openingHoursSpecification = Array.from(groups.values());
         el.textContent = JSON.stringify(data);
       } catch { /* keep the static structured data */ }
+    }
+
+    // --- Showroom strip: address, IST open/closed state and call/directions actions.
+    // Every value is read from shop-config.js, so an unpublished field hides its control
+    // instead of rendering an invented number or a dead link.
+    function renderShowroomStrip() {
+      const strip = document.getElementById('showroom-strip-title');
+      if (!strip || !SJ_SHOP || !SHOP_PROFILE) return;
+      const addressEl = document.getElementById('showroom-strip-address');
+      if (addressEl) {
+        const lines = SJ_SHOP.addressLines().filter((line) => line !== SHOP_PROFILE.name);
+        addressEl.textContent = lines.join(', ') || SHOP_PROFILE.mapsQuery || '';
+      }
+      const callEl = document.getElementById('showroom-strip-call');
+      const telHref = SJ_SHOP.telHref();
+      if (callEl) {
+        if (telHref) {
+          callEl.href = telHref;
+          callEl.hidden = false;
+          callEl.setAttribute('aria-label', `Call the showroom on ${SHOP_PROFILE.phone}`);
+        } else {
+          callEl.hidden = true;
+          callEl.removeAttribute('href');
+        }
+      }
+      const waEl = document.getElementById('showroom-strip-whatsapp');
+      if (waEl) {
+        if (SHOP_PROFILE.whatsapp) {
+          waEl.href = SJ_SHOP.whatsappHref('Hello Satyanarayan Jewellers, I would like to visit the showroom.');
+          waEl.hidden = false;
+        } else {
+          waEl.hidden = true;
+          waEl.removeAttribute('href');
+        }
+      }
+      const directionsEl = document.getElementById('showroom-strip-directions');
+      if (directionsEl) {
+        const mapsHref = SJ_SHOP.mapsHref();
+        if (mapsHref) {
+          directionsEl.href = mapsHref;
+          directionsEl.hidden = false;
+        } else {
+          directionsEl.hidden = true;
+          directionsEl.removeAttribute('href');
+        }
+      }
+      refreshShowroomOpenState();
+    }
+
+    // IST wall-clock open/closed pill; re-painted on a slow timer so a tab left open at the
+    // showroom does not claim "open" after closing time.
+    let showroomStateTimer = null;
+    function refreshShowroomOpenState() {
+      const pill = document.getElementById('showroom-strip-open');
+      const label = document.getElementById('showroom-strip-open-text');
+      if (!pill || !label || !SJ_SHOP) return;
+      try {
+        const stateNow = SJ_SHOP.openState();
+        const today = SJ_SHOP.hoursFor(SJ_SHOP.istNow().day);
+        const todayText = today ? `${today.open}–${today.close}` : 'closed today';
+        const isOpen = Boolean(stateNow.open);
+        pill.hidden = false;
+        pill.dataset.openState = isOpen ? 'open' : 'closed';
+        const reason = stateNow.reason === 'holiday' ? 'Closed today · holiday' : (isOpen ? `Open now · until ${today.close} IST` : `Closed now · ${todayText} IST`);
+        label.textContent = reason;
+        pill.setAttribute('title', `${isOpen ? 'Open' : 'Closed'} · ${todayText} IST`);
+      } catch {
+        pill.hidden = true;
+      }
+      if (showroomStateTimer) return;
+      showroomStateTimer = window.setInterval(() => {
+        const current = refreshShowroomOpenState;
+        if (document.hidden) return;
+        try { current(); } catch { /* keep the last painted state */ }
+      }, 60000);
     }
 
     function renderCatalogStructuredData() {
@@ -10263,7 +10413,9 @@
     function shareRatesWhatsApp() {
       const text = buildRatesShareText();
       if (!text) { showToast('Rates are still loading — try again in a moment.', 'alert'); return; }
-      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
+      // Draft to the showroom number when published; WhatsApp's own picker otherwise.
+      const url = SJ_SHOP ? SJ_SHOP.whatsappHref(text) : 'https://wa.me/?text=' + encodeURIComponent(text);
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     function initToolsExtras() {
@@ -10348,6 +10500,7 @@
       initClientDiagnostics();
       initLanguage();
       renderStoreStructuredData();
+      renderShowroomStrip();
 
       // 3. Defer non-visible Mintu chat + IndexedDB avatar load until after first live frame;
       //    live news fetches lazily when the user opens the News tab via ensureNewsLoaded().
