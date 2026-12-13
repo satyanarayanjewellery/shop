@@ -81,9 +81,7 @@
     .silver-gradient{background:linear-gradient(145deg,rgba(46,42,46,0.48) 0%,rgba(26,16,20,0.72) 52%,rgba(13,8,10,0.99) 100%);border-color:rgba(214,201,204,0.2)}
     .rate-tile{background:linear-gradient(180deg,rgba(20,12,15,0.86) 0%,rgba(12,7,9,0.92) 100%);border-width:1px;border-style:solid;box-shadow:inset 0 1px 0 rgba(255,255,255,0.035);transition:transform 180ms cubic-bezier(0.22,1,0.36,1),border-color 200ms ease,background-color 200ms ease}
     .rate-tile:active{transform:scale(0.98)}
-    .rate-tile-gold-hi{border-color:rgba(212,175,55,0.34);background:linear-gradient(180deg,rgba(32,22,12,0.82) 0%,rgba(14,9,10,0.94) 100%)}
     .rate-tile-gold{border-color:rgba(212,175,55,0.16)}
-    .rate-tile-silver-hi{border-color:rgba(214,201,204,0.26);background:linear-gradient(180deg,rgba(28,22,25,0.84) 0%,rgba(14,9,11,0.94) 100%)}
     .rate-tile-silver{border-color:rgba(173,153,158,0.16)}
     .price-num{transition:color 260ms cubic-bezier(0.22,1,0.36,1)}
     .chat-scroll{-webkit-overflow-scrolling:touch}
@@ -372,8 +370,8 @@
     #app-header{background:rgba(255,255,255,.96)!important;border-color:#E8E4DA!important;box-shadow:0 2px 12px rgba(40,39,34,.045)}
     #desktop-nav-bar,#mobile-nav-bar,.app-nav-mobile{background:rgba(255,255,255,.97)!important;border-color:#E5E1D7!important}
     .glass-card,.rate-tile,.jewel-card{background:#FFFFFF!important;border-color:#E7E2D8!important;box-shadow:0 8px 24px rgba(42,39,31,.055)!important;color:#282722}
-    .gold-gradient,.rate-tile-gold-hi{background:linear-gradient(145deg,#FFFEFB 0%,#F8F3E8 100%)!important;border-color:#D9C89E!important}
-    .silver-gradient,.rate-tile-silver-hi{background:linear-gradient(145deg,#FFFFFF 0%,#F4F5F3 100%)!important;border-color:#D9DED9!important}
+    .gold-gradient{background:linear-gradient(145deg,#FFFEFB 0%,#F8F3E8 100%)!important;border-color:#D9C89E!important}
+    .silver-gradient{background:linear-gradient(145deg,#FFFFFF 0%,#F4F5F3 100%)!important;border-color:#D9DED9!important}
     .rate-tile-gold,.rate-tile-silver{border-color:#E7E2D8!important}
     .shop-hero{background:linear-gradient(120deg,#FFFEFC 0%,#F5F0E4 100%)!important;border-color:#E5D7B7!important;box-shadow:0 12px 30px rgba(42,39,31,.06)!important}
     .shop-hero-glow{background:radial-gradient(circle,rgba(190,158,93,.16) 0%,rgba(190,158,93,0) 68%)!important}
@@ -476,8 +474,8 @@
     html.theme-dark [class*="border-emerald-"]{border-color:rgba(16,185,129,.3)!important}
     html.theme-dark #app-header,html.theme-dark #desktop-nav-bar,html.theme-dark #mobile-nav-bar,html.theme-dark .app-nav-mobile{background:rgba(9,6,7,.96)!important;border-color:#24151A!important}
     html.theme-dark .glass-card,html.theme-dark .rate-tile,html.theme-dark .jewel-card{background:linear-gradient(165deg,rgba(24,13,17,.96),rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.18)!important;box-shadow:0 10px 28px -16px rgba(0,0,0,.85)!important;color:#F7F3F4!important}
-    html.theme-dark .gold-gradient,html.theme-dark .rate-tile-gold-hi{background:linear-gradient(145deg,rgba(56,40,14,.52),rgba(38,14,20,.72) 52%,rgba(13,8,10,.99))!important;border-color:rgba(212,175,55,.28)!important}
-    html.theme-dark .silver-gradient,html.theme-dark .rate-tile-silver-hi{background:linear-gradient(145deg,rgba(46,42,46,.48),rgba(26,16,20,.72) 52%,rgba(13,8,10,.99))!important;border-color:rgba(214,201,204,.2)!important}
+    html.theme-dark .gold-gradient{background:linear-gradient(145deg,rgba(56,40,14,.52),rgba(38,14,20,.72) 52%,rgba(13,8,10,.99))!important;border-color:rgba(212,175,55,.28)!important}
+    html.theme-dark .silver-gradient{background:linear-gradient(145deg,rgba(46,42,46,.48),rgba(26,16,20,.72) 52%,rgba(13,8,10,.99))!important;border-color:rgba(214,201,204,.2)!important}
     html.theme-dark .shop-hero{background:linear-gradient(152deg,rgba(58,32,16,.85),rgba(40,15,22,.92) 46%,rgba(11,7,9,.99))!important;border-color:rgba(212,175,55,.32)!important;box-shadow:0 18px 44px -26px rgba(0,0,0,.95)!important}
     html.theme-dark .shop-eyebrow,html.theme-dark .shop-cat-tag{color:#E5C55B!important}
     html.theme-dark .shop-hero-title,html.theme-dark .shop-gallery-title,html.theme-dark .shop-name,html.theme-dark .shop-empty h4{color:#FFF8E6!important}
@@ -540,7 +538,6 @@
         --ruby-card:#fffdfa; --ruby-outline:#d9c79d;
         --ruby-title:#76102e; --ruby-ink:#2b1719; --ruby-muted:#6c584e;
         --ruby-tile:#fffdf7; --ruby-line:#e2d7c1; --ruby-tag:#f7eedb; --ruby-tag-ink:#70491f;
-        --ruby-feature:#fff5df; --ruby-feature-line:#c59b51;
         --ruby-closed:#fbe8e6; --ruby-closed-ink:#90283d;
       }
       html.theme-dark {
@@ -549,7 +546,6 @@
         --ruby-card:#211c26; --ruby-outline:#493e49;
         --ruby-title:#f6dca6; --ruby-ink:#fffbf6; --ruby-muted:#d5ccd8;
         --ruby-tile:#18151e; --ruby-line:#3e3644; --ruby-tag:#302937; --ruby-tag-ink:#f3edf5;
-        --ruby-feature:#401929; --ruby-feature-line:#c59b51;
         --ruby-closed:#451e30; --ruby-closed-ink:#ffbec7;
       }
       html:root #app-header{background:var(--ruby-mast)!important;border-bottom:3px double var(--ruby-gold)!important;isolation:isolate}
@@ -593,13 +589,12 @@
       #inr-rates-section .mb-2>span:first-child{font:700 clamp(12px,3.5vw,16px)/16px Georgia,serif;color:var(--ruby-title)!important}
       #inr-rates-section .mb-2>span:first-child::before{content:'◆';color:#b98a38;font-size:7px;vertical-align:2px;margin-right:6px}
       #inr-rates-section [id$=oz-inr]{color:var(--ruby-muted)!important;font-weight:600}
-      /* Live bullion board (India INR + Global USD share one look). Every purity button in a row
-         wears the same chip colour; only the featured 999 tile keeps its highlighted plate. */
+      /* Live bullion board (India INR + Global USD share one look). Every purity tile in a row
+         wears the same colour — no featured 999 plate. */
       :is(#inr-rates-section,#usd-spot-section) .rate-tile{padding:8px 3px 5px;border-radius:10px;container-type:inline-size;background:var(--ruby-tile)!important;border-color:var(--ruby-line)!important;box-shadow:0 2px 6px #36142206!important}
       :is(#inr-rates-section,#usd-spot-section) .rate-tile .price-num{font-size:min(16.8cqi,18px);color:var(--ruby-ink)!important;line-height:20px}
       :is(#inr-rates-section,#usd-spot-section) .rate-tile .price-num+p{font-size:min(13.35cqi,13px);color:var(--ruby-muted)!important;line-height:16px;letter-spacing:-.02em}
       :is(#inr-rates-section,#usd-spot-section) .rate-tile>span{background:var(--ruby-tag)!important;color:var(--ruby-tag-ink)!important;border:none;border-radius:6px;font-size:clamp(10px,2.6vw,13px);line-height:14px;font-weight:700}
-      :is(#inr-rates-section,#usd-spot-section) :is(.rate-tile-gold-hi,.rate-tile-silver-hi){background:var(--ruby-feature)!important;border-color:var(--ruby-feature-line)!important}
 
       html:root :is(#desktop-nav-bar,#mobile-nav-bar){background:var(--ruby-nav)!important;border-color:#bd9356!important}
       #mobile-nav-bar{border-top-width:2px}
@@ -675,7 +670,7 @@
             <span id="header-live-datetime" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-200 bg-slate-900/90 border border-slate-700/90 rounded-md px-2 py-0.5 tabular-nums select-none">--</span>
         <div class="ruby-meta">
           <span class="font-mono">GSTIN: 21AFNPP7926E1ZC</span>
-          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.53</span>
+          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.54</span>
           <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow our WhatsApp channel" class="inline-flex items-center rounded-full no-underline">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
             Channel
@@ -816,12 +811,12 @@
           </div>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
             <!-- 999 -->
-            <div class="rate-tile rate-tile-gold-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+            <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
               <div>
                 <p id="gold-exgst-999-price" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-gold h-4 w-12"></span></p>
-                <p id="gold-exgst-999-10g" class="text-[9px] sm:text-[10px] text-amber-200/75 tabular-nums mt-0.5 truncate">-- / 10g</p>
+                <p id="gold-exgst-999-10g" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / 10g</p>
               </div>
-              <span class="mt-2 block py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+              <span class="mt-2 block py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/30 text-[10px] sm:text-[11px] font-semibold">999</span>
             </div>
             <!-- 995 -->
             <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
@@ -856,12 +851,12 @@
             </div>
             <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
               <!-- 999 -->
-              <div class="rate-tile rate-tile-gold-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+              <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
                 <div>
                   <p id="gold-gst-999-price" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-gold h-4 w-12"></span></p>
-                  <p id="gold-gst-999-10g" class="text-[9px] sm:text-[10px] text-amber-200/75 tabular-nums mt-0.5 truncate">-- / 10g</p>
+                  <p id="gold-gst-999-10g" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / 10g</p>
                 </div>
-                <span class="mt-2 block py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+                <span class="mt-2 block py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/30 text-[10px] sm:text-[11px] font-semibold">999</span>
               </div>
               <!-- 995 -->
               <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
@@ -897,12 +892,12 @@
               <span id="gold-intl-oz-inr" class="text-[10px] text-amber-200/70 tabular-nums">-- / oz</span>
             </div>
             <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
-              <div class="rate-tile rate-tile-gold-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+              <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
                 <div>
                   <p id="gold-intl-999-g" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-gold h-4 w-12"></span></p>
-                  <p id="gold-intl-999-10g" class="text-[9px] sm:text-[10px] text-amber-200/75 tabular-nums mt-0.5 truncate">-- / 10g</p>
+                  <p id="gold-intl-999-10g" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / 10g</p>
                 </div>
-                <span class="mt-2 block py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+                <span class="mt-2 block py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/30 text-[10px] sm:text-[11px] font-semibold">999</span>
               </div>
               <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
                 <div>
@@ -975,12 +970,12 @@
           </div>
           <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
             <!-- 999 -->
-            <div class="rate-tile rate-tile-silver-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+            <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
               <div>
                 <p id="silver-exgst-999-price" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-silver h-4 w-12"></span></p>
-                <p id="silver-exgst-999-kg" class="text-[9px] sm:text-[10px] text-slate-300 tabular-nums mt-0.5 truncate">-- / kg</p>
+                <p id="silver-exgst-999-kg" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / kg</p>
               </div>
-              <span class="mt-2 block py-1 rounded-lg bg-slate-200 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+              <span class="mt-2 block py-1 rounded-lg bg-slate-800/90 text-slate-200 border border-slate-600/40 text-[10px] sm:text-[11px] font-semibold">999</span>
             </div>
             <!-- 925 -->
             <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
@@ -1015,12 +1010,12 @@
             </div>
             <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
               <!-- 999 -->
-              <div class="rate-tile rate-tile-silver-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+              <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
                 <div>
                   <p id="silver-gst-999-price" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-silver h-4 w-12"></span></p>
-                  <p id="silver-gst-999-kg" class="text-[9px] sm:text-[10px] text-slate-300 tabular-nums mt-0.5 truncate">-- / kg</p>
+                  <p id="silver-gst-999-kg" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / kg</p>
                 </div>
-                <span class="mt-2 block py-1 rounded-lg bg-slate-200 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+                <span class="mt-2 block py-1 rounded-lg bg-slate-800/90 text-slate-200 border border-slate-600/40 text-[10px] sm:text-[11px] font-semibold">999</span>
               </div>
               <!-- 925 -->
               <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
@@ -1056,12 +1051,12 @@
               <span id="silver-intl-oz-inr" class="text-[10px] text-slate-300/80 tabular-nums">-- / oz</span>
             </div>
             <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
-              <div class="rate-tile rate-tile-silver-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+              <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
                 <div>
                   <p id="silver-intl-999-g" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-silver h-4 w-12"></span></p>
-                  <p id="silver-intl-999-kg" class="text-[9px] sm:text-[10px] text-slate-300 tabular-nums mt-0.5 truncate">-- / kg</p>
+                  <p id="silver-intl-999-kg" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / kg</p>
                 </div>
-                <span class="mt-2 block py-1 rounded-lg bg-slate-200 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+                <span class="mt-2 block py-1 rounded-lg bg-slate-800/90 text-slate-200 border border-slate-600/40 text-[10px] sm:text-[11px] font-semibold">999</span>
               </div>
               <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
                 <div>
@@ -1158,12 +1153,12 @@
           </div>
           <!-- GOLD USD PURITY TILES (999 | 995 | 916 | 750) -->
           <div class="pt-2.5 border-t border-amber-500/15 grid grid-cols-4 gap-1.5 sm:gap-2.5">
-            <div class="rate-tile rate-tile-gold-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+            <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
               <div>
                 <p id="gold-usd-999-g" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-gold h-4 w-12"></span></p>
-                <p id="gold-usd-999-oz" class="text-[9px] sm:text-[10px] text-amber-200/75 tabular-nums mt-0.5 truncate">-- / oz</p>
+                <p id="gold-usd-999-oz" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / oz</p>
               </div>
-              <span class="mt-2 block py-1 rounded-lg bg-amber-500 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+              <span class="mt-2 block py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/30 text-[10px] sm:text-[11px] font-semibold">999</span>
             </div>
             <div class="rate-tile rate-tile-gold rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
               <div>
@@ -1237,12 +1232,12 @@
           </div>
           <!-- SILVER USD PURITY TILES (999 | 995 | 916 | 750) -->
           <div class="pt-2.5 border-t border-slate-400/15 grid grid-cols-4 gap-1.5 sm:gap-2.5">
-            <div class="rate-tile rate-tile-silver-hi rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
+            <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
               <div>
                 <p id="silver-usd-999-g" class="price-num text-[11px] sm:text-base font-bold text-white tabular-nums tracking-tight whitespace-nowrap min-h-[1.25rem] flex items-center justify-center"><span class="skeleton-silver h-4 w-12"></span></p>
-                <p id="silver-usd-999-oz" class="text-[9px] sm:text-[10px] text-slate-300 tabular-nums mt-0.5 truncate">-- / oz</p>
+                <p id="silver-usd-999-oz" class="text-[9px] sm:text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">-- / oz</p>
               </div>
-              <span class="mt-2 block py-1 rounded-lg bg-slate-200 text-slate-950 text-[10px] sm:text-[11px] font-bold">999</span>
+              <span class="mt-2 block py-1 rounded-lg bg-slate-800/90 text-slate-200 border border-slate-600/40 text-[10px] sm:text-[11px] font-semibold">999</span>
             </div>
             <div class="rate-tile rate-tile-silver rounded-xl px-1 py-2 sm:p-2.5 flex flex-col justify-between text-center">
               <div>
@@ -1307,7 +1302,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.53 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.0.54 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1373,7 +1368,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.54 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -2239,7 +2234,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.53</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.0.54</span>
     </div>
 
   </main>
@@ -2283,7 +2278,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.54 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2343,7 +2338,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.54 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2407,7 +2402,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.53 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.0.54 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2429,8 +2424,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.0.53';
-    const ADMIN_APP_VERSION = 'v1.0.53 Beta';
+    const APP_VERSION = 'v1.0.54';
+    const ADMIN_APP_VERSION = 'v1.0.54 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.

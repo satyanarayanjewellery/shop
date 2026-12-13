@@ -57,3 +57,30 @@ test('charts use the current room for axes, legend, silver series and radial bor
   assert.match(html, /addEventListener\('customer-theme-change', \(\) => \{ if \(state\.activeView === 'charts'\) renderChart\(\); \}\)/);
   assert.match(html, /dispatchEvent\(new Event\('customer-theme-change'\)\)/);
 });
+
+test('every purity tile wears the same colour — no featured 999 plate', () => {
+  // No highlighted variant may return in markup, theme layers, or Ruby tokens.
+  assert.ok(!html.includes('rate-tile-gold-hi'), 'gold 999 must not use a highlighted tile class');
+  assert.ok(!html.includes('rate-tile-silver-hi'), 'silver 999 must not use a highlighted tile class');
+  assert.ok(!html.includes('--ruby-feature'), 'Ruby feature tokens must stay removed');
+  assert.ok(!html.includes('var(--ruby-feature'), 'Ruby feature rule must stay removed');
+
+  // All purity pills in the INR + USD boards share one class per metal:
+  // exactly two pill styles total (gold + silver), and 999 uses them too.
+  const pills = [...html.matchAll(/<span class="mt-2 block py-1 rounded-lg([^"]*)">([^<]+)<\/span>/g)];
+  assert.ok(pills.length >= 30, `expected purity pills, found ${pills.length}`);
+  const pillStyles = new Set(pills.map((m) => m[1]));
+  assert.equal(pillStyles.size, 2, `purity pills must use one style per metal, found: ${[...pillStyles].join(' | ')}`);
+  const pill999 = new Set(pills.filter((m) => m[2] === '999').map((m) => m[1]));
+  assert.equal(pill999.size, 2, '999 pills must match the other purities (one gold, one silver style)');
+  for (const style of pillStyles) {
+    assert.ok(!style.includes('bg-amber-500 text-slate-950'), 'solid gold 999 pill must stay removed');
+    assert.ok(!style.includes('bg-slate-200 text-slate-950'), 'solid silver 999 pill must stay removed');
+  }
+
+  // Sub-prices under every purity tile share one muted colour.
+  const subPrices = [...html.matchAll(/id="(?:gold|silver)-(?:exgst|gst|intl|usd)-[^"]+" class="text-\[9px\] sm:text-\[10px\] ([^ ]+) tabular-nums/g)];
+  assert.ok(subPrices.length >= 30, `expected tile sub-prices, found ${subPrices.length}`);
+  const subColours = new Set(subPrices.map((m) => m[1]));
+  assert.equal(subColours.size, 1, `tile sub-prices must share one colour, found: ${[...subColours].join(', ')}`);
+});
