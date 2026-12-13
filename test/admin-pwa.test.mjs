@@ -661,4 +661,45 @@ test('17. Admin owner dashboard shows bid (buy) and ask (sell) prices with confi
   assert.equal(badBuy.ok, false);
 });
 
+test('18. Statutory draft validator keeps quoted board spread in note synchronized with retailPremiumPct', () => {
+  const api = loadAdminApi();
+  const goldNote = '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.6% Cuttack retail board spread';
+  const silverNote = '10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.55% Cuttack retail board spread, aligned to the All India Bullion 999 silver board (landed cost × 1.0155)';
+
+  const updated = api.validateStatutoryDraft({
+    gold: {
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.55, buyPremiumPct: 0,
+      effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28', note: goldNote
+    },
+    silver: {
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 2, buyPremiumPct: 0,
+      effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29', note: silverNote
+    }
+  });
+  assert.equal(updated.ok, true);
+  assert.match(updated.payload.gold.note, /\+1\.55% Cuttack retail board spread/);
+  assert.match(updated.payload.silver.note, /\+2% Cuttack retail board spread/);
+  assert.match(updated.payload.silver.note, /\(landed cost × 1\.02\)$/);
+
+  // Zero spread (landed parity) stays "+0%" and does not leave stale "+1.6%" behind.
+  const parity = api.validateStatutoryDraft({
+    gold: {
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 0, buyPremiumPct: 0,
+      effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28', note: goldNote
+    },
+    silver: {
+      importDutyPct: 15, gstPct: 3, retailPremiumPct: 0, buyPremiumPct: 0,
+      effectiveFrom: '2026-05-13', verifiedOn: '2026-11-29', note: silverNote
+    }
+  });
+  assert.equal(parity.ok, true);
+  assert.match(parity.payload.gold.note, /\+0% Cuttack retail board spread/);
+  assert.match(parity.payload.silver.note, /\(landed cost × 1\)$/);
+
+  // Note inputs allow at least 280 chars so the 230-char silver note is never clipped mid-sentence.
+  assert.match(adminHtml, /id="st-gold-note"[^>]*maxlength="280"/);
+  assert.match(adminHtml, /id="st-silver-note"[^>]*maxlength="280"/);
+});
+
+
 

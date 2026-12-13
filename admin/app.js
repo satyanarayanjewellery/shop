@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.54 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.55 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -711,11 +711,25 @@
         buyPremiumPct: Number(buyPrem.toFixed(4)),
         effectiveFrom: eff,
         verifiedOn: ver,
-        note: typeof m.note === 'string' ? m.note.trim().slice(0, 240) : '',
+        note: typeof m.note === 'string' ? m.note.trim().slice(0, 280) : '',
         sources: Array.isArray(m.sources) ? m.sources.filter((s) => typeof s === 'string' && /^https:\/\//.test(s)) : DEFAULT_STATUTORY_RATES[metal].sources
       };
     }
     return out;
+  }
+
+  function syncStatutorySpreadNote(note, retailPremiumPct) {
+    if (typeof note !== 'string') return '';
+    const trimmed = note.trim();
+    if (!trimmed) return '';
+    const prem = Number(retailPremiumPct);
+    if (!Number.isFinite(prem)) return trimmed;
+    const rounded = Number(prem.toFixed(4));
+    const spreadText = `${rounded >= 0 ? '+' : '-'}${Math.abs(rounded)}%`;
+    const multText = String(Number((1 + rounded / 100).toFixed(4)));
+    let next = trimmed.replace(/([+\-\u2212]?[\d.]+)%(?=\s*(?:Cuttack\s+)?retail board spread)/i, spreadText);
+    next = next.replace(/(\(landed cost\s*\u00d7\s*)[\d.]+(\))/i, `$1${multText}$2`);
+    return next.slice(0, 280);
   }
 
   function validateStatutoryDraft(draft) {
@@ -738,7 +752,11 @@
       if (!dateRe.test(String(m.verifiedOn || ''))) errors.push(`${metal.toUpperCase()} verified date must be YYYY-MM-DD.`);
     }
     if (errors.length) return { ok: false, errors };
-    return { ok: true, payload: sanitizeStatutoryPayload(draft) };
+    const payload = sanitizeStatutoryPayload(draft);
+    for (const metal of ['gold', 'silver']) {
+      payload[metal].note = syncStatutorySpreadNote(payload[metal].note, payload[metal].retailPremiumPct);
+    }
+    return { ok: true, payload };
   }
 
   // ONE PRICING MODEL FOR BOTH PWAs. computeCityPrices() below is a line-for-line twin of the
@@ -5418,14 +5436,29 @@
     });
 
     // Statutory & Retail Spread Publisher
+    const syncNoteInputFor = (metal) => {
+      const spreadId = metal === 'silver' ? 'st-silver-spread' : 'st-gold-spread';
+      const noteId = metal === 'silver' ? 'st-silver-note' : 'st-gold-note';
+      const spreadVal = Number($(spreadId)?.value);
+      const noteEl = $(noteId);
+      if (noteEl && Number.isFinite(spreadVal)) {
+        noteEl.value = syncStatutorySpreadNote(noteEl.value, spreadVal);
+      }
+    };
     ['st-gold-duty', 'st-gold-gst', 'st-gold-spread', 'st-gold-buy-spread', 'st-gold-eff', 'st-gold-ver', 'st-gold-note',
       'st-silver-duty', 'st-silver-gst', 'st-silver-spread', 'st-silver-buy-spread', 'st-silver-eff', 'st-silver-ver', 'st-silver-note']
-      .forEach((id) => $(id)?.addEventListener('input', renderStatutoryPreview));
+      .forEach((id) => $(id)?.addEventListener('input', () => {
+        if (id === 'st-gold-spread') syncNoteInputFor('gold');
+        else if (id === 'st-silver-spread') syncNoteInputFor('silver');
+        renderStatutoryPreview();
+      }));
     $('btn-st-preset-cuttack')?.addEventListener('click', () => {
       if ($('st-gold-spread')) $('st-gold-spread').value = '1.6';
       if ($('st-silver-spread')) $('st-silver-spread').value = '1.55';
       if ($('st-gold-buy-spread')) $('st-gold-buy-spread').value = '0';
       if ($('st-silver-buy-spread')) $('st-silver-buy-spread').value = '0';
+      syncNoteInputFor('gold');
+      syncNoteInputFor('silver');
       renderStatutoryPreview();
       showToast('Loaded Cuttack board spread (Ask +1.6% Au / +1.55% Ag, Bid 0%). Click Publish to save.', 'info');
     });
@@ -5434,6 +5467,8 @@
       if ($('st-silver-spread')) $('st-silver-spread').value = '0';
       if ($('st-gold-buy-spread')) $('st-gold-buy-spread').value = '0';
       if ($('st-silver-buy-spread')) $('st-silver-buy-spread').value = '0';
+      syncNoteInputFor('gold');
+      syncNoteInputFor('silver');
       renderStatutoryPreview();
       showToast('Loaded IBJA landed parity (0% ask/bid spread on Gold & Silver). Click Publish to save.', 'info');
     });
@@ -5545,6 +5580,7 @@
       sanitizeCatalogMediaUrl,
       toAdminMediaSrc,
       sanitizeStatutoryPayload,
+      syncStatutorySpreadNote,
       validateStatutoryDraft,
       computeCustomerParity,
       parityIsAlarmed,
