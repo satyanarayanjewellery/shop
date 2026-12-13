@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.57 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.58 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -228,6 +228,9 @@
     const row = json && json.data && json.data[0];
     return row ? (Number(row.bidPx) + Number(row.askPx)) / 2 : NaN;
   }
+  function parseBinanceMid(json) {
+    return json ? (Number(json.bidPrice) + Number(json.askPrice)) / 2 : NaN;
+  }
 
   // Spot is fetched only from intraday market quote sources. Daily currency conversion
   // snapshots are deliberately excluded: they are not live metal quotes and previously could
@@ -241,6 +244,7 @@
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) }
     ],
     [
+      { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAUUSDT', parse: parseBinanceMid },
       { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
       { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: parseBybitMid },
       { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: parseOkxMid }
@@ -253,6 +257,7 @@
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) }
     ],
     [
+      { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAGUSDT', parse: parseBinanceMid },
       { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAG-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
       { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAGUSDT', parse: parseBybitMid },
       { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: parseOkxMid }
