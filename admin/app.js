@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.57 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.58 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -3903,6 +3903,15 @@
     if ($('bill-include-gst')) state.bill.includeGst = Boolean($('bill-include-gst').checked);
   }
 
+  // Showroom line for a printed bill: street, locality, region and PIN all come from
+  // shop-config.js so a counter slip can never drift onto a street the shop has left.
+  function billShopLine() {
+    if (!SHOP_PROFILE) return 'Cuttack Showroom, Odisha';
+    const a = SHOP_PROFILE.address || {};
+    const cityLine = [a.locality, a.region].filter(Boolean).join(', ');
+    return [a.street, cityLine].filter(Boolean).join(', ') || 'Cuttack Showroom, Odisha';
+  }
+
   function renderBillSlipHtml(billDraft, totals) {
     const docType = escapeHtml(billDraft.docType || 'GST Estimate');
     const billNo = escapeHtml(billDraft.billNo || nextBillNumber(false));
@@ -3926,7 +3935,7 @@
       <div class="bill-head">
         <div>
           <h4>SATYANARAYAN JEWELLERS</h4>
-          <div class="bill-meta">Naya Sarak / Cuttack Showroom, Odisha · BIS Hallmarked</div>
+          <div class="bill-meta">${escapeHtml(billShopLine())} · BIS Hallmarked</div>
           <div class="bill-meta">GSTIN: <strong>${SHOP_GSTIN}</strong></div>
         </div>
         <div class="bill-meta" style="text-align:right;">

@@ -33,17 +33,17 @@
 
     /* --- Showroom location ------------------------------------------- */
     address: {
-      // TODO: street / landmark, e.g. 'Balu Bazar, Near Gopal Sweets'.
-      street: '',
+      // Sector 7, Markat Nagar (CDA) — the CDA/Bidanasi side of Cuttack.
+      street: 'Plot D37, Sector 7, Markat Nagar (CDA)',
       locality: 'Cuttack',
       region: 'Odisha',
-      // TODO: PIN code, e.g. '753002'.
-      postalCode: '',
+      // Markat Nagar Sector 7 delivers under the Bidanasi (753014) PIN.
+      postalCode: '753014',
       country: 'IN'
     },
     // Optional map pin. Leave null to fall back to a Google Maps search link.
     geo: null,
-    mapsQuery: 'Satyanarayan Jewellers Cuttack',
+    mapsQuery: 'Satyanarayan Jewellers, Plot D37, Sector 7, Markat Nagar, Cuttack 753014',
 
     /* --- Opening hours (India Standard Time) ------------------------- */
     // 0 = Sunday … 6 = Saturday. `null` means the showroom is closed that day.
