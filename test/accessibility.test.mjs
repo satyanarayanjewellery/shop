@@ -66,7 +66,6 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
   const lightChecks = [
     [/\.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'light search placeholder', LIGHT_SURFACES],
     [/\.shop-eyebrow,\.shop-cat-tag\{color:(#[0-9A-Fa-f]{6})!important/, 'light eyebrow / category tag', LIGHT_SURFACES],
-    [/\.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'light closed pill', ['#FCE8E8']],
     [/\.shop-search svg,\.shop-results-count,\.shop-price-now \.shop-price-unit,\.shop-price-note\{color:(#[0-9A-Fa-f]{6})!important/, 'light muted shop text', LIGHT_SURFACES]
   ];
   for (const [re, label, surfaces] of lightChecks) {
@@ -78,10 +77,9 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
     }
   }
 
-  // The dark room's placeholder and its "closed now" pill.
+  // The dark room's search placeholder.
   const darkChecks = [
-    [/html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'dark search placeholder', DARK_SURFACES],
-    [/html\.theme-dark \.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'dark closed pill', ['#24151A']]
+    [/html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'dark search placeholder', DARK_SURFACES]
   ];
   for (const [re, label, surfaces] of darkChecks) {
     const m = html.match(re);

@@ -689,8 +689,7 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
   assert.ok(html.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
   assert.ok(adminJs.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
 
-  // 10. Static pages & storefront security: renderShopContact escapes hours, sendBeacon checks HTTPS/same-origin, legal.html avoids innerHTML, 404.html has CSP & valid #tools deep link
-  assert.ok(html.includes('<dt>${escapeHtml(dayLabel)}</dt><dd>${escapeHtml(value)}</dd>'));
+  // 10. Static pages & storefront security: sendBeacon checks HTTPS/same-origin, legal.html avoids innerHTML, 404.html has CSP & valid #tools deep link
   assert.ok(html.includes("parsed.origin !== window.location.origin && parsed.protocol !== 'https:'"));
   assert.ok(!legalHtml.includes('links.innerHTML ='), 'legal.html must construct contact links via safe DOM nodes instead of innerHTML');
   assert.ok(notFoundHtml.includes('http-equiv="Content-Security-Policy"'));

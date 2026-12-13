@@ -15,7 +15,7 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Customer storefront — live rates board, charts, tools, catalogue, news, Mintu, showroom contact & language switch |
+| `index.html` | Customer storefront — live rates board, charts, tools, catalogue, news, Mintu & language switch |
 | `shop-config.js` | **Shop profile** — the single editable source for phone, WhatsApp, email, address, hours & languages |
 | `legal.html` | Privacy policy, terms of use, pricing, returns/exchange, shipping and grievance contact |
 | `offline.html` | Dedicated offline shell used when a navigation fails with no network |
@@ -65,8 +65,7 @@ low-stock alerts with a printable inventory sheet, a device-local audit log of e
 publish/delete/reprice/restore, JSON backup **restore**, and on-device customer crash/usage
 diagnostics (LCP, CLS and the last live-fetch duration).
 
-**Contact, trust & accessibility** — showroom card with live open/closed status in IST,
-opening-hours table, directions, call/WhatsApp/email actions (rendered only when the
+**Trust & accessibility** — WhatsApp enquiry from product cards (rendered only when the
 number is published), privacy & terms pages, English / ଓଡ଼ିଆ / हिन्दी language switch,
 deep-linkable views (`#shop`, `#charts`, `#news`, `#tools`) and four PWA shortcuts.
 
@@ -87,11 +86,10 @@ geo: null,                          // TODO { lat, lng } for an exact map pin
 hours: [ /* 0 = Sunday … 6 = Saturday */ ]
 ```
 
-Fill a value in and it flows automatically to: the customer contact card, opening-hours
-table and open/closed pill, WhatsApp enquiry messages from product cards, `tel:`/`mailto:`
-actions, the `JewelryStore` JSON-LD (telephone, e-mail, hours, map), the legal-page contact
-block, and the Admin *Shop Profile* completeness check. Until a value is set the UI hides the
-action rather than showing a broken or invented number.
+Fill a value in and it flows automatically to: WhatsApp enquiry messages from product cards,
+the `JewelryStore` JSON-LD (telephone, e-mail, hours, map), the legal-page contact block, and
+the Admin *Shop Profile* completeness check. Until a value is set the UI hides the action
+rather than showing a broken or invented number.
 
 ## Privacy & data
 
