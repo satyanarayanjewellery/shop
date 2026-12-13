@@ -121,6 +121,50 @@ test('dark-room active segments keep their solid gold fill and inked label', asy
   assert.ok(ratio >= 4.5, `active segment label ${ink[1]} on ${fill} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
 });
 
+test('showroom strip keeps AA contrast and honours [hidden] in both rooms', async () => {
+  const html = await read('index.html');
+  // Each surface the strip paints on: the light cream card and the dark card plate.
+  const LIGHT = '#FFFFFF';
+  const DARK = '#130B0E';
+  const lightChecks = [
+    [/\.showroom-strip-head\{color:(#[0-9A-Fa-f]{6})!important/, 'light strip heading'],
+    [/\.showroom-strip-address\{color:(#[0-9A-Fa-f]{6})!important/, 'light strip address'],
+    [/\.showroom-strip-open\{background:(#[0-9A-Fa-f]{6})!important;border-color:#[0-9A-Fa-f]{6}!important;color:(#[0-9A-Fa-f]{6})!important/, 'light open pill'],
+    [/\.showroom-strip-open\[data-open-state='closed'\]\{background:(#[0-9A-Fa-f]{6})!important;border-color:#[0-9A-Fa-f]{6}!important;color:(#[0-9A-Fa-f]{6})!important/, 'light closed pill'],
+    [/\.showroom-action\{background:(#[0-9A-Fa-f]{6})!important;border-color:#[0-9A-Fa-f]{6}!important;color:(#[0-9A-Fa-f]{6})!important/, 'light action'],
+    [/\.showroom-action\.is-call\{background:(#[0-9A-Fa-f]{6})!important;border-color:#[0-9A-Fa-f]{6}!important;color:(#[0-9A-Fa-f]{6})!important/, 'light call action']
+  ];
+  for (const [re, label] of lightChecks) {
+    const m = html.match(re);
+    assert.ok(m, `${label} must exist in the light room`);
+    // Text-only rules (heading, address) capture one colour and sit on the card surface;
+    // pill/action rules capture [background, foreground] and paint the text on their own fill.
+    const colors = m.slice(1).filter(Boolean);
+    const fg = colors[colors.length - 1];
+    const bg = colors.length > 1 ? colors[0] : LIGHT;
+    const ratio = contrastRatio(fg, bg);
+    assert.ok(ratio >= 4.5, `${label} ${fg} on ${bg} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
+  }
+
+  const darkChecks = [
+    [/html\.theme-dark \.showroom-strip-head\{color:(#[0-9A-Fa-f]{6})!important/, 'dark strip heading'],
+    [/html\.theme-dark \.showroom-strip-address\{color:(#[0-9A-Fa-f]{6})!important/, 'dark strip address'],
+    [/html\.theme-dark \.showroom-strip-open\{background:[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'dark open pill'],
+    [/html\.theme-dark \.showroom-action\{background:[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'dark action']
+  ];
+  for (const [re, label] of darkChecks) {
+    const m = html.match(re);
+    assert.ok(m, `${label} must exist in the dark room`);
+    const ratio = contrastRatio(m[1], DARK);
+    assert.ok(ratio >= 4.5, `${label} ${m[1]} on ${DARK} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
+  }
+
+  // The strip's display utilities outrank the UA [hidden] rule, so the sheet must say so —
+  // otherwise an unpublished phone number would still render a live-looking "Call" button.
+  assert.ok(html.includes('.showroom-strip-open[hidden],.showroom-action[hidden]{display:none}'),
+    'hidden showroom controls must be forced out of the layout');
+});
+
 test('admin desk --text-dim clears WCAG AA on all admin surfaces', async () => {
   const css = await read('admin/styles.css');
   const match = css.match(/--text-dim:\s*(#[0-9A-Fa-f]{6})/);

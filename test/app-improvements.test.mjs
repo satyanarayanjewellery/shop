@@ -1593,6 +1593,40 @@ test('collection omits the removed certification and pricing statements', async 
 });
 
 
+test('the bullion chart ships a text equivalent for screen readers and offline fallback', async () => {
+  const html = await loadHtml();
+  // A canvas is opaque to assistive tech and stays blank when Chart.js cannot load, so the
+  // series must also exist as readable text, wired to the chart's own labels.
+  assert.ok(html.includes('role="img" aria-labelledby="chart-title" aria-describedby="chart-caption"'),
+    'chart canvas container must expose an accessible name');
+  assert.ok(html.includes('id="chart-sr-summary"'), 'the chart needs a text summary node');
+  const summaryIdx = html.indexOf('id="chart-sr-summary"');
+  assert.ok(html.slice(summaryIdx, summaryIdx + 200).includes('class="sr-only"'), 'the summary must be screen-reader only');
+
+  // The renderer must fill it from the same series it plots.
+  const renderStart = html.indexOf('    function renderChart() {');
+  const renderEnd = html.indexOf('    // Canvas colours do not follow CSS', renderStart);
+  assert.ok(renderStart >= 0 && renderEnd > renderStart);
+  const renderer = html.slice(renderStart, renderEnd);
+  assert.ok(renderer.includes("document.getElementById('chart-sr-summary')"));
+  assert.match(renderer, /srSummary\.textContent = `\$\{startItem\.year\} to \$\{endItem\.year\}/,
+    'the summary must state the plotted range and figures');
+});
+
+test('copy regressions stay fixed', async () => {
+  const html = await loadHtml();
+  const legal = await readFile(new URL('../legal.html', import.meta.url), 'utf8');
+  const catalog = JSON.parse(await readFile(new URL('../catalog/products.json', import.meta.url), 'utf8'));
+  assert.ok(!legal.includes('IGI/IGI-style'), 'the doubled certification acronym must not return');
+  assert.ok(legal.includes('lab certificate (IGI, GIA or GRS)'), 'returns must name real laboratories');
+  for (const item of catalog) {
+    assert.ok(!/^Necles$/i.test(String(item.note || '')), `${item.id}: customer-facing note must be spelled correctly`);
+  }
+  // Rates shared to WhatsApp must draft to the showroom number, not WhatsApp's own picker.
+  assert.ok(html.includes("const url = SJ_SHOP ? SJ_SHOP.whatsappHref(text) : 'https://wa.me/?text='"),
+    'share-rates must reuse the profile number');
+});
+
 test('rates footer shows sync time, fetch duration and ticks/s alongside GSTIN', async () => {
   const html = await loadHtml();
   const footer = html.slice(html.indexOf('      <footer class="text-[11px]'), html.indexOf('      </footer>') + '      </footer>'.length);

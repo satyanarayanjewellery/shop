@@ -643,7 +643,8 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
   const taxIdx = shareTxt.indexOf('Taxable Subtotal');
   assert.ok(discIdx > 0 && taxIdx > discIdx, 'Discount must appear before post-discount Taxable Subtotal in Admin bill share text');
 
-  const inlineBillStart = html.indexOf('    function buildInlineBillHtml(b, t) {');
+  // Slice from the address helper so the bill header's profile-driven showroom line is included.
+  const inlineBillStart = html.indexOf('    function shopAddressLine()');
   const inlineBillEnd = html.indexOf('    function populateInlineBillPicker()', inlineBillStart);
   assert.ok(inlineBillStart >= 0 && inlineBillEnd > inlineBillStart);
   const { buildInlineBillHtml, buildInlineBillShareText } = vm.runInNewContext(

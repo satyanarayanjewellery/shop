@@ -61,6 +61,9 @@ test('shop profile publishes the owner-supplied contact number without a placeho
   assert.equal(shop.whatsappNumber(), '919583201185');
   assert.equal(shop.telHref(), 'tel:+919583201185');
   assert.equal(profile.email, '', 'unpublished email must remain blank rather than being invented');
+  // Owner-supplied showroom address: printed on slips, in JSON-LD and on the storefront strip.
+  assert.equal(profile.address.street, 'Plot D37, Sector 7, Markat Nagar (CDA)');
+  assert.equal(profile.address.postalCode, '753014');
   assert.ok(Array.isArray(profile.hours) && profile.hours.length === 7, 'one hours entry per day');
   assert.deepEqual([...profile.languages], ['en', 'or', 'hi']);
 });
@@ -123,10 +126,10 @@ test('opening hours resolve in IST, not the visitor timezone, and honour holiday
 
 test('profile completeness lists exactly the unpublished contact fields', () => {
   const shop = loadShopConfig(configSource);
-  assert.deepEqual([...shop.missingFields()], ['email', 'street', 'postalCode', 'geo']);
+  // The showroom street and PIN are published (Markat Nagar Sector 7, 753014); only the
+  // enquiry mailbox and an exact map pin are still owner-supplied.
+  assert.deepEqual([...shop.missingFields()], ['email', 'geo']);
   shop.profile.email = 'care@example.in';
-  shop.profile.address.street = 'Balu Bazar';
-  shop.profile.address.postalCode = '753002';
   shop.profile.geo = { lat: 20.4625, lng: 85.883 };
   assert.deepEqual([...shop.missingFields()], []);
   assert.equal(shop.isConfigured(), true);
@@ -150,6 +153,98 @@ test('customer app keeps the shared profile wired without the removed showroom c
   assert.ok(!/const SHOP_WHATSAPP_NUMBER = '\d/.test(customerHtml), 'no hardcoded WhatsApp number may return');
   assert.ok(customerHtml.includes('renderStoreStructuredData();'), 'JSON-LD must still paint from the profile');
   assert.ok(customerHtml.includes('role="status" aria-live="polite"'), 'live regions must stay announced');
+});
+
+test('customer showroom strip renders address, IST open state and call/WhatsApp/directions from the profile', () => {
+  // The strip is the customer-visible counterpart of the admin Shop Profile card: the visitor can
+  // see where the showroom is, whether it is open right now, and act on it without leaving the app.
+  for (const id of ['showroom-strip-title', 'showroom-strip-address', 'showroom-strip-open',
+    'showroom-strip-open-text', 'showroom-strip-call', 'showroom-strip-whatsapp', 'showroom-strip-directions']) {
+    assert.ok(customerHtml.includes(`id="${id}"`), `showroom strip must expose #${id}`);
+  }
+  // It must sit inside the collection view, above the filter toolbar, and never print on the rate board.
+  const stripIdx = customerHtml.indexOf('id="showroom-strip-title"');
+  assert.ok(stripIdx > customerHtml.indexOf('id="view-products"'), 'strip belongs to the storefront view');
+  assert.ok(stripIdx < customerHtml.indexOf('class="glass-card shop-toolbar"'), 'strip leads the storefront');
+  assert.match(customerHtml, /<section class="showroom-strip no-print"/, 'strip must stay off the printed rate board');
+
+  // Every value is derived from shop-config.js — no invented address, phone or map link.
+  assert.ok(customerHtml.includes('function renderShowroomStrip()'));
+  assert.ok(customerHtml.includes('renderShowroomStrip();'), 'the strip must paint on boot');
+  assert.ok(customerHtml.includes('function refreshShowroomOpenState()'));
+  for (const fn of ['addressLines()', 'telHref()', 'whatsappHref(', 'mapsHref()', 'openState()']) {
+    assert.ok(customerHtml.includes(`SJ_SHOP.${fn}`), `showroom strip must read SJ_SHOP.${fn}`);
+  }
+  // Unpublished fields hide their control instead of rendering a dead link.
+  assert.ok(customerHtml.includes("callEl.hidden = true"), 'a blank phone must hide the call action');
+
+  // Execute the shipped renderer against a stub DOM to prove the live values resolve.
+  const start = customerHtml.indexOf('    function renderShowroomStrip()');
+  const end = customerHtml.indexOf('    function renderShowroomStructuredData', start) > 0
+    ? customerHtml.indexOf('    function renderShowroomStructuredData', start)
+    : customerHtml.indexOf('    function renderCatalogStructuredData()', start);
+  assert.ok(start >= 0 && end > start, 'showroom renderer must be locatable');
+  const nodes = new Map();
+  const makeNode = (id) => {
+    const node = { id, hidden: true, textContent: '', href: '#', dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+    nodes.set(id, node);
+    return node;
+  };
+  for (const id of ['showroom-strip-title', 'showroom-strip-address', 'showroom-strip-call',
+    'showroom-strip-whatsapp', 'showroom-strip-directions', 'showroom-strip-open', 'showroom-strip-open-text']) makeNode(id);
+
+  const shopCtx = vm.createContext({ URL, Date, Number, Math, Array, Object, JSON, String, encodeURIComponent });
+  vm.runInContext(configSource, shopCtx, { filename: 'shop-config.js' });
+  const ctx = vm.createContext({
+    window: { setInterval: () => 1 },
+    URL, Date, Number, Math, Array, Object, JSON, String, setTimeout, setInterval,
+    SJ_SHOP: shopCtx.SJShop,
+    SHOP_PROFILE: shopCtx.SJShop.profile,
+    document: { hidden: false, getElementById: (id) => nodes.get(id) || null }
+  });
+  vm.runInContext(`${customerHtml.slice(start, end)}\nthis.render = renderShowroomStrip;`, ctx, { filename: 'showroom-strip.js' });
+  ctx.render();
+
+  const address = nodes.get('showroom-strip-address');
+  assert.equal(address.textContent, 'Plot D37, Sector 7, Markat Nagar (CDA), Cuttack, Odisha - 753014, India',
+    'address comes from addressLines() without repeating the shop name');
+  const call = nodes.get('showroom-strip-call');
+  assert.equal(call.hidden, false);
+  assert.equal(call.href, 'tel:+919583201185', 'call action dials the published landline/mobile');
+  const wa = nodes.get('showroom-strip-whatsapp');
+  assert.equal(wa.hidden, false);
+  assert.match(wa.href, /^https:\/\/wa\.me\/919583201185\?text=/, 'WhatsApp pre-fills the showroom number');
+  const directions = nodes.get('showroom-strip-directions');
+  assert.equal(directions.hidden, false);
+  assert.match(directions.href, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/, 'directions use the profile map query');
+  const open = nodes.get('showroom-strip-open');
+  assert.equal(open.hidden, false, 'the open/closed pill is always painted');
+  assert.match(open.dataset.openState, /^(open|closed)$/, 'the pill states open or closed');
+  assert.match(nodes.get('showroom-strip-open-text').textContent, /(Open now · until \d{2}:\d{2} IST|Closed now · .* IST|Closed today · holiday)/,
+    'the pill carries an IST wall-clock sentence');
+});
+
+test('printed slips and the storefront strip carry the published Markat Nagar address', () => {
+  const shop = loadShopConfig(configSource);
+  const lines = shop.addressLines();
+  assert.ok(lines.includes('Plot D37, Sector 7, Markat Nagar (CDA)'), 'street line must be published');
+  assert.ok(lines.includes('Cuttack, Odisha - 753014'), 'city line must carry the Markat Nagar PIN');
+  assert.equal(lines[0], 'Satyanarayan Jewellers');
+  assert.equal(lines[lines.length - 1], 'India');
+
+  // A counter slip must never print a street the shop has left behind.
+  for (const [label, source] of [['customer', customerHtml], ['admin', adminJs]]) {
+    assert.ok(!/Naya Sarak/i.test(source), `${label} slips must not hardcode an old street`);
+    assert.ok(source.includes('function ' + (label === 'customer' ? 'shopAddressLine' : 'billShopLine') + '()'),
+      `${label} slips need a profile-driven address line`);
+  }
+  // Both slip headers must render that helper instead of a literal city string.
+  assert.match(customerHtml, /\$\{escapeHtml\(shopAddressLine\(\)\)\} · GSTIN:/);
+  assert.match(adminJs, /\$\{escapeHtml\(billShopLine\(\)\)\} · BIS Hallmarked/);
+
+  // The storefront strip shows the full street + PIN, not just the city.
+  assert.ok(customerHtml.includes('const lines = SJ_SHOP.addressLines()'), 'strip reads the shared address');
+  assert.match(decodeURIComponent(shop.mapsHref()), /Markat Nagar/, 'directions target the published street');
 });
 
 test('customer footer links to the legal pages and privacy disclosure', () => {
