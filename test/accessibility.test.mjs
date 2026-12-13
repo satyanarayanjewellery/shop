@@ -66,7 +66,6 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
   const lightChecks = [
     [/\.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'light search placeholder', LIGHT_SURFACES],
     [/\.shop-eyebrow,\.shop-cat-tag\{color:(#[0-9A-Fa-f]{6})!important/, 'light eyebrow / category tag', LIGHT_SURFACES],
-    [/\.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'light closed pill', ['#FCE8E8']],
     [/\.shop-search svg,\.shop-results-count,\.shop-price-now \.shop-price-unit,\.shop-price-note\{color:(#[0-9A-Fa-f]{6})!important/, 'light muted shop text', LIGHT_SURFACES]
   ];
   for (const [re, label, surfaces] of lightChecks) {
@@ -78,10 +77,9 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
     }
   }
 
-  // The dark room's placeholder and its "closed now" pill.
+  // The dark room's search placeholder.
   const darkChecks = [
-    [/html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'dark search placeholder', DARK_SURFACES],
-    [/html\.theme-dark \.shop-open-pill\.is-closed\{[^}]*color:(#[0-9A-Fa-f]{6})!important/, 'dark closed pill', ['#24151A']]
+    [/html\.theme-dark \.shop-search input::placeholder\{color:(#[0-9A-Fa-f]{6})!important/, 'dark search placeholder', DARK_SURFACES]
   ];
   for (const [re, label, surfaces] of darkChecks) {
     const m = html.match(re);
@@ -97,6 +95,30 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
   for (const retired of ['#89877F', '#77756D']) {
     assert.ok(!html.includes(retired), `${retired} was below AA and must not return`);
   }
+});
+
+test('dark-room active segments keep their solid gold fill and inked label', async () => {
+  const html = await read('index.html');
+  // The dark theme floods every element whose class list *contains* bg-amber- with a 15% gold
+  // wash. That rule carries an extra type selector from :not(body), so it outranked the
+  // `[class~="bg-amber-500"]` fill and turned every active segment (Area, All-Time, Growth %,
+  // Calculator, All, primary buttons) into dark olive behind its own near-black label.
+  const wash = 'html.theme-dark :not(body)[class*="bg-amber-"]{background-color:rgba(212,175,55,.15)!important}';
+  const solid = 'html.theme-dark :not(body)[class~="bg-amber-500"]{background-color:#D4AF37!important}';
+  assert.ok(html.includes(wash), 'the translucent amber wash must stay for bg-amber-500/15 style utilities');
+  assert.ok(html.includes(solid), 'active segments need an opaque gold fill in the dark room');
+  // Both rules are !important with the same specificity, so document order decides the winner.
+  assert.ok(html.indexOf(solid) > html.indexOf(wash), 'the solid gold fill must be declared after the wash');
+  // Hovering a gold button must not flash back to the wash.
+  assert.ok(html.includes('html.theme-dark :not(body)[class~="hover:bg-amber-400"]:hover{background-color:#E5C55B!important}'),
+    'hover fills must outrank the wash too');
+
+  // The label utility in the dark room is text-slate-950 -> #070506 on the gold fill.
+  const ink = html.match(/html\.theme-dark \[class~="text-slate-950"\]\{color:(#[0-9A-Fa-f]{6})!important\}/);
+  assert.ok(ink, 'the dark room must pin text-slate-950 to ink');
+  const fill = solid.slice(solid.indexOf('#'));
+  const ratio = contrastRatio(ink[1], fill.slice(0, 7));
+  assert.ok(ratio >= 4.5, `active segment label ${ink[1]} on ${fill} is ${ratio.toFixed(2)}:1 (needs 4.5:1)`);
 });
 
 test('admin desk --text-dim clears WCAG AA on all admin surfaces', async () => {

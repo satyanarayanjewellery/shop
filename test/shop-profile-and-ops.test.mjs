@@ -1,4 +1,4 @@
-// Shop profile, showroom contact, catalogue samples, legal pages and admin operations.
+// Shop profile, structured data, catalogue samples, legal pages and admin operations.
 //
 // These pin the "missing pieces" layer added in v1.0.19:
 //   * one editable shop profile (shop-config.js) driving contact/WhatsApp/hours/JSON-LD
@@ -136,19 +136,20 @@ test('profile completeness lists exactly the unpublished contact fields', () => 
 // 2. Customer contact, language and structured data
 // ---------------------------------------------------------------------------
 
-test('customer app ships a contact card wired to the shared profile', () => {
-  for (const id of ['shop-contact', 'shop-contact-address', 'shop-contact-directions', 'shop-hours-list',
-    'shop-open-pill', 'shop-contact-whatsapp', 'shop-contact-call', 'shop-contact-email',
-    'shop-contact-channel', 'shop-privacy-note']) {
-    assert.ok(customerHtml.includes(`id="${id}"`), `missing #${id}`);
+test('customer app keeps the shared profile wired without the removed showroom card', () => {
+  // The "Visit the showroom" card (with its open/closed pill and hours table) and the rates-tab
+  // strip that jumped to it were removed; the shared profile still drives everything else.
+  for (const retired of ['shop-contact', 'shop-contact-address', 'shop-hours-list', 'shop-open-pill',
+    'shop-contact-whatsapp', 'rates-showroom-strip', 'shop-privacy-note', 'renderShopContact',
+    'refreshShopOpenState', 'data-shop-contact-jump']) {
+    assert.ok(!customerHtml.includes(retired), `${retired} was removed and must not return`);
   }
   assert.ok(customerHtml.includes('<script src="shop-config.js"></script>'), 'profile must load before the app');
   assert.ok(customerHtml.includes("const SHOP_WHATSAPP_NUMBER = SJ_SHOP ? SJ_SHOP.whatsappNumber() : ''"),
     'enquiry links must read the profile, never a hardcoded number');
   assert.ok(!/const SHOP_WHATSAPP_NUMBER = '\d/.test(customerHtml), 'no hardcoded WhatsApp number may return');
-  assert.ok(customerHtml.includes('function renderShopContact()'));
-  assert.ok(customerHtml.includes('function refreshShopOpenState()'));
-  assert.ok(customerHtml.includes('role="status" aria-live="polite"'), 'open/closed must be announced');
+  assert.ok(customerHtml.includes('renderStoreStructuredData();'), 'JSON-LD must still paint from the profile');
+  assert.ok(customerHtml.includes('role="status" aria-live="polite"'), 'live regions must stay announced');
 });
 
 test('customer footer links to the legal pages and privacy disclosure', () => {
@@ -161,7 +162,7 @@ test('customer footer links to the legal pages and privacy disclosure', () => {
 test('language switch ships Odia and Hindi for every tagged string', () => {
   assert.ok(customerHtml.includes('id="app-language"'), 'language selector must exist');
   const tagged = new Set([...customerHtml.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]));
-  assert.ok(tagged.size >= 10, `expected the curated strings to be tagged, got ${tagged.size}`);
+  assert.ok(tagged.size >= 5, `expected the curated strings to be tagged, got ${tagged.size}`);
   const dicts = customerHtml.slice(customerHtml.indexOf('const I18N = {'), customerHtml.indexOf('const FALLBACK_DAYS'));
   for (const lang of ['or', 'hi']) {
     assert.ok(dicts.includes(`${lang}: {`), `${lang} dictionary must exist`);
