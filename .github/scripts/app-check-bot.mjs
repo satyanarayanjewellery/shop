@@ -166,10 +166,9 @@ const MAIN_FAILURE_MARKER = '<!-- shop-app-check:main-failure -->';
 // Ladder mirrors the rate board's feed tiers in index.html: the board only goes
 // stale when EVERY rung of a feed ladder dies, so alert wording must match (a
 // single dead feed is "serving", not "down"). Sites have no ladder — any
-// failure means customers see a dead page. A rung returning HTTP 403 is in a
-// third state — the provider refused THIS runner (region/policy, e.g. Bybit's
-// US-IP CloudFront geo-block) — reported as "restricted from this runner" and
-// never counted as a failure; routing around it would bypass the provider.
+// failure means customers see a dead page. HTTP 403 or 451 is a third state:
+// access was refused or declared legally unavailable from THIS runner. Both are
+// disclosed as restricted, never counted as a feed outage, and never routed around.
 const HEALTH_LADDERS = [
   { id: 'gold', label: 'Gold spot ladder', kind: 'feed', rungs: [
     { id: 'swissquote', label: 'Swissquote XAU/USD',
@@ -236,9 +235,8 @@ function ladderSummaries(results) {
     const restrictedItems = rungs.filter((item) => !item.ok && item.restricted);
     return { id: ladder.id, label: ladder.label, kind: ladder.kind, total: rungs.length,
       up: rungs.filter((item) => item.ok).length,
-      // `down` counts only confirmed failures: a rung the runner was denied
-      // (restricted) is disclosed, not treated as dead — the board's customers
-      // may still reach it from their own networks.
+      // `down` counts only confirmed failures: a provider restriction is
+      // disclosed, not treated as dead — customer access remains unverified.
       down: failing.length, restrictedCount: restrictedItems.length,
       failing, restrictedItems };
   });
@@ -249,10 +247,15 @@ function ladderSummaries(results) {
 // that 30x's to a marketing page still fails; sites follow redirects like a
 // browser does. With debug, extra diagnostics (status code, body sample, raw
 // error) ride along for the debug fetcher — detail strings stay identical.
-// HTTP 403 is different in kind: the provider refused THIS vantage point
-// (region/policy — Bybit, for example, geo-blocks the runner's US egress), so
-// the rung is flagged `restricted`: quoted in the report as evidence, never
-// counted as an outage, and never routed around.
+// HTTP 403 and 451 are different in kind from a feed outage: 403 means the
+// provider refused THIS vantage point (region/policy), while 451 explicitly
+// reports legal unavailability. Both are flagged `restricted`, disclosed as
+// evidence, never counted as outages, and never routed around.
+const isRestrictedStatus = (status) => status === 403 || status === 451;
+
+const restrictionDetail = (status) => status === 451
+  ? 'HTTP 451 · unavailable for legal reasons'
+  : `HTTP ${status}`;
 async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000, debug = false } = {}) {
   const started = Date.now();
   try {
@@ -264,15 +267,15 @@ async function probeRung(rung, { fetchImpl = fetch, timeoutMs = 10000, debug = f
     const ms = Date.now() - started;
     const status = res.status ?? 200; // a real Response always has status; test doubles may omit it
     if (!res.ok) {
-      if (status !== 403) return { ok: false, detail: `HTTP ${status}`, ms, status, restricted: false };
+      if (!isRestrictedStatus(status)) return { ok: false, detail: `HTTP ${status}`, ms, status, restricted: false };
       // Keep the provider's own words (bounded) so the report can show WHY the
-      // runner was refused instead of guessing. Test doubles may omit text().
+      // runner was refused or the resource is legally unavailable. Test doubles may omit text().
       let sample;
       if (typeof res.text === 'function') {
         const body = await res.text().catch(() => null);
         if (body) { try { sample = safeSample(JSON.parse(body)); } catch { sample = safeSample(body); } }
       }
-      return { ok: false, detail: `HTTP ${status}`, ms, status, restricted: true, sample };
+      return { ok: false, detail: restrictionDetail(status), ms, status, restricted: true, sample };
     }
     if (rung.validate) {
       const json = await res.json().catch(() => null);
@@ -380,7 +383,7 @@ async function closeMarkerIssue(github, repo, marker, note, matches = () => true
 export async function runHealth({ github, context, core, fetchImpl = fetch, recheckDelayMs = 30000 }) {
   const repo = context.repo;
   const results = await checkHealth({ fetchImpl, confirm: true, recheckDelayMs });
-  // Confirmed failures vs rungs the provider refused THIS runner (HTTP 403).
+  // Confirmed failures vs rungs restricted for this runner (HTTP 403/451).
   // Only confirmed failures open the alert; restrictions are always disclosed.
   const degraded = results.filter((item) => !item.ok && !item.restricted);
   const restrictedItems = results.filter((item) => !item.ok && item.restricted);
@@ -440,14 +443,14 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
     if (partial.length) lines.push(`- ⚠️ Partial outage in ${partial.map((ladder) => ladder.label).join(', ')} — other rungs responded to the runner; fallback pricing may be available, but browser access and quote freshness still need verification.`);
     if (deadSites.length) lines.push(`- ❌ ${deadSites.map((ladder) => ladder.label).join(', ')} is unreachable — customers cannot load the live page.`);
   }
-  // A provider refusal of this vantage point is disclosed with the provider's
-  // own words, but it never opens the alert: the runner was denied, not the
-  // feed, and the report must not claim an outage it cannot observe.
+  // A provider restriction (403) or legal-unavailability response (451) is
+  // disclosed with the provider's own words, but never opens an outage alert:
+  // this runner cannot establish whether customers see the same restriction.
   if (restrictedItems.length) {
     lines.push('', '### Restricted from this runner — disclosed, not counted as outages', '',
       ...restrictedItems.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}${item.sample ? ` · ${item.sample}` : ''}`),
       '',
-      '- HTTP 403 means this runner was denied access (possibly a regional or provider restriction). Check the same URL in the affected browser before concluding that customer access is also blocked; do not bypass provider restrictions.');
+      '- HTTP 403 means this runner was denied access; HTTP 451 means the provider reports legal unavailability. Either result is specific to this probe and does not prove the same customer impact. Check customer access through an authorized route; do not bypass provider restrictions.');
   }
   const report = lines.join('\n');
   await core.summary.addRaw(report).write();
