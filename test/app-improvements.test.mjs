@@ -274,7 +274,34 @@ test('share-text builder includes GST and spot lines without tola', async () => 
   const context = {
     state: { prices: samplePrices, live: { lastSync: new Date('2026-11-25T03:30:00Z') } },
     getCurrentCity: () => ({ name: 'Cuttack', state: 'Odisha' }),
-    fmtINR: (n) => '₹' + Math.round(n).toLocaleString('en-IN'),
+    formatIndianInt: (n) => {
+      const neg = n < 0;
+      const s = String(neg ? -n : n);
+      const len = s.length;
+      if (len <= 3) return neg ? '-' + s : s;
+      const last3 = s.slice(len - 3);
+      let rest = s.slice(0, len - 3);
+      let out = '';
+      while (rest.length > 2) {
+        out = ',' + rest.slice(rest.length - 2) + out;
+        rest = rest.slice(0, rest.length - 2);
+      }
+      return (neg ? '-' : '') + rest + out + ',' + last3;
+    },
+    fmtINR: (n) => '₹' + (() => {
+      const neg = n < 0;
+      const s = String(neg ? -n : n);
+      const len = s.length;
+      if (len <= 3) return neg ? '-' + s : s;
+      const last3 = s.slice(len - 3);
+      let rest = s.slice(0, len - 3);
+      let out = '';
+      while (rest.length > 2) {
+        out = ',' + rest.slice(rest.length - 2) + out;
+        rest = rest.slice(0, rest.length - 2);
+      }
+      return (neg ? '-' : '') + rest + out + ',' + last3;
+    })(Math.round(n)),
     fmtUSD: (n) => '$' + Number(n).toFixed(2),
     // The share card states the duty/GST it was priced with, so this must come from the model.
     statutoryRatesFor: () => ({ importDutyPct: 15, gstPct: 3 }),
