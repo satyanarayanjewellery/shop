@@ -512,12 +512,32 @@ test('runHealth: persistent Bybit 403s are disclosed as runner restrictions, nev
   assert.match(summary, /### Restricted from this runner/);
   assert.match(summary, /The Amazon CloudFront distribution is configured to block access from your country/,
     'the provider’s own reason is quoted as evidence');
-  assert.match(summary, /possibly a regional or provider restriction/);
+  assert.match(summary, /HTTP 403 means this runner was denied access/);
   assert.match(summary, /do not bypass provider restrictions/);
   assert.match(summary, /not a browser\/CORS or quote-freshness test/);
   assert.doesNotMatch(summary, /is fully down/);
   assert.doesNotMatch(summary, /Partial outage/);
   assert.doesNotMatch(summary, /so live pricing continues/);
+});
+
+test('runHealth: HTTP 451 legal-unavailability responses are disclosed, not misreported as feed outages', async () => {
+  const { github, context, core, output } = healthHarness();
+  let restricted = 0;
+  await runHealth({ github, context, core, recheckDelayMs: 0, fetchImpl: async (url) => {
+    if (new URL(url).hostname === 'api.binance.com') {
+      restricted += 1;
+      return { ok: false, status: 451, text: async () => 'Unavailable For Legal Reasons' };
+    }
+    return siteOk(url);
+  } });
+  assert.equal(restricted, 4, 'both metal symbols were rechecked');
+  assert.ok(!output.issueWrites.includes('create'), 'HTTP 451 is not counted as a confirmed feed outage');
+  const [summary] = output.summaries;
+  assert.match(summary, /\*\*Healthy:\*\* 20\/20 checks passing · 2 restricted from this runner/);
+  assert.doesNotMatch(summary, /\*\*Degraded:\*\*/);
+  assert.match(summary, /Binance XAUUSDT: HTTP 451 · unavailable for legal reasons · still failing on recheck · restricted from this runner/);
+  assert.match(summary, /Binance XAGUSDT: HTTP 451 · unavailable for legal reasons · still failing on recheck · restricted from this runner/);
+  assert.match(summary, /HTTP 451 means the provider reports legal unavailability/);
 });
 
 test('runHealth: a confirmed failure still alerts alongside disclosed restrictions', async () => {
