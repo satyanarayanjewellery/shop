@@ -60,7 +60,9 @@ jobs:
           persist-credentials: false
       - name: Install gitleaks
         run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" | tar -xz gitleaks
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" -o gitleaks.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks version
       - name: Scan git history for leaked tokens
         # Run directly: a reporting pipeline must not mask the scanner's exit code.
@@ -111,12 +113,12 @@ jobs:
         run: mkdir -p zap-reports && chmod 777 zap-reports
       - name: Scan customer storefront
         run: >
-          docker run --rm -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable
+          docker run --rm -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
           zap-baseline.py -t https://satyanarayanjewellery.github.io/shop/ -r customer-report.html -a -I
       - name: Scan admin desk
         if: always()
         run: >
-          docker run --rm -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable
+          docker run --rm -v "$PWD/zap-reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
           zap-baseline.py -t https://satyanarayanjewellery.github.io/shop/admin/ -r admin-report.html -a -I
       - name: Upload ZAP reports
         if: always()
