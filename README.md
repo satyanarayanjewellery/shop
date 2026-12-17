@@ -28,7 +28,7 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 | `sw.js`, `admin/sw.js` | Offline app-shell service workers (isolated scopes & cache namespaces) |
 | `manifest.webmanifest`, `admin/manifest.webmanifest` | PWA manifests (two disjoint apps) |
 | `scripts/` | Version bumper & syntax checker |
-| `test/` | Node test suite (`node --test`, 160+ tests) |
+| `test/` | Node test suite (`node --test`, 220+ tests) |
 | `.github/` | CI, security, release & audit automation |
 | `AGENTS.md` | Repository guidelines, incl. the mandatory `+1` version rule |
 | `SECURITY_TESTING.md` | Security testing notes & procedures |
@@ -72,9 +72,9 @@ the published address, a live IST open/closed pill and Call / WhatsApp / Directi
 language switch, deep-linkable views (`#shop`, `#charts`, `#news`, `#tools`), a text equivalent
 for the bullion chart, and four PWA shortcuts.
 
-> **Catalogue note:** `catalog/products.json` ships with clearly-flagged sample pieces
-> (`"sample": true`) and AI-generated product photography so the shop grid is never empty.
-> Replace them from the Admin Upload Studio; the `sample` flag makes them easy to find.
+> **Catalogue note:** `catalog/products.json` holds the published catalogue. Demo records are
+> flagged `"sample": true` so the showroom can tell them apart from real inventory; manage
+> real pieces from the Admin Upload Studio.
 
 ## Shop profile (`shop-config.js`)
 

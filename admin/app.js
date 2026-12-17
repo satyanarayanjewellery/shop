@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.60 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.61 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1870,7 +1870,8 @@
   }
 
   function tokenFingerprint(token) {
-    // Lightweight non-reversible fingerprint so offline unlock only matches the exact verified token.
+    // Non-cryptographic FNV-1a checksum used only to match the last verified token for offline
+    // unlock. It is not a security boundary: anyone with device storage access can forge it.
     const s = String(token || '');
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) {
