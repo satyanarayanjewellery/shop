@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.64 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.65 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -2946,7 +2946,11 @@
       if (ve) ve.textContent = `Ask ${fmtINR(nextAsk)} · Bid ${fmtINR(nextBid)}`;
       if (de) {
         const fmtD = (x) => (x === 0 ? 'no change' : `${x > 0 ? '+' : '−'}${fmtINR(Math.abs(x))}`);
-        de.textContent = `Ask ${fmtD(d)} · Bid ${fmtD(dBid)} vs live`;
+        // Show "gree" indicator for price increases (green), "red" for decreases
+        const isUp = d > 0 || dBid > 0;
+        const isDown = d < 0 || dBid < 0;
+        const label = isUp ? 'gree' : (isDown ? 'red' : '');
+        de.textContent = label ? `${label}: Ask ${fmtD(d)} · Bid ${fmtD(dBid)}` : `Ask ${fmtD(d)} · Bid ${fmtD(dBid)} vs live`;
         de.style.color = (d === 0 && dBid === 0) ? 'var(--text-dim)' : (d >= 0 && dBid >= 0) ? 'var(--green-soft)' : 'var(--red-soft)';
       }
     };
@@ -3554,6 +3558,26 @@
             ${mediaHtml}
             <span class="item-badge-tl pill ${isDraft ? 'pill-gold' : 'pill-green'}">${isDraft ? 'Local Draft' : 'Live'}</span>
             ${isFeatured ? '<span class="item-badge-tr pill pill-featured">★ Pick</span>' : (media.length > 1 ? `<span class="item-badge-tr pill">${media.length} files</span>` : '')}
+            <!-- Price/stock indicators -->
+            ${(() => {
+              const tags = [];
+              // Show "gree" (green) when live metal prices have increased and item needs repricing
+              if (state.prices && item.priceBasis === 'metal_making_gst' && item._source === 'published') {
+                const w = Number(item.weight) > 0 ? Number(item.weight) : 0;
+                const mv = Number(item.makingPct) || 10;
+                const est = computeAutoItemPrice({ category: item.category, purity: item.purity, weight: w, makingPct: mv, includeGst: true });
+                if (est && est.grandTotal > item.price) {
+                  tags.push('<span class="item-badge-tr pill pill-green" title="Price needs increase (gree)">+₹ gree</span>');
+                } else if (est && est.grandTotal < item.price) {
+                  tags.push('<span class="item-badge-tr pill pill-red" title="Price decrease (red godown)"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 11 12 2 2 11"></polyline></svg></span>');
+                }
+              }
+              // Show "godown" (red warehouse) for low stock items
+              if (isLowStockItem(item)) {
+                tags.push('<span class="item-badge-tr pill pill-gold" title="Low stock in warehouse (godown)"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M8 14v.01"></path><path d="M12 14v.01"></path><path d="M16 14v.01"></path></svg></span>');
+              }
+              return tags.join('');
+            })()}
           </div>
           <div class="item-body">
             <div class="item-cat">${escapeHtml(item.category || 'Gold')}</div>
