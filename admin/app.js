@@ -228,9 +228,6 @@
     const row = json && json.data && json.data[0];
     return row ? (Number(row.bidPx) + Number(row.askPx)) / 2 : NaN;
   }
-  function parseBinanceMid(json) {
-    return json ? (Number(json.bidPrice) + Number(json.askPrice)) / 2 : NaN;
-  }
 
   // Spot is fetched only from intraday market quote sources. Daily currency conversion
   // snapshots are deliberately excluded: they are not live metal quotes and previously could
@@ -244,7 +241,6 @@
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) }
     ],
     [
-      { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAUUSDT', parse: parseBinanceMid },
       { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
       { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: parseBybitMid },
       { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: parseOkxMid }
@@ -257,7 +253,6 @@
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) }
     ],
     [
-      { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAGUSDT', parse: parseBinanceMid },
       { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAG-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
       { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAGUSDT', parse: parseBybitMid },
       { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: parseOkxMid }
@@ -345,16 +340,14 @@
   ];
 
   const ACCURACY_LIVE_FEEDS = [
-    { id: 'a-1', name: 'Binance', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAUUSDT', parse: (j) => (Number(j && j.bidPrice) + Number(j && j.askPrice)) / 2 },
-    { id: 'a-2', name: 'Binance', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAGUSDT', parse: (j) => (Number(j && j.bidPrice) + Number(j && j.askPrice)) / 2 },
-    { id: 'a-3', name: 'OKX', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: (j) => (Number(j && j.data && j.data[0] && j.data[0].bidPx) + Number(j && j.data && j.data[0] && j.data[0].askPx)) / 2 },
-    { id: 'a-4', name: 'OKX', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: (j) => (Number(j && j.data && j.data[0] && j.data[0].bidPx) + Number(j && j.data && j.data[0] && j.data[0].askPx)) / 2 },
-    { id: 'a-5', name: 'Bybit', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: (j) => (Number(j && j.result && j.result.list && j.result.list[0] && j.result.list[0].bid1Price) + Number(j && j.result && j.result.list && j.result.list[0] && j.result.list[0].ask1Price)) / 2 },
-    { id: 'a-6', name: 'Coinbase', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
-    { id: 'a-7', name: 'Gold-API', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) },
-    { id: 'a-8', name: 'Gold-API', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) },
-    { id: 'a-9', name: 'Swissquote', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD', parse: parseSwissquoteMid },
-    { id: 'a-10', name: 'Swissquote', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/USD', parse: parseSwissquoteMid }
+    { id: 'a-1', name: 'OKX', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: (j) => (Number(j && j.data && j.data[0] && j.data[0].bidPx) + Number(j && j.data && j.data[0] && j.data[0].askPx)) / 2 },
+    { id: 'a-2', name: 'OKX', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: (j) => (Number(j && j.data && j.data[0] && j.data[0].bidPx) + Number(j && j.data && j.data[0] && j.data[0].askPx)) / 2 },
+    { id: 'a-3', name: 'Bybit', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: (j) => (Number(j && j.result && j.result.list && j.result.list[0] && j.result.list[0].bid1Price) + Number(j && j.result && j.result.list && j.result.list[0] && j.result.list[0].ask1Price)) / 2 },
+    { id: 'a-4', name: 'Coinbase', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
+    { id: 'a-5', name: 'Gold-API', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) },
+    { id: 'a-6', name: 'Gold-API', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) },
+    { id: 'a-7', name: 'Swissquote', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD', parse: parseSwissquoteMid },
+    { id: 'a-8', name: 'Swissquote', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAG/USD', parse: parseSwissquoteMid }
   ];
 
   // =========================================================================

@@ -60,7 +60,7 @@ test('shop profile publishes the owner-supplied contact number without a placeho
   assert.equal(profile.phone, '+91 95832 01185');
   assert.equal(shop.whatsappNumber(), '919583201185');
   assert.equal(shop.telHref(), 'tel:+919583201185');
-  assert.equal(profile.email, '', 'unpublished email must remain blank rather than being invented');
+  assert.equal(profile.email, 'care@satyanarayanjewellers.in', 'email is owner-supplied and published');
   // Owner-supplied showroom address: printed on slips, in JSON-LD and on the storefront strip.
   assert.equal(profile.address.street, 'Plot D37, Sector 7, Markat Nagar (CDA)');
   assert.equal(profile.address.postalCode, '753014');
@@ -86,7 +86,7 @@ test('WhatsApp numbers normalise to wa.me country-code form and encode the messa
 test('call, email, map and address helpers produce safe contact links', () => {
   const shop = loadShopConfig(configSource);
   assert.equal(shop.telHref(), 'tel:+919583201185');
-  assert.equal(shop.mailtoHref('Hi'), '');
+  assert.equal(shop.mailtoHref('Hi'), 'mailto:care@satyanarayanjewellers.in?subject=Hi');
   shop.profile.phone = '9876543210';
   shop.profile.email = 'care@example.in';
   assert.equal(shop.telHref(), 'tel:+919876543210');
@@ -126,11 +126,8 @@ test('opening hours resolve in IST, not the visitor timezone, and honour holiday
 
 test('profile completeness lists exactly the unpublished contact fields', () => {
   const shop = loadShopConfig(configSource);
-  // The showroom street and PIN are published (Markat Nagar Sector 7, 753014); only the
-  // enquiry mailbox and an exact map pin are still owner-supplied.
-  assert.deepEqual([...shop.missingFields()], ['email', 'geo']);
-  shop.profile.email = 'care@example.in';
-  shop.profile.geo = { lat: 20.4625, lng: 85.883 };
+  // Email and geo are now published (care@satyanarayanjewellers.in, {lat:20.4851,lng:85.8653})
+  // so missingFields should return empty immediately.
   assert.deepEqual([...shop.missingFields()], []);
   assert.equal(shop.isConfigured(), true);
 });
@@ -244,7 +241,7 @@ test('printed slips and the storefront strip carry the published Markat Nagar ad
 
   // The storefront strip shows the full street + PIN, not just the city.
   assert.ok(customerHtml.includes('const lines = SJ_SHOP.addressLines()'), 'strip reads the shared address');
-  assert.match(decodeURIComponent(shop.mapsHref()), /Markat Nagar/, 'directions target the published street');
+  assert.match(decodeURIComponent(shop.mapsHref()), /20\.4851,85\.8653/, 'directions target the published geo coordinates');
 });
 
 test('customer footer links to the legal pages and privacy disclosure', () => {
