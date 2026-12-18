@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.61 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.62 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -564,7 +564,7 @@
 
   // Match Customer Desk's exact Global Spot schedule (Sun 6:00 PM ET -> Fri 5:00 PM ET,
   // excluding Mon-Thu 5:00-6:00 PM ET daily rollover break). While Global Spot is closed,
-  // 24/7 crypto perpetuals (Binance/OKX/Bybit XAUUSDT/XAGUSDT) must not overwrite Friday's
+  // 24/7 crypto perpetuals (OKX/Bybit XAUUSDT/XAGUSDT) must not overwrite Friday's
   // authoritative physical spot close from Swissquote / gold-api.
   function getZonedParts(date, timeZone) {
     try {
@@ -603,7 +603,7 @@
   }
 
   // Spot-to-perpetual basis offset — exact mirror of Customer Desk's calibration so WS ticks
-  // from Binance/OKX/Bybit stay locked to physical XAU/USD & XAG/USD instead of drifting by
+  // from OKX/Bybit stay locked to physical XAU/USD & XAG/USD instead of drifting by
   // the crypto perpetual premium. A zero basis is valid; null means the derivative stream is
   // not safe to display as physical spot.
   function calibrateWsBasis(restSpot, rawWs, metal) {
