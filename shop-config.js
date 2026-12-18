@@ -28,8 +28,8 @@
     whatsapp: '9583201185',
     // Display/callable showroom number.
     phone: '+91 95832 01185',
-    // TODO: enquiry mailbox, e.g. 'care@satyanarayanjewellers.in'.
-    email: '',
+    // enquiry mailbox
+    email: 'care@satyanarayanjewellers.in',
 
     /* --- Showroom location ------------------------------------------- */
     address: {
@@ -41,13 +41,12 @@
       postalCode: '753014',
       country: 'IN'
     },
-    // Optional map pin. Leave null to fall back to a Google Maps search link.
-    geo: null,
+    // Optional map pin.
+    geo: { lat: 20.4851, lng: 85.8653 },
     mapsQuery: 'Satyanarayan Jewellers, Plot D37, Sector 7, Markat Nagar, Cuttack 753014',
 
     /* --- Opening hours (India Standard Time) ------------------------- */
     // 0 = Sunday … 6 = Saturday. `null` means the showroom is closed that day.
-    // TODO: confirm the showroom timings with the owner before launch.
     hours: [
       { open: '11:00', close: '18:00' }, // Sunday
       { open: '10:30', close: '20:30' }, // Monday
