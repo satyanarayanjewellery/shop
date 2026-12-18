@@ -176,8 +176,6 @@ const HEALTH_LADDERS = [
       validate: (json) => { const bid = json?.[0]?.spreadProfilePrices?.[0]?.bid; return typeof bid === 'number' && bid > 0; } },
     { id: 'gold-api', label: 'gold-api XAU', url: 'https://api.gold-api.com/price/XAU',
       validate: (json) => typeof json?.price === 'number' && json.price > 0 },
-    { id: 'binance', label: 'Binance XAUUSDT', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAUUSDT',
-      validate: (json) => Number(json?.bidPrice) > 0 && Number(json?.askPrice) > 0 },
     { id: 'coinbase', label: 'Coinbase XAU-USD', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot',
       validate: (json) => Number(json?.data?.amount) > 0 },
     { id: 'bybit', label: 'Bybit XAUUSDT',
@@ -192,8 +190,6 @@ const HEALTH_LADDERS = [
       validate: (json) => { const bid = json?.[0]?.spreadProfilePrices?.[0]?.bid; return typeof bid === 'number' && bid > 0; } },
     { id: 'gold-api', label: 'gold-api XAG', url: 'https://api.gold-api.com/price/XAG',
       validate: (json) => typeof json?.price === 'number' && json.price > 0 },
-    { id: 'binance', label: 'Binance XAGUSDT', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAGUSDT',
-      validate: (json) => Number(json?.bidPrice) > 0 && Number(json?.askPrice) > 0 },
     { id: 'coinbase', label: 'Coinbase XAG-USD', url: 'https://api.coinbase.com/v2/prices/XAG-USD/spot',
       validate: (json) => Number(json?.data?.amount) > 0 },
     { id: 'bybit', label: 'Bybit XAGUSDT',
@@ -394,9 +390,9 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
   const lines = [
     '## App Check Bot · Health Check', '',
     degraded.length
-      ? `**Degraded:** ${degraded.length}/${results.length - restrictedItems.length} checks failing${restrictedNote}`
+      ? `**Degraded:** ${degraded.length}/${results.length} checks failing${restrictedNote}`
       : restrictedItems.length
-        ? `**Healthy:** ${passing}/${passing} checks passing${restrictedNote}`
+        ? `**Healthy:** ${passing}/${results.length} checks passing${restrictedNote}`
         : `**Healthy:** ${results.length}/${results.length} checks passing`, '',
     'Server-side snapshot from the GitHub Actions runner, not a browser/CORS or quote-freshness test. FX fallbacks may be daily reference rates.', '',
     '| Ladder | Status | Detail |', '| --- | --- | --- |',

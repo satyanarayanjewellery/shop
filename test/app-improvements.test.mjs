@@ -1158,7 +1158,7 @@ test('global spot feed list contains only intraday quote providers', async () =>
   const api = await loadTierEngine({ fetchImpl, state: {} });
   assert.equal(api.GOLD_TIERS.length, 2, 'physical spot races first, exchange quotes hedge as backup');
   const providers = api.GOLD_TIERS.flat();
-  assert.equal(providers.map((p) => p.name).sort().join(','), 'Binance,Bybit,Coinbase,OKX,Swissquote,gold-api');
+  assert.equal(providers.map((p) => p.name).sort().join(','), 'Bybit,Coinbase,OKX,Swissquote,gold-api');
   assert.ok(providers.every((p) => !/currency-api|jsdelivr|cloudflare/i.test(p.url)), 'daily conversion snapshots must not be used as live spot');
   const res = await api.fetchFromTiers(api.GOLD_TIERS);
   assert.equal(res.source, 'gold-api', 'the valid intraday quote provider should supply spot');
@@ -1166,7 +1166,7 @@ test('global spot feed list contains only intraday quote providers', async () =>
   assert.ok(Number.isFinite(res.ms) && res.ms >= 0, 'the winning provider must report its round-trip in ms');
   // Tier 1 must be exchange spot/ticker mids only — the rung that hedges the physical feeds.
   const backupUrls = api.GOLD_TIERS[1].map((p) => p.url).join(' | ');
-  assert.ok(/binance/.test(backupUrls) && /coinbase/.test(backupUrls) && /bybit/.test(backupUrls) && /okx/.test(backupUrls),
+  assert.ok(/coinbase/.test(backupUrls) && /bybit/.test(backupUrls) && /okx/.test(backupUrls),
     `tier-1 backups must be intraday exchange feeds, got: ${backupUrls}`);
 });
 
@@ -1178,8 +1178,8 @@ test('spot feed failures do not silently fall back to a daily conversion rate', 
   };
   const api = await loadTierEngine({ fetchImpl, state: {} });
   await assert.rejects(api.fetchFromTiers(api.GOLD_TIERS), /intraday source unavailable/i);
-  assert.equal(calls.length, 6, 'both physical feeds and all four exchange backups are attempted');
-  assert.ok(calls.every((url) => /swissquote|gold-api\.com|binance|coinbase|bybit|okx/i.test(url)),  'no daily-rate source should be queried');
+  assert.equal(calls.length, 5, 'both physical feeds and three exchange backups are attempted');
+  assert.ok(calls.every((url) => /swissquote|gold-api\.com|coinbase|bybit|okx/i.test(url)),  'no daily-rate source should be queried');
 });
 
 test('tier-1 exchange backups decode the providers\u2019 real ticker payloads', async () => {
@@ -1187,9 +1187,6 @@ test('tier-1 exchange backups decode the providers\u2019 real ticker payloads', 
   const api = await loadTierEngine({ fetchImpl, state: {} });
   const byName = (tiers, name) => tiers[1].find((p) => p.name === name);
   // Payload shapes captured from the live endpoints (10 Dec 2026).
-  const binance = byName(api.GOLD_TIERS, 'Binance');
-  assert.equal(binance.parse({ symbol: 'XAUUSDT', bidPrice: '3729.51', askPrice: '3729.52' }), (3729.51 + 3729.52) / 2);
-  assert.ok(Number.isNaN(binance.parse({})), 'Binance must reject an empty payload');
   const coinbase = byName(api.GOLD_TIERS, 'Coinbase');
   assert.equal(coinbase.parse({ data: { amount: '3722.2390756935927238', base: 'XAU', currency: 'USD' } }), 3722.2390756935927238);
   const bybit = byName(api.GOLD_TIERS, 'Bybit');

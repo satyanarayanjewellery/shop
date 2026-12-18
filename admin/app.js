@@ -228,9 +228,6 @@
     const row = json && json.data && json.data[0];
     return row ? (Number(row.bidPx) + Number(row.askPx)) / 2 : NaN;
   }
-  function parseBinanceMid(json) {
-    return json ? (Number(json.bidPrice) + Number(json.askPrice)) / 2 : NaN;
-  }
 
   // Spot is fetched only from intraday market quote sources. Daily currency conversion
   // snapshots are deliberately excluded: they are not live metal quotes and previously could
@@ -244,7 +241,6 @@
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAU', parse: (j) => Number(j && j.price) }
     ],
     [
-      { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAUUSDT', parse: parseBinanceMid },
       { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAU-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
       { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: parseBybitMid },
       { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: parseOkxMid }
@@ -257,7 +253,6 @@
       { name: 'gold-api', url: 'https://api.gold-api.com/price/XAG', parse: (j) => Number(j && j.price) }
     ],
     [
-      { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAGUSDT', parse: parseBinanceMid },
       { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/XAG-USD/spot', parse: (j) => Number(j && j.data && j.data.amount) },
       { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAGUSDT', parse: parseBybitMid },
       { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: parseOkxMid }
@@ -345,8 +340,6 @@
   ];
 
   const ACCURACY_LIVE_FEEDS = [
-    { id: 'a-1', name: 'Binance', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAUUSDT', parse: (j) => (Number(j && j.bidPrice) + Number(j && j.askPrice)) / 2 },
-    { id: 'a-2', name: 'Binance', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=XAGUSDT', parse: (j) => (Number(j && j.bidPrice) + Number(j && j.askPrice)) / 2 },
     { id: 'a-3', name: 'OKX', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP', parse: (j) => (Number(j && j.data && j.data[0] && j.data[0].bidPx) + Number(j && j.data && j.data[0] && j.data[0].askPx)) / 2 },
     { id: 'a-4', name: 'OKX', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'silver', url: 'https://www.okx.com/api/v5/market/ticker?instId=XAG-USDT-SWAP', parse: (j) => (Number(j && j.data && j.data[0] && j.data[0].bidPx) + Number(j && j.data && j.data[0] && j.data[0].askPx)) / 2 },
     { id: 'a-5', name: 'Bybit', city: 'Global', country: 'Worldwide', currency: 'USD', metal: 'gold', url: 'https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT', parse: (j) => (Number(j && j.result && j.result.list && j.result.list[0] && j.result.list[0].bid1Price) + Number(j && j.result && j.result.list && j.result.list[0] && j.result.list[0].ask1Price)) / 2 },
@@ -571,7 +564,6 @@
 
   // Match Customer Desk's exact Global Spot schedule (Sun 6:00 PM ET -> Fri 5:00 PM ET,
   // excluding Mon-Thu 5:00-6:00 PM ET daily rollover break). While Global Spot is closed,
-  // 24/7 crypto perpetuals (Binance/OKX/Bybit XAUUSDT/XAGUSDT) must not overwrite Friday's
   // authoritative physical spot close from Swissquote / gold-api.
   function getZonedParts(date, timeZone) {
     try {
@@ -610,7 +602,7 @@
   }
 
   // Spot-to-perpetual basis offset — exact mirror of Customer Desk's calibration so WS ticks
-  // from Binance/OKX/Bybit stay locked to physical XAU/USD & XAG/USD instead of drifting by
+  // from OKX/Bybit stay locked to physical XAU/USD & XAG/USD instead of drifting by
   // the crypto perpetual premium. A zero basis is valid; null means the derivative stream is
   // not safe to display as physical spot.
   function calibrateWsBasis(restSpot, rawWs, metal) {
