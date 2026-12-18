@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.63 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.64 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -3977,6 +3977,172 @@
     `;
   }
 
+  function renderPriceDeckHtml(prices = state.prices, cityId = state.cityId, overrideStatutory = null) {
+    if (!prices) return '';
+    const city = CITIES[cityId] || CITIES.cuttack;
+    const gStat = statutoryRatesFor('gold', overrideStatutory);
+    const sStat = statutoryRatesFor('silver', overrideStatutory);
+    const dateStr = todayIstIso();
+    const timeStr = state.live.lastSync ? fmtTime(state.live.lastSync) : fmtTime(new Date());
+    const statLabel = `${gStat.importDutyPct}% Duty + ${gStat.gstPct}% GST (Au) / ${sStat.importDutyPct}% Duty + ${sStat.gstPct}% GST (Ag)`;
+    const spreadLabel = `Cuttack Board: Ask Au +${gStat.retailPremiumPct}% Ag +${sStat.retailPremiumPct}% · Bid 0%`;
+
+    return `
+      <div class="price-deck-paper" style="max-width: 210mm; margin: 0 auto; padding: 1rem; font-family: var(--font-sans);">
+        <!-- Header -->
+        <div class="deck-header" style="text-align: center; border-bottom: 2px solid var(--border-gold); padding-bottom: 0.75rem; margin-bottom: 0.75rem;">
+          <div style="display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-bottom: 0.25rem;">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 36 36" class="w-8 h-8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="gOut_inr" x1="4" y1="8" x2="32" y2="29" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#FEF08A"/>
+                    <stop offset="50%" stop-color="#F59E0B"/>
+                    <stop offset="100%" stop-color="#92400E"/>
+                  </linearGradient>
+                  <linearGradient id="gFace_inr" x1="8" y1="9" x2="28" y2="27" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#FEF9C3"/>
+                    <stop offset="45%" stop-color="#FBBF24"/>
+                    <stop offset="100%" stop-color="#D97706"/>
+                  </linearGradient>
+                </defs>
+                <path d="M13.2 8.2C13.4 7.5 14 7 14.7 7H21.3C22 7 22.6 7.5 22.8 8.2L25.1 15.8C25.3 16.5 24.8 17.2 24 17.2H12C11.2 17.2 10.7 16.5 10.9 15.8L13.2 8.2Z" fill="url(#gOut_inr)"/>
+                <path d="M14.7 9.2H21.3L22.9 15.1H13.1L14.7 9.2Z" fill="url(#gFace_inr)"/>
+                <path d="M15.1 9.9H20.9" stroke="#FEFCE8" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/>
+                <path d="M4.8 20.2C5 19.5 5.6 19 6.3 19H12.9C13.6 19 14.2 19.5 14.4 20.2L16.7 27.8C16.9 28.5 16.4 29.2 15.6 29.2H3.6C2.8 29.2 2.3 28.5 2.5 27.8L4.8 20.2Z" fill="url(#gOut_inr)"/>
+                <path d="M6.3 21.2H12.9L14.5 27.1H4.7L6.3 21.2Z" fill="url(#gFace_inr)"/>
+                <path d="M6.7 21.9H12.5" stroke="#FEFCE8" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/>
+                <path d="M21.6 20.2C21.8 19.5 22.4 19 23.1 19H29.7C30.4 19 31 19.5 31.2 20.2L33.5 27.8C33.7 28.5 33.2 29.2 32.4 29.2H20.4C19.6 29.2 19.1 28.5 19.3 27.8L21.6 20.2Z" fill="url(#gOut_inr)"/>
+                <path d="M23.1 21.2H29.7L31.3 27.1H21.5L23.1 21.2Z" fill="url(#gFace_inr)"/>
+                <path d="M23.5 21.9H29.3" stroke="#FEFCE8" stroke-width="0.9" stroke-linecap="round" opacity="0.9"/>
+              </svg>
+            </div>
+            <div style="text-align: left;">
+              <h1 style="margin: 0; font-size: 1.5rem; font-weight: 700; font-family: var(--font-display); color: var(--gold-cream);">Satyanarayan Jewellers</h1>
+              <p style="margin: 0.15rem 0 0; font-size: 0.75rem; color: var(--text-muted);">Cuttack · Odisha · GSTIN: ${SHOP_GSTIN}</p>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 0.7rem; color: var(--text-dim);">${city.name}, ${city.state} · ${dateStr} · ${timeStr} IST</p>
+        </div>
+
+        <!-- Statutory Info Bar -->
+        <div class="deck-statutory" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; font-size: 0.65rem; color: var(--text-muted); margin-bottom: 0.75rem; padding: 0.5rem; background: var(--surface-inset); border-radius: 0.5rem; border: 1px solid var(--border-soft);">
+          <span>${statLabel}</span>
+          <span>${spreadLabel}</span>
+          <span>Source: ${state.live.goldSource || 'Live feeds'} · FX: ${state.live.fxSource || 'reference'}</span>
+        </div>
+
+        <!-- Gold Rates Table -->
+        <div class="deck-section" style="margin-bottom: 1rem;">
+          <h2 style="margin: 0 0 0.5rem; font-size: 0.85rem; font-weight: 700; color: var(--gold-cream); text-transform: uppercase; letter-spacing: 0.08em;">Gold Rates — Per 10 Grams</h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.7rem;">
+            <thead>
+              <tr style="background: var(--surface-2); border-bottom: 1px solid var(--border-gold);">
+                <th style="padding: 0.4rem 0.3rem; text-align: left; font-weight: 600; color: var(--text);">Purity</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Ask (Sell) ex-GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Ask incl. ${gStat.gstPct}% GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Bid (Buy) ex-GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Bid incl. ${gStat.gstPct}% GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Per Gram (Ask)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom: 1px solid var(--border-soft);">
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--gold-cream);">999 (24K)</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold999ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold999)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold999BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold999Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold999Gram, 2)}</td>
+              </tr>
+              <tr style="border-bottom: 1px solid var(--border-soft);">
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--gold-cream);">995 Fine</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold995ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold995)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold995BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold995Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold995Gram, 2)}</td>
+              </tr>
+              <tr style="border-bottom: 1px solid var(--border-soft);">
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--gold-cream);">916 (22K)</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold916ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold916)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold916BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold916Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold916Gram, 2)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--gold-cream);">750 (18K)</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold18ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold18)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold18BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold18Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.gold18Gram, 2)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Silver Rates Table -->
+        <div class="deck-section" style="margin-bottom: 1rem;">
+          <h2 style="margin: 0 0 0.5rem; font-size: 0.85rem; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.08em;">Silver Rates — Per 1 Kilogram</h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 0.7rem;">
+            <thead>
+              <tr style="background: var(--surface-2); border-bottom: 1px solid var(--border);">
+                <th style="padding: 0.4rem 0.3rem; text-align: left; font-weight: 600; color: var(--text);">Purity</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Ask (Sell) ex-GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Ask incl. ${sStat.gstPct}% GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Bid (Buy) ex-GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Bid incl. ${sStat.gstPct}% GST</th>
+                <th style="padding: 0.4rem 0.3rem; text-align: right; font-weight: 600; color: var(--text);">Per Gram (Ask)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom: 1px solid var(--border-soft);">
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--text);">999 Fine</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver999ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver999)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver999BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver999Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver999Gram, 2)}</td>
+              </tr>
+              <tr style="border-bottom: 1px solid var(--border-soft);">
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--text);">925 Sterling</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver925ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver925)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver925BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver925Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver925Gram, 2)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 0.35rem 0.3rem; font-weight: 600; color: var(--text);">750 (MCX est.)</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver750ExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver750)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver750BidExGst)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver750Bid)}</td>
+                <td style="padding: 0.35rem 0.3rem; text-align: right; font-family: var(--font-mono);">${fmtINR(prices.silver750Gram, 2)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Global Spot Reference -->
+        <div class="deck-spot" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font-size: 0.65rem; color: var(--text-muted); padding: 0.5rem; background: var(--surface-inset); border-radius: 0.5rem; border: 1px solid var(--border-soft); margin-bottom: 0.75rem;">
+          <span>Global Spot: XAU $${Number(prices.spotGold).toFixed(2)}/oz · XAG $${Number(prices.spotSilver).toFixed(2)}/oz</span>
+          <span>USD/INR: ₹${Number(prices.usdInr).toFixed(2)}</span>
+          <span>Per Gram: Au $${Number(prices.spotGold / TROY_OZ_TO_GRAMS).toFixed(2)} · Ag $${Number(prices.spotSilver / TROY_OZ_TO_GRAMS).toFixed(4)}</span>
+        </div>
+
+        <!-- Footer -->
+        <div class="deck-footer" style="text-align: center; font-size: 0.6rem; color: var(--text-dim); line-height: 1.6;">
+          <p style="margin: 0;">Satyanarayan Jewellers — Plot D37, Sector 7, Markat Nagar (CDA), Cuttack, Odisha 753014</p>
+          <p style="margin: 0.25rem 0 0;">GSTIN: ${SHOP_GSTIN} · Rates are indicative · Making charges extra · E.&amp;O.E.</p>
+          <p style="margin: 0.25rem 0 0;">Subject to Cuttack jurisdiction</p>
+        </div>
+      </div>
+    `;
+  }
+
   function renderBillSlip() {
     syncBillMetaFromInputs();
     const totals = computeBillTotals(state.bill);
@@ -4703,6 +4869,10 @@
       } catch { /* ignore */ }
     });
     $('btn-print-rates')?.addEventListener('click', () => window.print());
+    $('btn-print-deck')?.addEventListener('click', () => {
+      if (!state.prices) return showToast('Waiting for live rates…', 'alert');
+      printHtmlInSlipSheet(renderPriceDeckHtml());
+    });
 
     // Upload Studio
     const dz = $('upload-dropzone');
