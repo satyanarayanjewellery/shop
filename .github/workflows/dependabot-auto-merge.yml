@@ -5,6 +5,11 @@ name: Dependabot Triage & Auto-Merge
 # Since 2026-12-02 GitHub blocks that event by default in public repositories:
 # without the policy every run ends in `startup_failure` with zero jobs, no logs
 # and no PR annotation. See the 2026-11-02 Actions changelog.
+#
+# Approving needs Settings -> Actions -> General -> "Allow GitHub Actions to
+# create and approve pull requests". While that is off, GitHub rejects the
+# review with a 422; the triage then skips the approval, still enables
+# auto-merge and records the caveat in its PR comment.
 on:
   pull_request_target:
     branches: [main]
