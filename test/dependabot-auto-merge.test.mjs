@@ -6,8 +6,15 @@ import {
   isDependabotPr,
   isAllowedWorkflowFilesOnly,
   isApprovalForbiddenError,
+  normalizeCheckContexts,
+  summarizeChecks,
   triageDependabotPr
 } from '../.github/scripts/dependabot-auto-merge.mjs';
+
+const checksPassed = { name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' };
+const checksPending = { name: 'test', status: 'IN_PROGRESS', conclusion: null };
+const checksFailed = { name: 'test', status: 'COMPLETED', conclusion: 'FAILURE' };
+const ownCheckRunning = { name: 'triage', status: 'IN_PROGRESS', conclusion: null };
 
 function makeFixture({
   pr = {},
@@ -18,8 +25,10 @@ function makeFixture({
   repoId = 9,
   reviewError = null,
   payload = null,
-  // Sequence of PR states the triage observes; the last one repeats.
-  prStates = [{ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', rollup: 'SUCCESS' }],
+  // Sequence of PR states the triage observes; the last one repeats. `checks`
+  // is the list of *other* checks on the PR (this job's own check is added by
+  // the fixture, because waiting on it was the self-deadlock being fixed).
+  prStates = [{ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', checks: [checksPassed] }],
   mergeError = null
 } = {}) {
   const pull = {
@@ -104,14 +113,20 @@ function makeFixture({
     const index = Math.min(stateIndex, prStates.length - 1);
     stateIndex += 1;
     const state = prStates[index];
+    const contexts = [...(state.checks ?? []), ownCheckRunning].map((check) => ({
+      __typename: 'CheckRun',
+      name: check.name,
+      status: check.status,
+      conclusion: check.conclusion
+    }));
     return {
       repository: {
         pullRequest: {
           state: state.state ?? 'OPEN',
           isDraft: Boolean(state.isDraft),
           mergeable: state.mergeable ?? 'MERGEABLE',
-          mergeStateStatus: state.mergeStateStatus ?? 'CLEAN',
-          commits: { nodes: [{ commit: { statusCheckRollup: state.rollup ? { state: state.rollup } : null } }] }
+          mergeStateStatus: state.mergeStateStatus ?? 'UNSTABLE',
+          commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: contexts } } } }] }
         }
       }
     };
@@ -178,8 +193,8 @@ test('requires manual review for major updates without approving or merging', as
 test('approves and squash-merges a minor/patch update once the checks settle', async () => {
   const fixture = makeFixture({
     prStates: [
-      { state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', rollup: 'PENDING' },
-      { state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', rollup: 'SUCCESS' }
+      { state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', checks: [checksPending] },
+      { state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', checks: [checksPassed] }
     ]
   });
   const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' });
@@ -195,7 +210,7 @@ test('approves and squash-merges a minor/patch update once the checks settle', a
 
 test('a pending check blocks the merge, a failing one stops it', async () => {
   const pending = makeFixture({
-    prStates: [{ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', rollup: 'PENDING' }]
+    prStates: [{ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', checks: [checksPending] }]
   });
   const exhausted = await pending.run(
     { updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' },
@@ -206,7 +221,7 @@ test('a pending check blocks the merge, a failing one stops it', async () => {
   assert.equal(pending.calls.merges.length, 0);
 
   const failing = makeFixture({
-    prStates: [{ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', rollup: 'FAILURE' }]
+    prStates: [{ state: 'OPEN', mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE', checks: [checksFailed] }]
   });
   const failed = await failing.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' });
   assert.equal(failed.action, 'verified-awaiting-manual-merge');
@@ -225,13 +240,13 @@ test('conflicts, drafts and blocked PRs are never merged', async () => {
   assert.equal((await draft.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' })).reason, 'draft');
   assert.equal(draft.calls.merges.length, 0);
 
-  const blocked = makeFixture({ prStates: [{ state: 'OPEN', mergeStateStatus: 'BLOCKED', rollup: 'SUCCESS' }] });
-  assert.equal((await blocked.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' })).reason, 'blocked');
+  const blocked = makeFixture({ prStates: [{ state: 'OPEN', mergeStateStatus: 'BLOCKED', checks: [checksFailed] }] });
+  assert.equal((await blocked.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' })).reason, 'checks-failed');
   assert.equal(blocked.calls.merges.length, 0);
 });
 
 test('a PR that is already merged is left alone', async () => {
-  const fixture = makeFixture({ prStates: [{ state: 'MERGED', mergeStateStatus: 'CLEAN', rollup: 'SUCCESS' }] });
+  const fixture = makeFixture({ prStates: [{ state: 'MERGED', mergeStateStatus: 'CLEAN', checks: [checksPassed] }] });
   const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' });
   assert.equal(res.action, 'already-merged');
   assert.equal(fixture.calls.merges.length, 0);
@@ -276,10 +291,15 @@ test('an unexpected approval failure is not swallowed', async () => {
   assert.equal(fixture.calls.createdComments.length, 0);
 });
 
-test('a failing merge call is not reported as a merge', async () => {
-  const fixture = makeFixture({ mergeError: new Error('Merge conflict') });
-  await assert.rejects(fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' }), /Merge conflict/);
-  assert.equal(fixture.calls.createdComments.length, 0);
+test('a refused merge is reported, never announced as merged', async () => {
+  const fixture = makeFixture({ mergeError: new Error('Base branch was modified. Review and try the merge again.') });
+  const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' });
+  assert.equal(res.action, 'verified-awaiting-manual-merge');
+  assert.equal(res.reason, 'merge-refused');
+  const body = fixture.calls.createdComments[0].body;
+  assert.match(body, /Merge Blocked/);
+  assert.match(body, /Base branch was modified/);
+  assert.doesNotMatch(body, /— Merged/);
 });
 
 test('isApprovalForbiddenError only matches the policy rejection', () => {
@@ -288,6 +308,29 @@ test('isApprovalForbiddenError only matches the policy rejection', () => {
   assert.equal(isApprovalForbiddenError(null), false);
 });
 
+
+test('the triage does not wait on its own check run', async () => {
+  // Its own check stays IN_PROGRESS for the whole job; counting it made the
+  // "wait until everything is green" gate wait on itself forever.
+  const fixture = makeFixture();
+  const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' });
+  assert.equal(res.action, 'merged');
+  assert.equal(fixture.calls.sleeps.length, 0, 'the own check must not look pending');
+  assert.equal(fixture.calls.merges.length, 1);
+});
+
+test('check contexts cover Actions jobs and third-party statuses', () => {
+  const contexts = normalizeCheckContexts([
+    { __typename: 'CheckRun', name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' },
+    { __typename: 'CheckRun', name: 'Security', status: 'QUEUED', conclusion: null },
+    { __typename: 'StatusContext', context: 'ci/legacy', state: 'PENDING' },
+    { __typename: 'StatusContext', context: 'ci/broken', state: 'FAILURE' }
+  ]);
+  const summary = summarizeChecks(contexts, 'triage');
+  assert.deepEqual(summary.pending, ['Security', 'ci/legacy']);
+  assert.deepEqual(summary.failed, ['ci/broken']);
+  assert.deepEqual(summarizeChecks([...contexts, { name: 'triage', pending: true, failed: false }], 'triage').pending.length, 2);
+});
 
 test('the triage waits inside its own run instead of relying on workflow_run', () => {
   const workflow = readFileSync(new URL('../.github/workflows/dependabot-auto-merge.yml', import.meta.url), 'utf8');
