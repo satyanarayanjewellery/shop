@@ -319,6 +319,7 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     const ciRuns = [
       { conclusion: 'success', created_at: new Date(now.getTime() - 86400000).toISOString() },
       { conclusion: 'failure', created_at: new Date(now.getTime() - 172800000).toISOString() },
+      { conclusion: 'success', created_at: new Date(now.getTime() - 7 * 86400000 - 1000).toISOString() },
       oldRun
     ];
     const secRuns = [ { conclusion: 'success', created_at: new Date(now.getTime() - 43200000).toISOString() } ];
@@ -335,7 +336,7 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
       warning: (message) => output.warnings.push(message)
     };
     const rest = {
-      actions: { listWorkflowRunsForRepo: async ({ workflow_id }) =>
+      actions: { listWorkflowRuns: async ({ workflow_id }) =>
         (workflow_id === 'ci.yml' ? ciRuns : workflow_id === 'security.yml' ? secRuns : auditRuns) },
       pulls: { list: async () => ({ data: prs }) },
       issues: {
@@ -351,7 +352,8 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
       }
     };
     const paginate = async (method, params) => {
-      if (method === rest.actions.listWorkflowRunsForRepo) {
+      if (method === rest.actions.listWorkflowRuns) {
+        assert.equal(params.created, `>=${new Date(now.getTime() - 7 * 86400000).toISOString()}`);
         return params.workflow_id === 'ci.yml' ? ciRuns
           : params.workflow_id === 'security.yml' ? secRuns : auditRuns;
       }
@@ -362,6 +364,7 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     const github = { rest, paginate };
     await runDigest({ github, context, core, fetchImpl: async (url) => {
       if (url.includes('gold-api.com/price/XAG')) return { ok: false, status: 502 };
+      if (url.includes('gold-api.com/price/XAU')) return { ok: false, status: 451 };
       return siteOk(url);
     } });
 
@@ -381,6 +384,8 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     assert.match(summary, /Degraded: 1 of 20 checks failing/);
     assert.match(summary, /❌ Silver spot ladder — 4\/5 up/);
     assert.match(summary, /gold-api XAG — HTTP 502/);
+    assert.match(summary, /Restricted from this runner \(not counted as failures\)/);
+    assert.match(summary, /gold-api XAU — HTTP 451/);
     assert.equal(output.issueWrites[0], 'create');
   } finally {
     globalThis.Date = OriginalDate;
@@ -396,7 +401,7 @@ test('runDigest: existing marker issue is updated, not duplicated', async () => 
     warning: (m) => output.warnings.push(m)
   };
   const rest = {
-    actions: { listWorkflowRunsForRepo: async () => [] },
+    actions: { listWorkflowRuns: async () => [] },
     pulls: { list: async () => ({ data: [] }) },
     issues: {
       listForRepo: async () => ({ data: issueList }),
