@@ -24,8 +24,10 @@ permissions: {}
 
 jobs:
   triage:
-    # workflow_run is filtered to same-repository pull_request runs of a
-    # Dependabot PR; nothing from the PR is ever checked out.
+    # workflow_run is filtered to successful same-repository pull_request runs;
+    # nothing from the PR is ever checked out. Only scalar payload fields are
+    # referenced here — array indexing in a workflow-level expression is what
+    # turns the whole file into a `startup_failure`.
     if: |
       (github.event_name == 'pull_request_target' &&
        github.event.pull_request.user.login == 'dependabot[bot]' &&
@@ -33,12 +35,13 @@ jobs:
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.pull_requests[0] != null)
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Serialise every triage run so two completion events cannot race the
+    # comment upsert; a dependabot PR count this low makes a shared group cheap.
     concurrency:
-      group: dependabot-triage-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number }}
+      group: dependabot-triage
       cancel-in-progress: false
     permissions:
       contents: write

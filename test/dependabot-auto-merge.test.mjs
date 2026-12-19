@@ -51,6 +51,7 @@ function makeFixture({
   };
   const rest = {
     pulls: {
+      list: async () => ({ data: [pull] }),
       get: async () => ({ data: pull }),
       listFiles: () => {},
       listReviews: () => {},
@@ -221,12 +222,13 @@ test('isApprovalForbiddenError only matches the policy rejection', () => {
   assert.equal(isApprovalForbiddenError(null), false);
 });
 
-test('a workflow_run triage resolves the PR from the run payload', async () => {
+test('a workflow_run triage resolves the PR by head branch', async () => {
   // pull_request_target fires while checks are pending, where GitHub refuses to
-  // enable auto-merge; the re-run after CI/Security has no pull_request object.
+  // enable auto-merge; the re-run after CI/Security has no pull_request object,
+  // and workflow_run.pull_requests is often empty, so the branch is the key.
   const fixture = makeFixture({
     payload: {
-      workflow_run: { pull_requests: [{ number: 88 }], repository: { id: 9 } },
+      workflow_run: { head_branch: 'dependabot/github_actions/actions-minor-and-patch-abc123' },
       repository: { id: 9 }
     }
   });
@@ -236,7 +238,7 @@ test('a workflow_run triage resolves the PR from the run payload', async () => {
 });
 
 test('a workflow_run without an associated pull request is ignored', async () => {
-  const fixture = makeFixture({ payload: { workflow_run: { pull_requests: [] }, repository: { id: 9 } } });
+  const fixture = makeFixture({ payload: { workflow_run: {}, repository: { id: 9 } } });
   const res = await fixture.run({ updateType: 'version-update:semver-patch' });
   assert.equal(res.action, 'ignored');
   assert.equal(res.reason, 'missing-pr');
@@ -248,7 +250,10 @@ test('triage re-runs after CI and Security complete, restricted to same-repo PRs
   assert.match(workflow, /workflow_run:\n\s+workflows: \[CI, Security\]\n\s+types: \[completed\]/);
   assert.match(workflow, /github\.event\.workflow_run\.event == 'pull_request'/);
   assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
-  assert.match(workflow, /concurrency:\n\s+group: dependabot-triage/);
+  assert.match(workflow, /concurrency:\n\s+group: dependabot-triage\n/);
+  // Array indexing in a workflow-level expression makes GitHub reject the whole
+  // file with startup_failure, so the payload must only be read by scalar field.
+  assert.doesNotMatch(workflow, /pull_requests\[/);
 });
 
 test('dependabot.yml and workflow files follow advanced security configuration', () => {
