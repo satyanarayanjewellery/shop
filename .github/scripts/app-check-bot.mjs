@@ -467,11 +467,12 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
 export async function runDigest({ github, context, core, fetchImpl = fetch }) {
   const repo = context.repo;
   const now = new Date();
-  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const weekAgo = cutoff.slice(0, 10);
   const stats = {};
   for (const workflow of ['ci.yml', 'security.yml', 'site-audit-bot.yml']) {
-    const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, { ...repo, workflow_id: workflow, per_page: 100 });
-    const recent = runs.filter((item) => item.created_at >= weekAgo);
+    const runs = await github.paginate(github.rest.actions.listWorkflowRuns, { ...repo, workflow_id: workflow, created: `>=${cutoff}`, per_page: 100 });
+    const recent = runs.filter((item) => item.created_at >= cutoff && item.created_at <= now.toISOString());
     stats[workflow] = {
       total: recent.length,
       passed: recent.filter((item) => item.conclusion === 'success').length,
@@ -513,7 +514,9 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
       : ladder.down === 0
         ? `- ⚠️ ${ladder.label} — ${ladder.up}/${ladder.total} up (${ladder.restrictedCount} restricted from this runner)`
         : `- ❌ ${ladder.label} — ${ladder.up}/${ladder.total} up${ladder.kind === 'feed' && ladder.down === ladder.total ? ' (board would go stale)' : ''}`),
-    ...(healthDown.length ? ['', ...healthDown.map((item) => `- ❌ ${item.label} — ${item.detail}`)] : [])
+    ...(healthDown.length ? ['', ...healthDown.map((item) => `- ❌ ${item.label} — ${item.detail}`)] : []),
+    ...(healthRestricted.length ? ['', 'Restricted from this runner (not counted as failures):', '',
+      ...healthRestricted.map((item) => `- ⚠️ ${item.label} — ${item.detail}`)] : [])
   ];
   const report = lines.join('\n');
   await core.summary.addRaw(report).write();
