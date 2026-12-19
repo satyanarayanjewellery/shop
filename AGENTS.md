@@ -21,6 +21,21 @@
   CSP meta would block it. The five-section tab bar is desktop-only (`≥1024px`); the phone
   home renders the `#catalog/#exchanges/#accuracy/#settings` launcher instead.
 
+## Dependabot triage & auto-approval
+
+`.github/workflows/dependabot-auto-merge.yml` runs on `pull_request_target` for Dependabot PRs
+targeting `main`; `.github/scripts/dependabot-auto-merge.mjs` approves and squash-merges only
+PRs that are restricted to `.github/` workflow and action files and are non-major. Everything
+else is left for a human.
+
+The approval is gated by **repository policy, not just token scope**: *Settings → Actions →
+General → "Allow GitHub Actions to create and approve pull requests"* must stay enabled. When
+it is off, GitHub answers the review with a 422, the triage logs a warning naming that setting,
+merges without an approving review, and repeats the note on the PR. So switching that checkbox
+off degrades the bot *silently* — if approvals stop appearing on Dependabot PRs, check the
+checkbox before digging into the workflow. Verified end to end (approve → wait for checks →
+squash-merge, unattended) on 2026-12-19 with PR #154.
+
 ## Mandatory Version Increment Rule (`+1` at end on every update)
 
 Whenever updating any application code, styles, service workers, scripts, or tests in this repository, **always increment the trailing version number by `+1` once per update / pull request** before committing:
