@@ -55,19 +55,28 @@ async function upsertTriageComment(github, repo, pullNumber, body) {
 /**
  * A `pull_request_target` run happens while checks are still pending, where
  * GitHub refuses to enable auto-merge ("unstable status"). The same triage is
- * therefore also wired to CI/Security completion, and reads the PR number from
- * the workflow_run payload in that case.
+ * therefore also wired to CI/Security completion, where the payload carries no
+ * pull request: the open PR is then looked up by the run's head branch, because
+ * `workflow_run.pull_requests` is frequently empty.
  */
-function resolvePullNumber(context) {
+async function resolvePullNumber({ github, repo, context }) {
   const direct = context.payload.pull_request?.number;
   if (Number.isInteger(direct)) return direct;
-  const fromRun = context.payload.workflow_run?.pull_requests?.[0]?.number;
-  return Number.isInteger(fromRun) ? fromRun : null;
+  const branch = context.payload.workflow_run?.head_branch;
+  if (!branch) return null;
+  const { data } = await github.rest.pulls.list({
+    ...repo,
+    state: 'open',
+    head: `${repo.owner}:${branch}`,
+    per_page: 10
+  });
+  const match = (data || []).find((pr) => pr?.user?.login === 'dependabot[bot]');
+  return Number.isInteger(match?.number) ? match.number : null;
 }
 
 export async function triageDependabotPr({ github, context, core, metadata = {} }) {
   const repo = context.repo;
-  const pullNumber = resolvePullNumber(context);
+  const pullNumber = await resolvePullNumber({ github, repo, context });
   if (!pullNumber) return { action: 'ignored', reason: 'missing-pr' };
 
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: pullNumber });
