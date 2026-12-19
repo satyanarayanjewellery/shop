@@ -36,7 +36,8 @@ function makeFixture({
     graphql: [],
     summaries: [],
     info: [],
-    warnings: []
+    warnings: [],
+    sleeps: []
   };
   const core = {
     info: (msg) => calls.info.push(msg),
@@ -88,7 +89,13 @@ function makeFixture({
   };
   const graphql = async (query, variables) => {
     calls.graphql.push({ query, variables });
-    if (graphqlError) throw graphqlError;
+    // An array lets a test model "unstable, unstable, then mergeable".
+    if (Array.isArray(graphqlError)) {
+      const next = graphqlError.shift();
+      if (next) throw next;
+    } else if (graphqlError) {
+      throw graphqlError;
+    }
     return { enablePullRequestAutoMerge: { pullRequest: { number: pull.number } } };
   };
   const context = {
@@ -101,7 +108,14 @@ function makeFixture({
   return {
     calls,
     core,
-    run: (metadata) => triageDependabotPr({ github: { rest, paginate, graphql }, context, core, metadata })
+    run: (metadata, options = {}) => triageDependabotPr({
+      github: { rest, paginate, graphql },
+      context,
+      core,
+      metadata,
+      sleep: async (ms) => { calls.sleeps.push(ms); },
+      ...options
+    })
   };
 }
 
@@ -222,38 +236,51 @@ test('isApprovalForbiddenError only matches the policy rejection', () => {
   assert.equal(isApprovalForbiddenError(null), false);
 });
 
-test('a workflow_run triage resolves the PR by head branch', async () => {
-  // pull_request_target fires while checks are pending, where GitHub refuses to
-  // enable auto-merge; the re-run after CI/Security has no pull_request object,
-  // and workflow_run.pull_requests is often empty, so the branch is the key.
-  const fixture = makeFixture({
-    payload: {
-      workflow_run: { head_branch: 'dependabot/github_actions/actions-minor-and-patch-abc123' },
-      repository: { id: 9 }
-    }
-  });
+test('auto-merge is retried while the PR is still unstable', async () => {
+  // pull_request_target fires before checks finish, where GitHub refuses to arm
+  // auto-merge; the triage has to wait for the PR to settle.
+  const unstable = () => new Error('Pull request is in unstable status');
+  const fixture = makeFixture({ graphqlError: [unstable(), unstable()] });
   const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'github/codeql-action' });
   assert.equal(res.action, 'auto-merge-enabled');
-  assert.equal(fixture.calls.graphql.length, 1);
+  assert.equal(fixture.calls.graphql.length, 3);
+  assert.equal(fixture.calls.sleeps.length, 2, 'must back off between attempts');
+  assert.equal(fixture.calls.info.some((line) => /not available yet/.test(line)), true);
 });
 
-test('a workflow_run without an associated pull request is ignored', async () => {
-  const fixture = makeFixture({ payload: { workflow_run: {}, repository: { id: 9 } } });
-  const res = await fixture.run({ updateType: 'version-update:semver-patch' });
-  assert.equal(res.action, 'ignored');
-  assert.equal(res.reason, 'missing-pr');
-  assert.equal(fixture.calls.graphql.length, 0);
+test('a non-retryable auto-merge refusal is reported at once', async () => {
+  const fixture = makeFixture({ graphqlError: new Error('Pull request is in conflicting state') });
+  const res = await fixture.run({ updateType: 'version-update:semver-minor', dependencyNames: 'actions/setup-node' });
+  assert.equal(res.action, 'verified-awaiting-manual-merge');
+  assert.equal(fixture.calls.graphql.length, 1, 'conflicts must not be retried');
+  assert.equal(fixture.calls.sleeps.length, 0);
+  const body = fixture.calls.createdComments[0].body;
+  assert.match(body, /Verified \(Auto-Merge Unavailable\)/);
+  assert.match(body, /conflicting state/);
 });
 
-test('triage re-runs after CI and Security complete, restricted to same-repo PRs', () => {
+test('exhausting the retries reports the last refusal', async () => {
+  const fixture = makeFixture({ graphqlError: Array.from({ length: 5 }, () => new Error('Pull request is in unstable status')) });
+  const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' }, { autoMergeAttempts: 2 });
+  assert.equal(res.action, 'verified-awaiting-manual-merge');
+  assert.equal(fixture.calls.graphql.length, 2);
+  assert.match(fixture.calls.createdComments[0].body, /failed after 2 attempt\(s\)/);
+});
+
+test('an already-queued auto-merge counts as success', async () => {
+  const fixture = makeFixture({ graphqlError: new Error('Pull request auto merge is already enabled') });
+  const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' });
+  assert.equal(res.action, 'auto-merge-enabled');
+  assert.equal(fixture.calls.sleeps.length, 0);
+});
+
+test('the triage waits inside its own run instead of relying on workflow_run', () => {
   const workflow = readFileSync(new URL('../.github/workflows/dependabot-auto-merge.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /workflow_run:\n\s+workflows: \[CI, Security\]\n\s+types: \[completed\]/);
-  assert.match(workflow, /github\.event\.workflow_run\.event == 'pull_request'/);
-  assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
-  assert.match(workflow, /concurrency:\n\s+group: dependabot-triage\n/);
-  // Array indexing in a workflow-level expression makes GitHub reject the whole
-  // file with startup_failure, so the payload must only be read by scalar field.
-  assert.doesNotMatch(workflow, /pull_requests\[/);
+  // This repository's Actions policy rejects workflow_run here: every such run
+  // was a startup_failure with zero jobs.
+  assert.doesNotMatch(workflow, /^\s{2}workflow_run:/m);
+  assert.match(workflow, /timeout-minutes: 8/);
+  assert.match(workflow, /concurrency:\n\s+group: dependabot-triage-\$\{\{ github\.event\.pull_request\.number \}\}/);
 });
 
 test('dependabot.yml and workflow files follow advanced security configuration', () => {
