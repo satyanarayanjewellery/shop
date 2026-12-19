@@ -160,6 +160,19 @@ test('skips duplicate approval and notes disabled auto-merge gracefully', async 
   assert.match(fixture.calls.updatedComments[0].body, /Auto-Approved/);
 });
 
+test('the triage workflow can write the PR comment it upserts', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/dependabot-auto-merge.yml', import.meta.url), 'utf8');
+  const jobPermissions = workflow.slice(workflow.indexOf('permissions:', workflow.indexOf('jobs:')));
+  assert.match(jobPermissions, /pull-requests:\s*write/);
+  // The triage report goes through the Issues API, which needs its own grant;
+  // every sibling bot that comments (pr-labeler, app-check-bot) declares it too.
+  assert.match(jobPermissions, /issues:\s*write/);
+  assert.match(workflow, /pull_request_target:/);
+  // pull_request_target is privileged: it may only load default-branch code.
+  assert.match(workflow, /ref:\s*\$\{\{\s*github\.sha\s*\}\}/);
+  assert.doesNotMatch(workflow, /pull_request\.head\.(?:sha|ref)/);
+});
+
 test('dependabot.yml and workflow files follow advanced security configuration', () => {
   const dependabotYml = readFileSync(new URL('../.github/dependabot.yml', import.meta.url), 'utf8');
   assert.match(dependabotYml, /timezone:\s*Asia\/Kolkata/);

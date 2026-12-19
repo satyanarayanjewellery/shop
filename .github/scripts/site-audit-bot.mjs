@@ -4,7 +4,9 @@
 // 2. Runs a real-browser headless Chrome audit against /shop/ and /shop/admin/
 //    (when Chrome is available or REQUIRE_BROWSER=1) checking runtime exceptions,
 //    PWA DOM hooks, and broken local images.
-// 3. Checks pinned CLI tools in security.yml (e.g. gitleaks) against upstream releases.
+// 3. Checks the pins Dependabot cannot follow — the gitleaks CLI release and the
+//    ZAP image digest in security.yml — against upstream, and reports unverifiable
+//    lookups as "not verified" rather than as up to date.
 
 import { appendFileSync, closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -162,31 +164,129 @@ export function extractGitleaksVersion(securityWorkflowText) {
   return match ? match[1] : null;
 }
 
-export async function checkPinnedBinaryUpdates({ rootDir, fetchImpl = fetch }) {
+/**
+ * The ZAP baseline scan is pinned by image digest, which Dependabot cannot follow
+ * (the reference is an inline `docker run` image, not a Dockerfile or compose file).
+ */
+export function extractZapImageDigest(securityWorkflowText) {
+  const match = String(securityWorkflowText || '').match(/ghcr\.io\/zaproxy\/zaproxy:[^@\s]+@sha256:([0-9a-f]{64})\b/);
+  return match ? `sha256:${match[1]}` : null;
+}
+
+/**
+ * A pin can only be called current when upstream actually answered. Every other
+ * outcome is "unverified": it must never read as a pass, because a rate-limited
+ * unauthenticated API call is indistinguishable from a healthy pin otherwise.
+ */
+function pinnedResult(tool, current, status, latest = null) {
+  const verified = status === 'up-to-date' || status === 'update-available';
+  return { tool, current, latest, verified, upToDate: verified ? latest === current : null, status };
+}
+
+const AUDIT_HEADERS = { 'User-Agent': 'shop-site-audit-bot' };
+
+export async function checkPinnedBinaryUpdates({ rootDir, fetchImpl = fetch, token = process.env.GITHUB_TOKEN } = {}) {
   const secPath = path.join(rootDir, '.github', 'workflows', 'security.yml');
   const current = extractGitleaksVersion(readFileSync(secPath, 'utf8'));
-  if (!current) return { tool: 'gitleaks', current: null, latest: null, upToDate: true, status: 'not-found' };
+  if (!current) return pinnedResult('gitleaks', null, 'not-found');
   try {
+    const headers = { Accept: 'application/vnd.github+json', ...AUDIT_HEADERS };
+    // Hosted runners share IPs, so the anonymous 60-request hourly quota is
+    // routinely exhausted; without the token this check can never verify.
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetchImpl('https://api.github.com/repos/gitleaks/gitleaks/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'shop-site-audit-bot' },
+      headers,
       signal: AbortSignal.timeout(8000)
     });
-    if (!res.ok) {
-      return { tool: 'gitleaks', current, latest: null, upToDate: true, status: `http-${Number(res.status)}` };
-    }
+    if (!res.ok) return pinnedResult('gitleaks', current, `http-${Number(res.status)}`);
     const json = await res.json();
     const semver = typeof json?.tag_name === 'string' ? json.tag_name.trim().match(/^v(\d+)\.(\d+)\.(\d+)$/) : null;
     const latest = semver ? `v${Number(semver[1])}.${Number(semver[2])}.${Number(semver[3])}` : null;
-    return {
-      tool: 'gitleaks',
-      current,
-      latest,
-      upToDate: !latest || latest === current,
-      status: !latest ? 'unknown' : latest === current ? 'up-to-date' : 'update-available'
-    };
+    if (!latest) return pinnedResult('gitleaks', current, 'unknown');
+    return pinnedResult('gitleaks', current, latest === current ? 'up-to-date' : 'update-available', latest);
   } catch {
-    return { tool: 'gitleaks', current, latest: null, upToDate: true, status: 'unreachable' };
+    return pinnedResult('gitleaks', current, 'unreachable');
   }
+}
+
+const OCI_MANIFEST_ACCEPT = [
+  'application/vnd.oci.image.index.v1+json',
+  'application/vnd.docker.distribution.manifest.list.v2+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+  'application/vnd.oci.image.manifest.v1+json'
+].join(', ');
+
+function readHeader(headers, name) {
+  if (!headers) return null;
+  if (typeof headers.get === 'function') return headers.get(name);
+  const key = Object.keys(headers).find((candidate) => candidate.toLowerCase() === name.toLowerCase());
+  return key ? headers[key] : null;
+}
+
+export async function checkPinnedImageDigest({
+  rootDir,
+  fetchImpl = fetch,
+  repository = 'zaproxy/zaproxy',
+  tag = 'stable'
+} = {}) {
+  const secPath = path.join(rootDir, '.github', 'workflows', 'security.yml');
+  const current = extractZapImageDigest(readFileSync(secPath, 'utf8'));
+  const tool = `ghcr.io/${repository}:${tag}`;
+  if (!current) return pinnedResult(tool, null, 'not-found');
+  try {
+    // Public GHCR images still need an anonymous pull token before the registry
+    // will answer a manifest request.
+    const tokenRes = await fetchImpl(`https://ghcr.io/token?scope=repository:${repository}:pull`, {
+      headers: AUDIT_HEADERS,
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!tokenRes.ok) return pinnedResult(tool, current, `http-${Number(tokenRes.status)}`);
+    const { token } = await tokenRes.json();
+    if (!token) return pinnedResult(tool, current, 'no-token');
+    const res = await fetchImpl(`https://ghcr.io/v2/${repository}/manifests/${tag}`, {
+      method: 'HEAD',
+      headers: { Authorization: `Bearer ${token}`, Accept: OCI_MANIFEST_ACCEPT, ...AUDIT_HEADERS },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!res.ok) return pinnedResult(tool, current, `http-${Number(res.status)}`);
+    const latest = String(readHeader(res.headers, 'docker-content-digest') || '').trim();
+    if (!/^sha256:[0-9a-f]{64}$/.test(latest)) return pinnedResult(tool, current, 'no-digest');
+    return pinnedResult(tool, current, latest === current ? 'up-to-date' : 'update-available', latest);
+  } catch {
+    return pinnedResult(tool, current, 'unreachable');
+  }
+}
+
+/**
+ * Pins Dependabot cannot manage: the gitleaks CLI (inline release download) and
+ * the ZAP image digest (inline `docker run` reference).
+ */
+export async function checkPinnedTooling({ rootDir, fetchImpl = fetch, token = process.env.GITHUB_TOKEN } = {}) {
+  const results = await Promise.all([
+    checkPinnedBinaryUpdates({ rootDir, fetchImpl, token }),
+    checkPinnedImageDigest({ rootDir, fetchImpl })
+  ]);
+  return {
+    results,
+    stale: results.filter((item) => item.verified && item.upToDate === false),
+    unverified: results.filter((item) => !item.verified)
+  };
+}
+
+export function summarizePinnedTooling(tooling) {
+  if (!tooling?.results?.length) return [];
+  const lines = [
+    '', '### Pinned tooling (not covered by Dependabot)', '',
+    '| Pin | Pinned | Upstream | Result |', '| --- | --- | --- | --- |'
+  ];
+  for (const item of tooling.results) {
+    const short = (value) => (value ? String(value) : '_unknown_');
+    const result = !item.verified
+      ? `⚠️ Not verified (\`${item.status}\`)`
+      : item.upToDate ? '✅ Up to date' : '🔧 Update available';
+    lines.push(`| \`${item.tool}\` | \`${short(item.current)}\` | \`${short(item.latest)}\` | ${result} |`);
+  }
+  return lines;
 }
 
 export function findChromeBinary(env = process.env) {
@@ -661,12 +761,19 @@ export function summarizeBrowserAudit(pages = []) {
   return lines;
 }
 
-export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrowser = false, fetchImpl = fetch } = {}) {
+export async function runSiteAudit({
+  rootDir,
+  enableBrowser = true,
+  requireBrowser = false,
+  fetchImpl = fetch,
+  githubToken = process.env.GITHUB_TOKEN
+} = {}) {
   const assets = auditRepoAssets(rootDir);
   const browser = enableBrowser
     ? await runBrowserAudit(rootDir, { requireBrowser })
     : { available: false, ok: true, pages: [] };
-  const binaryCheck = await checkPinnedBinaryUpdates({ rootDir, fetchImpl });
+  const tooling = await checkPinnedTooling({ rootDir, fetchImpl, token: githubToken });
+  const binaryCheck = tooling.results.find((item) => item.tool === 'gitleaks');
 
   const lines = [
     '## Site & Asset Audit Bot', '',
@@ -684,15 +791,13 @@ export async function runSiteAudit({ rootDir, enableBrowser = true, requireBrows
   } else {
     lines.push('- **Headless Browser Check:** Skipped (disabled or Chrome binary not installed)');
   }
-  lines.push(
-    '',
-    `- **Pinned Tooling Check (\`gitleaks\`):** \`${binaryCheck.current || 'unknown'}\` (${binaryCheck.upToDate ? 'up to date' : '⚠️ update available in upstream releases'})`
-  );
+  lines.push(...summarizePinnedTooling(tooling));
 
   return {
     ok: assets.ok && browser.ok,
     assets,
     browser,
+    tooling,
     binaryCheck,
     summaryMarkdown: lines.join('\n')
   };
@@ -706,6 +811,16 @@ if (isDirectExecution) {
   console.log(result.summaryMarkdown);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result.summaryMarkdown}\n`, 'utf8');
+  }
+  // Pinned-tooling findings are annotations, not build failures: a stale gitleaks
+  // or ZAP pin must not block unrelated PRs, but it also must never pass silently.
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    for (const item of result.tooling.stale) {
+      console.log(`::warning::Pinned ${item.tool} is ${item.current} but upstream is ${item.latest}: update the pin in .github/workflows/security.yml`);
+    }
+    for (const item of result.tooling.unverified) {
+      console.log(`::warning::Pinned ${item.tool} could not be verified upstream (${item.status}); the pin may be stale`);
+    }
   }
   if (result.ok) {
     // Keep unverified surfaces visible in the checks UI even though they do not fail the
