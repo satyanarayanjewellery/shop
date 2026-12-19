@@ -8,8 +8,8 @@ name: Dependabot Triage & Auto-Merge
 #
 # Approving needs Settings -> Actions -> General -> "Allow GitHub Actions to
 # create and approve pull requests". While that is off, GitHub rejects the
-# review with a 422; the triage then skips the approval, still enables
-# auto-merge and records the caveat in its PR comment.
+# review with a 422; the triage then skips the approval, still squash-merges
+# and records the caveat in its PR comment.
 #
 # The `workflow_run` event is NOT used here: this repository's Actions policy
 # only admits it for the workflows that were registered with it, so adding it
@@ -25,9 +25,9 @@ permissions: {}
 jobs:
   triage:
     # Same-repository Dependabot PRs only; nothing from the PR is ever checked out.
-    # This event fires while checks are still running, where GitHub refuses to arm
-    # auto-merge, so the script waits for the PR to settle rather than relying on
-    # a second `workflow_run` trigger (blocked by this repository's Actions policy).
+    # This event fires while checks are still running. Auto-merge cannot be queued
+    # reliably (GitHub refuses it both while checks run and once the PR is clean),
+    # so the script waits for the checks to settle and squash-merges the PR.
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # Long enough for the in-run wait on the PR's checks (18 attempts x 25s).
