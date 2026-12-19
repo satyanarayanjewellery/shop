@@ -23,6 +23,12 @@ import {
 } from '../.github/scripts/site-audit-bot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Exact request targets: matching upstream URLs by hostname substring is the
+// incomplete-URL-sanitization pattern CodeQL reports, and it would also answer
+// a lookalike host such as https://evil.test/?api.github.com.
+const GITLEAKS_RELEASE_URL = 'https://api.github.com/repos/gitleaks/gitleaks/releases/latest';
+const GHCR_TOKEN_URL = 'https://ghcr.io/token?scope=repository:zaproxy/zaproxy:pull';
+const GHCR_MANIFEST_URL = 'https://ghcr.io/v2/zaproxy/zaproxy/manifests/stable';
 
 test('browser audit waits out about:blank instead of failing a healthy page', async () => {
   const expected = 'http://127.0.0.1:4321/shop/';
@@ -211,9 +217,12 @@ test('extractZapImageDigest and checkPinnedImageDigest follow the ZAP image dige
   assert.equal(extractZapImageDigest('docker run --rm ghcr.io/zaproxy/zaproxy:stable zap-baseline.py'), null);
   assert.equal(extractZapImageDigest('uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'), null);
 
-  const makeFetch = (digest) => async (url) => (url.includes('ghcr.io/token')
-    ? { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) }
-    : { ok: true, headers: new Map([['docker-content-digest', digest]]) });
+  const makeFetch = (digest) => async (url) => {
+    assert.ok(url === GHCR_TOKEN_URL || url === GHCR_MANIFEST_URL, `unexpected request: ${url}`);
+    return url === GHCR_TOKEN_URL
+      ? { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) }
+      : { ok: true, headers: new Map([['docker-content-digest', digest]]) };
+  };
 
   const current = await checkPinnedImageDigest({ rootDir: ROOT, fetchImpl: makeFetch(pinned) });
   assert.equal(current.verified, true);
@@ -232,7 +241,7 @@ test('extractZapImageDigest and checkPinnedImageDigest follow the ZAP image dige
 
   const noDigestHeader = await checkPinnedImageDigest({
     rootDir: ROOT,
-    fetchImpl: async (url) => (url.includes('ghcr.io/token')
+    fetchImpl: async (url) => (url === GHCR_TOKEN_URL
       ? { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) }
       : { ok: true, headers: new Map() })
   });
@@ -242,8 +251,9 @@ test('extractZapImageDigest and checkPinnedImageDigest follow the ZAP image dige
 
 test('checkPinnedTooling separates stale pins from unverifiable lookups', async () => {
   const fetchImpl = async (url) => {
-    if (url.includes('api.github.com')) return { ok: true, json: async () => ({ tag_name: 'v8.31.0' }) };
-    if (url.includes('ghcr.io/token')) return { ok: true, json: async () => ({ token: 't' }) };
+    if (url === GITLEAKS_RELEASE_URL) return { ok: true, json: async () => ({ tag_name: 'v8.31.0' }) };
+    if (url === GHCR_TOKEN_URL) return { ok: true, json: async () => ({ token: 't' }) };
+    assert.equal(url, GHCR_MANIFEST_URL);
     return { ok: true, headers: new Map([['docker-content-digest', `sha256:${'b'.repeat(64)}`]]) };
   };
   const tooling = await checkPinnedTooling({ rootDir: ROOT, fetchImpl, token: 'x' });
@@ -314,8 +324,9 @@ test('runSiteAudit renders clean Markdown summary', async () => {
     enableBrowser: false,
     githubToken: 'ghs_test',
     fetchImpl: async (url) => {
-      if (url.includes('api.github.com')) return { ok: true, json: async () => ({ tag_name: 'v8.30.1' }) };
-      if (url.includes('ghcr.io/token')) return { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) };
+      if (url === GITLEAKS_RELEASE_URL) return { ok: true, json: async () => ({ tag_name: 'v8.30.1' }) };
+      if (url === GHCR_TOKEN_URL) return { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) };
+      assert.equal(url, GHCR_MANIFEST_URL);
       return { ok: true, headers: new Map([['docker-content-digest', zapDigest]]) };
     }
   });
