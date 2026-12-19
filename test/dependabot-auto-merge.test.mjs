@@ -245,6 +245,7 @@ test('auto-merge is retried while the PR is still unstable', async () => {
   assert.equal(res.action, 'auto-merge-enabled');
   assert.equal(fixture.calls.graphql.length, 3);
   assert.equal(fixture.calls.sleeps.length, 2, 'must back off between attempts');
+  assert.equal(fixture.calls.sleeps[0], 25000, 'backoff must cover the check window');
   assert.equal(fixture.calls.info.some((line) => /not available yet/.test(line)), true);
 });
 
@@ -279,7 +280,7 @@ test('the triage waits inside its own run instead of relying on workflow_run', (
   // This repository's Actions policy rejects workflow_run here: every such run
   // was a startup_failure with zero jobs.
   assert.doesNotMatch(workflow, /^\s{2}workflow_run:/m);
-  assert.match(workflow, /timeout-minutes: 8/);
+  assert.match(workflow, /timeout-minutes: 12/);
   assert.match(workflow, /concurrency:\n\s+group: dependabot-triage-\$\{\{ github\.event\.pull_request\.number \}\}/);
 });
 
