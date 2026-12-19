@@ -28,15 +28,4 @@ jobs:
       - name: Validate app syntax
         run: npm run check:syntax
       - name: Run test suite
-        shell: bash
-        run: |
-          set +e
-          npm test > test-output.txt 2>&1
-          status=$?
-          if [ "$status" -ne 0 ]; then
-            # TEMPORARY DEBUG: surface the failing test in check annotations.
-            grep -B1 -A6 "^not ok" test-output.txt | head -50 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
-          fi
-          exit $status
+        run: npm test
