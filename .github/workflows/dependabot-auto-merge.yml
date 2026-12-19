@@ -1,5 +1,10 @@
 name: Dependabot Triage & Auto-Merge
 
+# Requires a repository Actions policy that explicitly allows the
+# `pull_request_target` event for this file (Settings -> Actions -> Policies).
+# Since 2026-12-02 GitHub blocks that event by default in public repositories:
+# without the policy every run ends in `startup_failure` with zero jobs, no logs
+# and no PR annotation. See the 2026-11-02 Actions changelog.
 on:
   pull_request_target:
     branches: [main]
