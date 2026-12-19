@@ -10,38 +10,30 @@ name: Dependabot Triage & Auto-Merge
 # create and approve pull requests". While that is off, GitHub rejects the
 # review with a 422; the triage then skips the approval, still enables
 # auto-merge and records the caveat in its PR comment.
+#
+# The `workflow_run` event is NOT used here: this repository's Actions policy
+# only admits it for the workflows that were registered with it, so adding it
+# made every run a `startup_failure` with zero jobs. The script waits for the
+# PR's checks inside this run instead.
 on:
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize]
-  # GitHub refuses to enable auto-merge while checks are pending, so the triage
-  # runs again once CI and Security finish and the PR is actually mergeable.
-  workflow_run:
-    workflows: [CI, Security]
-    types: [completed]
 
 permissions: {}
 
 jobs:
   triage:
-    # workflow_run is filtered to successful same-repository pull_request runs;
-    # nothing from the PR is ever checked out. Only scalar payload fields are
-    # referenced here — array indexing in a workflow-level expression is what
-    # turns the whole file into a `startup_failure`.
-    if: |
-      (github.event_name == 'pull_request_target' &&
-       github.event.pull_request.user.login == 'dependabot[bot]' &&
-       github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'pull_request' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+    # Same-repository Dependabot PRs only; nothing from the PR is ever checked out.
+    # This event fires while checks are still running, where GitHub refuses to arm
+    # auto-merge, so the script waits for the PR to settle rather than relying on
+    # a second `workflow_run` trigger (blocked by this repository's Actions policy).
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # Serialise every triage run so two completion events cannot race the
-    # comment upsert; a dependabot PR count this low makes a shared group cheap.
+    # Long enough for the in-run wait on the PR's checks (10 attempts x 20s).
+    timeout-minutes: 8
     concurrency:
-      group: dependabot-triage
+      group: dependabot-triage-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     permissions:
       contents: write
