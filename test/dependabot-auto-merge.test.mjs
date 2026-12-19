@@ -282,6 +282,9 @@ test('a repository that forbids Actions approvals still merges, with the caveat 
   assert.equal(res.approval, 'blocked-by-policy');
   assert.equal(fixture.calls.merges.length, 1, 'the merge must still happen');
   assert.equal(fixture.calls.warnings.length, 1);
+  // The warning must name the exact setting, or the next failure is a mystery again.
+  assert.match(fixture.calls.warnings[0], /Settings -> Actions -> General/);
+  assert.match(fixture.calls.warnings[0], /Allow GitHub Actions to create and approve pull requests/);
   const body = fixture.calls.createdComments[0].body;
   assert.match(body, /Merged/);
   assert.match(body, /does not permit GitHub Actions to approve pull requests/);

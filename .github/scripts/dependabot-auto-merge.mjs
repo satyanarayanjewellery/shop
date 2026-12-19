@@ -266,8 +266,16 @@ export async function triageDependabotPr({
     } catch (error) {
       if (!isApprovalForbiddenError(error)) throw error;
       approval = 'blocked-by-policy';
-      core.warning('GitHub Actions is not permitted to approve pull requests in this repository; continuing without an approving review.');
+      core.warning(
+        'GitHub Actions is not permitted to approve pull requests in this repository ' +
+        '(Settings -> Actions -> General -> "Allow GitHub Actions to create and approve pull requests"). ' +
+        'Continuing without an approving review; the merge below does not depend on it.'
+      );
     }
+  }
+
+  if (approval === 'approved') {
+    core.info(`Approved PR #${pr.number} as github-actions[bot]: safe non-major update limited to workflow files.`);
   }
 
   const kind = updateType === 'version-update:semver-patch' ? 'patch' : 'minor';
