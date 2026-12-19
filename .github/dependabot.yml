@@ -17,6 +17,9 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # Keep a PR based on the current default branch when it goes stale;
+    # this is Dependabot's default, made explicit so the intent is visible.
+    rebase-strategy: auto
     labels:
       - dependencies
       - github_actions
