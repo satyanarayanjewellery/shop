@@ -61,10 +61,64 @@ const PR_STATE_QUERY = `query TriageState($owner: String!, $repo: String!, $numb
       isDraft
       mergeable
       mergeStateStatus
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      commits(last: 1) {
+        nodes {
+          commit {
+            statusCheckRollup {
+              contexts(first: 100) {
+                nodes {
+                  __typename
+                  ... on CheckRun { name status conclusion }
+                  ... on StatusContext { context state }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }`;
+
+const FAILED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE']);
+const PENDING_STATUS_STATES = new Set(['PENDING', 'EXPECTED']);
+const FAILED_STATUS_STATES = new Set(['FAILURE', 'ERROR']);
+
+/**
+ * Normalises the rollup into check contexts. Both shapes are present in a real
+ * repository: Actions jobs arrive as CheckRuns, third-party integrations as
+ * StatusContexts.
+ */
+export function normalizeCheckContexts(nodes = []) {
+  return nodes.map((node) => {
+    if (node?.__typename === 'StatusContext' || node?.context) {
+      return {
+        name: String(node.context || 'unknown'),
+        pending: PENDING_STATUS_STATES.has(node.state),
+        failed: FAILED_STATUS_STATES.has(node.state)
+      };
+    }
+    return {
+      name: String(node?.name || 'unknown'),
+      pending: node?.status !== 'COMPLETED',
+      failed: FAILED_CONCLUSIONS.has(node?.conclusion)
+    };
+  });
+}
+
+/**
+ * This workflow's own check run is part of the rollup, so a naive "wait until
+ * every check is green" gate waits on itself and can never finish. Everything
+ * except our own check has to settle.
+ */
+export function summarizeChecks(contexts = [], ownCheckName = '') {
+  const others = contexts.filter((context) => context.name !== ownCheckName);
+  return {
+    pending: others.filter((context) => context.pending).map((context) => context.name),
+    failed: others.filter((context) => context.failed).map((context) => context.name),
+    own: contexts.filter((context) => context.name === ownCheckName).map((context) => context.name)
+  };
+}
 
 export async function readPullState({ github, repo, number } = {}) {
   const { repository } = await github.graphql(PR_STATE_QUERY, {
@@ -73,32 +127,33 @@ export async function readPullState({ github, repo, number } = {}) {
     number
   });
   const pr = repository?.pullRequest;
+  const nodes = pr?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes || [];
   return {
     state: pr?.state || null,
     isDraft: Boolean(pr?.isDraft),
     mergeable: pr?.mergeable || null,
     mergeStateStatus: pr?.mergeStateStatus || null,
-    rollup: pr?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state || null
+    contexts: normalizeCheckContexts(nodes)
   };
 }
 
 /**
- * Auto-merge cannot be *queued*, because QitHub refuses to enable it while checks
- * run ("unstable status") and equally refuses once the PR is clean ("clean
- * status" — there is nothing left to wait for). So wait for the checks that were
- * already started by this PR, then squash-merge it.
+ * Auto-merge cannot be queued reliably: GitHub refuses enablePullRequestAutoMerge
+ * while checks run ("unstable status") and equally once they pass ("clean
+ * status"). So wait for the checks this PR started, then squash-merge it.
  *
- * The second trigger that would have caught the settled state (`workflow_run`) is
- * blocked by this repository's Actions policy, which is why the wait lives here.
+ * `mergeable` is used instead of `mergeStateStatus === CLEAN` because this job's
+ * own pending check keeps the PR "unstable" from GitHub's point of view.
  */
 export async function mergeWhenReady({
   github,
   repo,
   number,
   core,
+  ownCheckName = process.env.GITHUB_JOB || 'triage',
   sleep = defaultSleep,
   attempts = 18,
-  delayMs = 25000
+  delayMs = 20000
 } = {}) {
   let last = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -107,19 +162,23 @@ export async function mergeWhenReady({
     if (last.state !== 'OPEN') return { ok: false, reason: 'not-open', state: last };
     if (last.isDraft) return { ok: false, reason: 'draft', state: last };
     if (last.mergeable === 'CONFLICTING') return { ok: false, reason: 'conflict', state: last };
-    if (last.rollup === 'FAILURE' || last.rollup === 'ERROR') return { ok: false, reason: 'checks-failed', state: last };
-    // A null rollup means the PR carries no checks at all; nothing to wait for.
-    const settled = last.rollup === 'SUCCESS' || last.rollup === null;
-    if (settled && last.mergeStateStatus === 'CLEAN') {
+
+    const checks = summarizeChecks(last.contexts, ownCheckName);
+    if (checks.failed.length) return { ok: false, reason: 'checks-failed', checks, state: last };
+    if (checks.pending.length) {
+      if (attempt < attempts) {
+        core.info(`Waiting for ${checks.pending.length} check(s): ${checks.pending.join(', ')}`);
+        await sleep(delayMs);
+        continue;
+      }
+      return { ok: false, reason: 'checks-pending', checks, state: last };
+    }
+
+    try {
       const { data } = await github.rest.pulls.merge({ ...repo, pull_number: number, merge_method: 'squash' });
-      return { ok: true, action: 'merged', sha: data?.sha, state: last };
-    }
-    if (['DIRTY', 'BLOCKED', 'DRAFT', 'BEHIND'].includes(last.mergeStateStatus)) {
-      return { ok: false, reason: String(last.mergeStateStatus).toLowerCase(), state: last };
-    }
-    if (attempt < attempts) {
-      core.info(`Checks not settled yet (${last.rollup || 'none'} / ${last.mergeStateStatus || 'unknown'}); retrying in ${Math.round(delayMs / 1000)}s.`);
-      await sleep(delayMs);
+      return { ok: true, action: 'merged', sha: data?.sha, checks, state: last };
+    } catch (error) {
+      return { ok: false, reason: 'merge-refused', checks, state: last, error };
     }
   }
   return { ok: false, reason: 'checks-pending', state: last };
@@ -130,6 +189,7 @@ export async function triageDependabotPr({
   context,
   core,
   metadata = {},
+  ownCheckName = process.env.GITHUB_JOB || 'triage',
   sleep = defaultSleep,
   autoMergeAttempts = 18,
   autoMergeDelayMs = 25000
@@ -221,6 +281,7 @@ export async function triageDependabotPr({
     repo,
     number: pr.number,
     core,
+    ownCheckName: ownCheckName ?? (process.env.GITHUB_JOB || 'triage'),
     sleep,
     attempts: autoMergeAttempts,
     delayMs: autoMergeDelayMs
@@ -246,8 +307,9 @@ export async function triageDependabotPr({
     `Verified workflow-only ${kind} update(s) for ${names}.`,
     ...(approvalCaveat ? [approvalCaveat] : []),
     `Merge did not happen: \`${merge.reason}\`` +
-      (merge.state?.rollup ? ` (checks: ${merge.state.rollup}` : '') +
-      (merge.state?.rollup ? `, state: ${merge.state.mergeStateStatus || 'unknown'})` : '') +
+      (merge.checks?.pending?.length ? ` — still waiting on: ${merge.checks.pending.map((name) => `\`${name}\``).join(', ')}` : '') +
+      (merge.checks?.failed?.length ? ` — failing: ${merge.checks.failed.map((name) => `\`${name}\``).join(', ')}` : '') +
+      (merge.error ? ` — GitHub said: \`${String(merge.error.message || merge.error).slice(0, 200)}\`` : '') +
       '. Merge by hand once you are happy with it.'
   ].join('\n');
   await upsertTriageComment(github, repo, pr.number, blockedNote);
