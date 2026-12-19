@@ -17,7 +17,8 @@ function makeFixture({
   allowAutoMerge = true,
   repoId = 9,
   reviewError = null,
-  graphqlError = null
+  graphqlError = null,
+  payload = null
 } = {}) {
   const pull = {
     number: 88,
@@ -91,7 +92,7 @@ function makeFixture({
   };
   const context = {
     repo: { owner: 'satyanarayanjewellery', repo: 'shop' },
-    payload: {
+    payload: payload ?? {
       pull_request: { number: pull.number },
       repository: { id: repoId }
     }
@@ -218,6 +219,36 @@ test('isApprovalForbiddenError only matches the policy rejection', () => {
   assert.equal(isApprovalForbiddenError(new Error('Unprocessable Entity: "GitHub Actions is not permitted to approve pull requests."')), true);
   assert.equal(isApprovalForbiddenError(new Error('Resource not accessible by integration')), false);
   assert.equal(isApprovalForbiddenError(null), false);
+});
+
+test('a workflow_run triage resolves the PR from the run payload', async () => {
+  // pull_request_target fires while checks are pending, where GitHub refuses to
+  // enable auto-merge; the re-run after CI/Security has no pull_request object.
+  const fixture = makeFixture({
+    payload: {
+      workflow_run: { pull_requests: [{ number: 88 }], repository: { id: 9 } },
+      repository: { id: 9 }
+    }
+  });
+  const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'github/codeql-action' });
+  assert.equal(res.action, 'auto-merge-enabled');
+  assert.equal(fixture.calls.graphql.length, 1);
+});
+
+test('a workflow_run without an associated pull request is ignored', async () => {
+  const fixture = makeFixture({ payload: { workflow_run: { pull_requests: [] }, repository: { id: 9 } } });
+  const res = await fixture.run({ updateType: 'version-update:semver-patch' });
+  assert.equal(res.action, 'ignored');
+  assert.equal(res.reason, 'missing-pr');
+  assert.equal(fixture.calls.graphql.length, 0);
+});
+
+test('triage re-runs after CI and Security complete, restricted to same-repo PRs', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/dependabot-auto-merge.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /workflow_run:\n\s+workflows: \[CI, Security\]\n\s+types: \[completed\]/);
+  assert.match(workflow, /github\.event\.workflow_run\.event == 'pull_request'/);
+  assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+  assert.match(workflow, /concurrency:\n\s+group: dependabot-triage/);
 });
 
 test('dependabot.yml and workflow files follow advanced security configuration', () => {

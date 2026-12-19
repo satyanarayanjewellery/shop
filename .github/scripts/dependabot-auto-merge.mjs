@@ -52,13 +52,26 @@ async function upsertTriageComment(github, repo, pullNumber, body) {
   return 'created';
 }
 
+/**
+ * A `pull_request_target` run happens while checks are still pending, where
+ * GitHub refuses to enable auto-merge ("unstable status"). The same triage is
+ * therefore also wired to CI/Security completion, and reads the PR number from
+ * the workflow_run payload in that case.
+ */
+function resolvePullNumber(context) {
+  const direct = context.payload.pull_request?.number;
+  if (Number.isInteger(direct)) return direct;
+  const fromRun = context.payload.workflow_run?.pull_requests?.[0]?.number;
+  return Number.isInteger(fromRun) ? fromRun : null;
+}
+
 export async function triageDependabotPr({ github, context, core, metadata = {} }) {
   const repo = context.repo;
-  const payloadPr = context.payload.pull_request;
-  if (!payloadPr?.number) return { action: 'ignored', reason: 'missing-pr' };
+  const pullNumber = resolvePullNumber(context);
+  if (!pullNumber) return { action: 'ignored', reason: 'missing-pr' };
 
-  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: payloadPr.number });
-  const repoId = context.payload.repository?.id ?? pr.base?.repo?.id;
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: pullNumber });
+  const repoId = context.payload.repository?.id ?? context.payload.workflow_run?.repository?.id ?? pr.base?.repo?.id;
   if (!isDependabotPr(pr, repoId)) {
     core.info('Skipping: PR is not an open same-repository Dependabot PR.');
     return { action: 'ignored', reason: 'not-dependabot-pr' };
