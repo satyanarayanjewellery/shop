@@ -146,6 +146,10 @@ function makeFixture({
       context,
       core,
       metadata,
+      // Pinned, never ambient: CI runs this suite with GITHUB_JOB=test, which
+      // would otherwise make the fixture's own `test` check look like the
+      // triage's check and silently change what the tests assert.
+      ownCheckName: 'triage',
       sleep: async (ms) => { calls.sleeps.push(ms); },
       ...options
     })
@@ -308,6 +312,19 @@ test('isApprovalForbiddenError only matches the policy rejection', () => {
   assert.equal(isApprovalForbiddenError(null), false);
 });
 
+
+test('the own-check name defaults to GITHUB_JOB in production', async () => {
+  const original = process.env.GITHUB_JOB;
+  process.env.GITHUB_JOB = 'triage';
+  try {
+    const fixture = makeFixture();
+    const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' }, { ownCheckName: undefined });
+    assert.equal(res.action, 'merged');
+  } finally {
+    if (original === undefined) delete process.env.GITHUB_JOB;
+    else process.env.GITHUB_JOB = original;
+  }
+});
 
 test('the triage does not wait on its own check run', async () => {
   // Its own check stays IN_PROGRESS for the whole job; counting it made the
