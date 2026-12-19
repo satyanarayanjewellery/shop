@@ -304,9 +304,10 @@ test('sign-in gate, skip link and focus styling survive the redesign', () => {
   assert.match(adminHtml, /class="auth-form-panel"/);
   assert.match(adminCss, /\.skip-link:focus \{/);
   // The gate keeps the same ids app.js drives.
-  for (const id of ['auth-token-input', 'auth-remember', 'auth-error', 'btn-auth-submit', 'btn-auth-toggle-vis', 'btn-install-auth']) {
+  for (const id of ['auth-token-input', 'auth-error', 'btn-auth-submit', 'btn-auth-toggle-vis', 'btn-install-auth']) {
     assert.ok(adminHtml.includes(`id="${id}"`), `#${id} must stay in the gate`);
   }
+  assert.match(adminHtml, /token is kept in this tab only/);
 });
 
 test('the owner app titles itself as the owner app', () => {
