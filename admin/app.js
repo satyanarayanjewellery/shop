@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.65 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.66 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1846,19 +1846,19 @@
 
   function getStoredGitHubToken() {
     try {
-      return sessionStorage.getItem(ADMIN_GH_TOKEN_KEY) || localStorage.getItem(ADMIN_GH_TOKEN_KEY) || '';
+      // Remove legacy persistent credentials left by older builds; PATs are tab-session only.
+      localStorage.removeItem(ADMIN_GH_TOKEN_KEY);
+      return sessionStorage.getItem(ADMIN_GH_TOKEN_KEY) || '';
     } catch {
       return '';
     }
   }
 
-  function storeGitHubToken(token, remember) {
+  function storeGitHubToken(token) {
     try {
-      sessionStorage.removeItem(ADMIN_GH_TOKEN_KEY);
       localStorage.removeItem(ADMIN_GH_TOKEN_KEY);
-      if (!token) return;
-      if (remember) localStorage.setItem(ADMIN_GH_TOKEN_KEY, token);
-      else sessionStorage.setItem(ADMIN_GH_TOKEN_KEY, token);
+      sessionStorage.removeItem(ADMIN_GH_TOKEN_KEY);
+      if (token) sessionStorage.setItem(ADMIN_GH_TOKEN_KEY, token);
     } catch { /* ignore */ }
   }
 
@@ -4774,11 +4774,9 @@
       btn.textContent = 'Verifying…';
       try {
         const raw = $('auth-token-input').value;
-        const remember = Boolean($('auth-remember').checked);
         const verified = await verifyGitHubToken(raw);
-        storeGitHubToken(verified.token, remember);
-        if (remember) saveVerifiedMeta(verified.token, verified.login);
-        else lsRemove(ADMIN_VERIFIED_META_KEY);
+        storeGitHubToken(verified.token);
+        lsRemove(ADMIN_VERIFIED_META_KEY);
         unlockWorkspace({ token: verified.token, login: verified.login, offline: false });
         showToast(`Welcome back, @${verified.login}!`, 'success');
       } catch (err) {
