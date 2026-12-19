@@ -54,44 +54,75 @@ async function upsertTriageComment(github, repo, pullNumber, body) {
 
 const defaultSleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-const AUTO_MERGE_RETRYABLE = /unstable status|not mergeable|mergeable state is being checked|being (?:checked|tested)/i;
-const AUTO_MERGE_ALREADY_ENABLED = /already enabled|auto[- ]merge is already/i;
+const PR_STATE_QUERY = `query TriageState($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      state
+      isDraft
+      mergeable
+      mergeStateStatus
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+    }
+  }
+}`;
+
+export async function readPullState({ github, repo, number } = {}) {
+  const { repository } = await github.graphql(PR_STATE_QUERY, {
+    owner: repo.owner,
+    repo: repo.repo,
+    number
+  });
+  const pr = repository?.pullRequest;
+  return {
+    state: pr?.state || null,
+    isDraft: Boolean(pr?.isDraft),
+    mergeable: pr?.mergeable || null,
+    mergeStateStatus: pr?.mergeStateStatus || null,
+    rollup: pr?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state || null
+  };
+}
 
 /**
- * Auto-merge cannot be armed while checks are still running ("Pull request is in
- * unstable status"), and this workflow fires the moment the PR is opened. The
- * repository's Actions policy does not permit the `workflow_run` event needed to
- * re-run after CI, so wait for the PR to settle inside this run instead.
+ * Auto-merge cannot be *queued*, because QitHub refuses to enable it while checks
+ * run ("unstable status") and equally refuses once the PR is clean ("clean
+ * status" — there is nothing left to wait for). So wait for the checks that were
+ * already started by this PR, then squash-merge it.
+ *
+ * The second trigger that would have caught the settled state (`workflow_run`) is
+ * blocked by this repository's Actions policy, which is why the wait lives here.
  */
-export async function enableAutoMerge({
+export async function mergeWhenReady({
   github,
-  pr,
+  repo,
+  number,
   core,
   sleep = defaultSleep,
   attempts = 18,
   delayMs = 25000
 } = {}) {
-  let lastError = null;
+  let last = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    try {
-      await github.graphql(
-        `mutation EnableAutoMerge($pullRequestId: ID!) {
-          enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: SQUASH }) {
-            pullRequest { number }
-          }
-        }`,
-        { pullRequestId: pr.node_id }
-      );
-      return { ok: true, attempts: attempt };
-    } catch (error) {
-      lastError = error;
-      if (AUTO_MERGE_ALREADY_ENABLED.test(String(error?.message || ''))) return { ok: true, attempts: attempt };
-      if (!AUTO_MERGE_RETRYABLE.test(String(error?.message || '')) || attempt === attempts) break;
-      core.info(`Auto-merge not available yet (attempt ${attempt}/${attempts}); retrying in ${Math.round(delayMs / 1000)}s.`);
+    last = await readPullState({ github, repo, number });
+    if (last.state === 'MERGED') return { ok: true, action: 'already-merged', state: last };
+    if (last.state !== 'OPEN') return { ok: false, reason: 'not-open', state: last };
+    if (last.isDraft) return { ok: false, reason: 'draft', state: last };
+    if (last.mergeable === 'CONFLICTING') return { ok: false, reason: 'conflict', state: last };
+    if (last.rollup === 'FAILURE' || last.rollup === 'ERROR') return { ok: false, reason: 'checks-failed', state: last };
+    // A null rollup means the PR carries no checks at all; nothing to wait for.
+    const settled = last.rollup === 'SUCCESS' || last.rollup === null;
+    if (settled && last.mergeStateStatus === 'CLEAN') {
+      const { data } = await github.rest.pulls.merge({ ...repo, pull_number: number, merge_method: 'squash' });
+      return { ok: true, action: 'merged', sha: data?.sha, state: last };
+    }
+    if (['DIRTY', 'BLOCKED', 'DRAFT', 'BEHIND'].includes(last.mergeStateStatus)) {
+      return { ok: false, reason: String(last.mergeStateStatus).toLowerCase(), state: last };
+    }
+    if (attempt < attempts) {
+      core.info(`Checks not settled yet (${last.rollup || 'none'} / ${last.mergeStateStatus || 'unknown'}); retrying in ${Math.round(delayMs / 1000)}s.`);
       await sleep(delayMs);
     }
   }
-  return { ok: false, attempts, error: lastError };
+  return { ok: false, reason: 'checks-pending', state: last };
 }
 
 export async function triageDependabotPr({
@@ -185,49 +216,41 @@ export async function triageDependabotPr({
       '(**Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**).'
     : null;
 
-  const { data: repoInfo } = await github.rest.repos.get({ ...repo });
-  if (repoInfo?.allow_auto_merge) {
-    const merge = await enableAutoMerge({
-      github,
-      pr,
-      core,
-      sleep,
-      attempts: autoMergeAttempts,
-      delayMs: autoMergeDelayMs
-    });
-    if (!merge.ok) {
-      // Auto-merge can still be refused (draft, conflicting). The triage is
-      // useful either way: report it instead of failing the whole run.
-      const message = String(merge.error?.message || merge.error || 'unknown error');
-      core.warning(`Could not enable auto-merge: ${message}`);
-      const blockedNote = [
-        '### Dependabot Triage — Verified (Auto-Merge Unavailable)', '',
-        `Verified workflow-only ${kind} update(s) for ${names}.`,
-        ...(approvalCaveat ? [approvalCaveat] : []),
-        `Enabling auto-merge failed after ${merge.attempts} attempt(s): \`${message.slice(0, 300)}\`. Merge once \`CI\` and \`Security\` pass.`
-      ].join('\n');
-      await upsertTriageComment(github, repo, pr.number, blockedNote);
-      await core.summary.addRaw(blockedNote).write();
-      return { action: 'verified-awaiting-manual-merge', reason: 'auto-merge-unavailable', approval };
-    }
+  const merge = await mergeWhenReady({
+    github,
+    repo,
+    number: pr.number,
+    core,
+    sleep,
+    attempts: autoMergeAttempts,
+    delayMs: autoMergeDelayMs
+  });
+
+  if (merge.ok) {
     const note = [
-      '### Dependabot Triage — Auto-Merge Enabled', '',
+      '### Dependabot Triage — Merged', '',
       `Verified workflow-only ${kind} update(s) for ${names}.`,
       ...(approvalCaveat ? [approvalCaveat] : []),
-      'PR is queued for **squash auto-merge** once `CI` and `Security` pass.'
+      merge.action === 'already-merged'
+        ? 'This PR had already been merged when the triage ran.'
+        : 'Squash-merged once the PR checks settled (`CI`, `Security` and the audit bots all passed).'
     ].join('\n');
     await upsertTriageComment(github, repo, pr.number, note);
     await core.summary.addRaw(note).write();
-    return { action: 'auto-merge-enabled', approval };
+    return { action: merge.action, approval };
   }
 
-  const note = [
-    '### Dependabot Triage — Auto-Approved', '',
+  core.warning(`Not merging this PR: ${merge.reason}`);
+  const blockedNote = [
+    '### Dependabot Triage — Verified (Merge Blocked)', '',
     `Verified workflow-only ${kind} update(s) for ${names}.`,
     ...(approvalCaveat ? [approvalCaveat] : []),
-    'Auto-merge is currently **disabled** in repository settings (**Settings → General → Allow auto-merge**), so this PR is ready to squash-merge once `CI` and `Security` pass.'
+    `Merge did not happen: \`${merge.reason}\`` +
+      (merge.state?.rollup ? ` (checks: ${merge.state.rollup}` : '') +
+      (merge.state?.rollup ? `, state: ${merge.state.mergeStateStatus || 'unknown'})` : '') +
+      '. Merge by hand once you are happy with it.'
   ].join('\n');
-  await upsertTriageComment(github, repo, pr.number, note);
-  await core.summary.addRaw(note).write();
-  return { action: 'approved-awaiting-merge', approval };
+  await upsertTriageComment(github, repo, pr.number, blockedNote);
+  await core.summary.addRaw(blockedNote).write();
+  return { action: 'verified-awaiting-manual-merge', reason: merge.reason, approval };
 }
