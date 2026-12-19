@@ -68,8 +68,8 @@ export async function enableAutoMerge({
   pr,
   core,
   sleep = defaultSleep,
-  attempts = 10,
-  delayMs = 20000
+  attempts = 18,
+  delayMs = 25000
 } = {}) {
   let lastError = null;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -100,8 +100,8 @@ export async function triageDependabotPr({
   core,
   metadata = {},
   sleep = defaultSleep,
-  autoMergeAttempts = 10,
-  autoMergeDelayMs = 20000
+  autoMergeAttempts = 18,
+  autoMergeDelayMs = 25000
 }) {
   const repo = context.repo;
   const pullNumber = context.payload.pull_request?.number;

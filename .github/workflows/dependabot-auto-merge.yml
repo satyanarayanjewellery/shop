@@ -30,8 +30,8 @@ jobs:
     # a second `workflow_run` trigger (blocked by this repository's Actions policy).
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # Long enough for the in-run wait on the PR's checks (10 attempts x 20s).
-    timeout-minutes: 8
+    # Long enough for the in-run wait on the PR's checks (18 attempts x 25s).
+    timeout-minutes: 12
     concurrency:
       group: dependabot-triage-${{ github.event.pull_request.number }}
       cancel-in-progress: false
