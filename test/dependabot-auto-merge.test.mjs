@@ -5,6 +5,7 @@ import {
   TRIAGE_MARKER,
   isDependabotPr,
   isAllowedWorkflowFilesOnly,
+  isApprovalForbiddenError,
   triageDependabotPr
 } from '../.github/scripts/dependabot-auto-merge.mjs';
 
@@ -14,7 +15,9 @@ function makeFixture({
   reviews = [],
   comments = [],
   allowAutoMerge = true,
-  repoId = 9
+  repoId = 9,
+  reviewError = null,
+  graphqlError = null
 } = {}) {
   const pull = {
     number: 88,
@@ -31,10 +34,12 @@ function makeFixture({
     updatedComments: [],
     graphql: [],
     summaries: [],
-    info: []
+    info: [],
+    warnings: []
   };
   const core = {
     info: (msg) => calls.info.push(msg),
+    warning: (msg) => calls.warnings.push(msg),
     summary: {
       addRaw: (text) => ({
         write: async () => {
@@ -50,6 +55,7 @@ function makeFixture({
       listReviews: () => {},
       createReview: async (params) => {
         calls.createdReviews.push(params);
+        if (reviewError) throw reviewError;
         return { data: {} };
       }
     },
@@ -80,6 +86,7 @@ function makeFixture({
   };
   const graphql = async (query, variables) => {
     calls.graphql.push({ query, variables });
+    if (graphqlError) throw graphqlError;
     return { enablePullRequestAutoMerge: { pullRequest: { number: pull.number } } };
   };
   const context = {
@@ -91,6 +98,7 @@ function makeFixture({
   };
   return {
     calls,
+    core,
     run: (metadata) => triageDependabotPr({ github: { rest, paginate, graphql }, context, core, metadata })
   };
 }
@@ -171,6 +179,45 @@ test('the triage workflow can write the PR comment it upserts', () => {
   // pull_request_target is privileged: it may only load default-branch code.
   assert.match(workflow, /ref:\s*\$\{\{\s*github\.sha\s*\}\}/);
   assert.doesNotMatch(workflow, /pull_request\.head\.(?:sha|ref)/);
+});
+
+test('a repository that forbids Actions approvals still gets auto-merge, with the caveat posted', async () => {
+  // This is the exact 422 GitHub returns when "Allow GitHub Actions to create and
+  // approve pull requests" is off; it aborted the whole triage before.
+  const forbidden = new Error('Unprocessable Entity: "GitHub Actions is not permitted to approve pull requests."');
+  forbidden.status = 422;
+  const fixture = makeFixture({ reviewError: forbidden });
+  const res = await fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'github/codeql-action' });
+  assert.equal(res.action, 'auto-merge-enabled');
+  assert.equal(res.approval, 'blocked-by-policy');
+  assert.equal(fixture.calls.graphql.length, 1, 'auto-merge must still be enabled');
+  assert.equal(fixture.calls.warnings.length, 1);
+  const body = fixture.calls.createdComments[0].body;
+  assert.match(body, /Auto-Merge Enabled/);
+  assert.match(body, /does not permit GitHub Actions to approve pull requests/);
+  assert.match(body, /Settings → Actions → General/);
+});
+
+test('an unexpected approval failure is not swallowed', async () => {
+  const fixture = makeFixture({ reviewError: new Error('Server Error') });
+  await assert.rejects(fixture.run({ updateType: 'version-update:semver-patch', dependencyNames: 'actions/checkout' }), /Server Error/);
+  assert.equal(fixture.calls.createdComments.length, 0);
+});
+
+test('a refused auto-merge request is reported instead of failing the run', async () => {
+  const fixture = makeFixture({ graphqlError: new Error('Pull request is in conflicting state') });
+  const res = await fixture.run({ updateType: 'version-update:semver-minor', dependencyNames: 'actions/setup-node' });
+  assert.equal(res.action, 'verified-awaiting-manual-merge');
+  assert.equal(res.reason, 'auto-merge-unavailable');
+  const body = fixture.calls.createdComments[0].body;
+  assert.match(body, /Verified \(Auto-Merge Unavailable\)/);
+  assert.match(body, /conflicting state/);
+});
+
+test('isApprovalForbiddenError only matches the policy rejection', () => {
+  assert.equal(isApprovalForbiddenError(new Error('Unprocessable Entity: "GitHub Actions is not permitted to approve pull requests."')), true);
+  assert.equal(isApprovalForbiddenError(new Error('Resource not accessible by integration')), false);
+  assert.equal(isApprovalForbiddenError(null), false);
 });
 
 test('dependabot.yml and workflow files follow advanced security configuration', () => {

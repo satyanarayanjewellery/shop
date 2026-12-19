@@ -8,6 +8,13 @@ const SAFE_AUTO_UPDATE_TYPES = new Set([
 ]);
 const ALLOWED_PATH_RE = /^\.github\/(?:workflows|actions)\/.+\.ya?ml$/;
 
+// Repositories that leave "Allow GitHub Actions to create and approve pull
+// requests" off reject the approval review with a 422. That is a policy, not a
+// bug: the triage still has to enable auto-merge and say what happened.
+export function isApprovalForbiddenError(error) {
+  return /not permitted to approve pull requests/i.test(String(error?.message || error || ''));
+}
+
 export function isDependabotPr(pr, repoId) {
   return Boolean(
     pr &&
@@ -105,42 +112,72 @@ export async function triageDependabotPr({ github, context, core, metadata = {} 
   const alreadyApproved = reviews.some(
     (review) => review.user?.login === 'github-actions[bot]' && review.state === 'APPROVED' && review.commit_id === pr.head.sha
   );
+  let approval = alreadyApproved ? 'already-approved' : 'approved';
   if (!alreadyApproved) {
-    await github.rest.pulls.createReview({
-      ...repo,
-      pull_number: pr.number,
-      commit_id: pr.head.sha,
-      event: 'APPROVE',
-      body: `Auto-approved non-major GitHub Actions update (${updateType}) restricted to workflow/action files.`
-    });
+    try {
+      await github.rest.pulls.createReview({
+        ...repo,
+        pull_number: pr.number,
+        commit_id: pr.head.sha,
+        event: 'APPROVE',
+        body: `Auto-approved non-major GitHub Actions update (${updateType}) restricted to workflow/action files.`
+      });
+    } catch (error) {
+      if (!isApprovalForbiddenError(error)) throw error;
+      approval = 'blocked-by-policy';
+      core.warning('GitHub Actions is not permitted to approve pull requests in this repository; continuing without an approving review.');
+    }
   }
+
+  const kind = updateType === 'version-update:semver-patch' ? 'patch' : 'minor';
+  const approvalCaveat = approval === 'blocked-by-policy'
+    ? 'Auto-approval was skipped: this repository does not permit GitHub Actions to approve pull requests ' +
+      '(**Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**).'
+    : null;
 
   const { data: repoInfo } = await github.rest.repos.get({ ...repo });
   if (repoInfo?.allow_auto_merge) {
-    await github.graphql(
-      `mutation EnableAutoMerge($pullRequestId: ID!) {
-        enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: SQUASH }) {
-          pullRequest { number }
-        }
-      }`,
-      { pullRequestId: pr.node_id }
-    );
+    try {
+      await github.graphql(
+        `mutation EnableAutoMerge($pullRequestId: ID!) {
+          enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: SQUASH }) {
+            pullRequest { number }
+          }
+        }`,
+        { pullRequestId: pr.node_id }
+      );
+    } catch (error) {
+      // Auto-merge can be refused (draft, conflicting, or already queued). The
+      // triage is still useful: report it instead of failing the whole run.
+      core.warning(`Could not enable auto-merge: ${error?.message || error}`);
+      const blockedNote = [
+        '### Dependabot Triage — Verified (Auto-Merge Unavailable)', '',
+        `Verified workflow-only ${kind} update(s) for ${names}.`,
+        ...(approvalCaveat ? [approvalCaveat] : []),
+        `Enabling auto-merge failed: \`${String(error?.message || error).slice(0, 300)}\`. Merge once \`CI\` and \`Security\` pass.`
+      ].join('\n');
+      await upsertTriageComment(github, repo, pr.number, blockedNote);
+      await core.summary.addRaw(blockedNote).write();
+      return { action: 'verified-awaiting-manual-merge', reason: 'auto-merge-unavailable', approval };
+    }
     const note = [
       '### Dependabot Triage — Auto-Merge Enabled', '',
-      `Verified workflow-only ${updateType === 'version-update:semver-patch' ? 'patch' : 'minor'} update(s) for ${names}.`,
-      'PR is approved and queued for **squash auto-merge** once `CI` and `Security` pass.'
+      `Verified workflow-only ${kind} update(s) for ${names}.`,
+      ...(approvalCaveat ? [approvalCaveat] : []),
+      'PR is queued for **squash auto-merge** once `CI` and `Security` pass.'
     ].join('\n');
     await upsertTriageComment(github, repo, pr.number, note);
     await core.summary.addRaw(note).write();
-    return { action: 'auto-merge-enabled' };
+    return { action: 'auto-merge-enabled', approval };
   }
 
   const note = [
     '### Dependabot Triage — Auto-Approved', '',
-    `Verified workflow-only ${updateType === 'version-update:semver-patch' ? 'patch' : 'minor'} update(s) for ${names}.`,
-    'Auto-merge is currently **disabled** in repository settings (**Settings → General → Allow auto-merge**), so this PR is approved and ready to squash-merge once `CI` and `Security` pass.'
+    `Verified workflow-only ${kind} update(s) for ${names}.`,
+    ...(approvalCaveat ? [approvalCaveat] : []),
+    'Auto-merge is currently **disabled** in repository settings (**Settings → General → Allow auto-merge**), so this PR is ready to squash-merge once `CI` and `Security` pass.'
   ].join('\n');
   await upsertTriageComment(github, repo, pr.number, note);
   await core.summary.addRaw(note).write();
-  return { action: 'approved-awaiting-merge' };
+  return { action: 'approved-awaiting-merge', approval };
 }
