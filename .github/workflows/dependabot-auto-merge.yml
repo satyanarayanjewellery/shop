@@ -20,6 +20,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # The triage report is upserted as a PR comment through the Issues API,
+      # matching pr-labeler.yml and app-check-bot.yml.
+      issues: write
     steps:
       # Only sparse-checkout trusted default-branch script; never check out PR code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

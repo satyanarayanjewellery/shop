@@ -28,6 +28,9 @@ jobs:
       - name: Run Site & Asset Audit Bot
         env:
           REQUIRE_BROWSER: '1'
+          # Authenticates the pinned-tooling lookup: runner IPs share the anonymous
+          # 60-request hourly quota, which turns the check into a silent non-check.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # Chrome must inherit a valid session bus; /dev/null is not a D-Bus
         # address and can leave startup waiting on desktop-service discovery.
         run: dbus-run-session -- node .github/scripts/site-audit-bot.mjs

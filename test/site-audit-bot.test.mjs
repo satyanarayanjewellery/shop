@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url';
 import {
   auditRepoAssets,
   extractGitleaksVersion,
+  extractZapImageDigest,
   checkPinnedBinaryUpdates,
+  checkPinnedImageDigest,
+  checkPinnedTooling,
+  summarizePinnedTooling,
   startShopStaticServer,
   runSiteAudit,
   launchAuditChrome,
@@ -151,6 +155,7 @@ test('extractGitleaksVersion and checkPinnedBinaryUpdates compare against upstre
     fetchImpl: async () => ({ ok: true, json: async () => ({ tag_name: 'v8.30.1' }) })
   });
   assert.equal(upToDate.upToDate, true);
+  assert.equal(upToDate.verified, true);
   assert.equal(upToDate.status, 'up-to-date');
 
   const outdated = await checkPinnedBinaryUpdates({
@@ -160,6 +165,94 @@ test('extractGitleaksVersion and checkPinnedBinaryUpdates compare against upstre
   assert.equal(outdated.upToDate, false);
   assert.equal(outdated.latest, 'v9.0.0');
   assert.equal(outdated.status, 'update-available');
+});
+
+test('an unverifiable pin is never reported as up to date', async () => {
+  // A rate-limited anonymous API call on a hosted runner used to look exactly
+  // like a current pin; it must now read as unverified instead.
+  const rateLimited = await checkPinnedBinaryUpdates({ rootDir: ROOT, fetchImpl: async () => ({ ok: false, status: 403 }) });
+  assert.equal(rateLimited.verified, false);
+  assert.equal(rateLimited.upToDate, null);
+  assert.equal(rateLimited.status, 'http-403');
+
+  const unparseable = await checkPinnedBinaryUpdates({ rootDir: ROOT, fetchImpl: async () => ({ ok: true, json: async () => ({}) }) });
+  assert.equal(unparseable.verified, false);
+  assert.equal(unparseable.upToDate, null);
+  assert.equal(unparseable.status, 'unknown');
+
+  const offline = await checkPinnedBinaryUpdates({ rootDir: ROOT, fetchImpl: async () => { throw new Error('ENETUNREACH'); } });
+  assert.equal(offline.verified, false);
+  assert.equal(offline.upToDate, null);
+  assert.equal(offline.status, 'unreachable');
+
+  const lines = summarizePinnedTooling({ results: [rateLimited], stale: [], unverified: [rateLimited] }).join('\n');
+  assert.match(lines, /Not verified \(`http-403`\)/);
+  assert.doesNotMatch(lines, /Up to date/);
+});
+
+test('checkPinnedBinaryUpdates sends the workflow token so the lookup is not rate limited', async () => {
+  const seen = [];
+  const fetchImpl = async (url, options = {}) => {
+    seen.push(options.headers);
+    return { ok: true, json: async () => ({ tag_name: 'v8.30.1' }) };
+  };
+  await checkPinnedBinaryUpdates({ rootDir: ROOT, fetchImpl, token: 'ghs_test_token' });
+  await checkPinnedBinaryUpdates({ rootDir: ROOT, fetchImpl, token: '' });
+  assert.equal(seen[0].Authorization, 'Bearer ghs_test_token');
+  assert.equal(seen[1].Authorization, undefined, 'no Authorization header without a token');
+});
+
+test('extractZapImageDigest and checkPinnedImageDigest follow the ZAP image digest', async () => {
+  const pinned = 'sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c';
+  assert.equal(
+    extractZapImageDigest(`docker run --rm ghcr.io/zaproxy/zaproxy:stable@${pinned} zap-baseline.py -t https://example.test/`),
+    pinned
+  );
+  assert.equal(extractZapImageDigest('docker run --rm ghcr.io/zaproxy/zaproxy:stable zap-baseline.py'), null);
+  assert.equal(extractZapImageDigest('uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'), null);
+
+  const makeFetch = (digest) => async (url) => (url.includes('ghcr.io/token')
+    ? { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) }
+    : { ok: true, headers: new Map([['docker-content-digest', digest]]) });
+
+  const current = await checkPinnedImageDigest({ rootDir: ROOT, fetchImpl: makeFetch(pinned) });
+  assert.equal(current.verified, true);
+  assert.equal(current.upToDate, true);
+  assert.equal(current.latest, pinned);
+
+  const moved = await checkPinnedImageDigest({ rootDir: ROOT, fetchImpl: makeFetch(`sha256:${'a'.repeat(64)}`) });
+  assert.equal(moved.verified, true);
+  assert.equal(moved.upToDate, false);
+  assert.equal(moved.status, 'update-available');
+
+  const denied = await checkPinnedImageDigest({ rootDir: ROOT, fetchImpl: async () => ({ ok: false, status: 403 }) });
+  assert.equal(denied.verified, false);
+  assert.equal(denied.upToDate, null);
+  assert.equal(denied.status, 'http-403');
+
+  const noDigestHeader = await checkPinnedImageDigest({
+    rootDir: ROOT,
+    fetchImpl: async (url) => (url.includes('ghcr.io/token')
+      ? { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) }
+      : { ok: true, headers: new Map() })
+  });
+  assert.equal(noDigestHeader.verified, false);
+  assert.equal(noDigestHeader.status, 'no-digest');
+});
+
+test('checkPinnedTooling separates stale pins from unverifiable lookups', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('api.github.com')) return { ok: true, json: async () => ({ tag_name: 'v8.31.0' }) };
+    if (url.includes('ghcr.io/token')) return { ok: true, json: async () => ({ token: 't' }) };
+    return { ok: true, headers: new Map([['docker-content-digest', `sha256:${'b'.repeat(64)}`]]) };
+  };
+  const tooling = await checkPinnedTooling({ rootDir: ROOT, fetchImpl, token: 'x' });
+  assert.equal(tooling.results.length, 2);
+  assert.deepEqual(tooling.stale.map((item) => item.tool), ['gitleaks', 'ghcr.io/zaproxy/zaproxy:stable']);
+  assert.equal(tooling.unverified.length, 0);
+  const lines = summarizePinnedTooling(tooling).join('\n');
+  assert.match(lines, /Pinned tooling \(not covered by Dependabot\)/);
+  assert.match(lines, /`gitleaks` \| `v8\.30\.1` \| `v8\.31\.0` \| 🔧 Update available/);
 });
 
 test('startShopStaticServer serves Customer & Admin PWAs and blocks path traversal', async () => {
@@ -215,14 +308,23 @@ test('a failed surface still renders as a failure', () => {
 });
 
 test('runSiteAudit renders clean Markdown summary', async () => {
+  const zapDigest = 'sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c';
   const res = await runSiteAudit({
     rootDir: ROOT,
     enableBrowser: false,
-    fetchImpl: async () => ({ ok: true, json: async () => ({ tag_name: 'v8.30.1' }) })
+    githubToken: 'ghs_test',
+    fetchImpl: async (url) => {
+      if (url.includes('api.github.com')) return { ok: true, json: async () => ({ tag_name: 'v8.30.1' }) };
+      if (url.includes('ghcr.io/token')) return { ok: true, json: async () => ({ token: 'anonymous-pull-token' }) };
+      return { ok: true, headers: new Map([['docker-content-digest', zapDigest]]) };
+    }
   });
   assert.equal(res.ok, true);
   assert.match(res.summaryMarkdown, /Local Asset & Link Integrity.*Passed/);
-  assert.match(res.summaryMarkdown, /Pinned Tooling Check.*gitleaks/);
+  assert.match(res.summaryMarkdown, /Pinned tooling \(not covered by Dependabot\)/);
+  assert.match(res.summaryMarkdown, /`gitleaks` \| `v8\.30\.1` \| `v8\.30\.1` \| ✅ Up to date/);
+  assert.match(res.summaryMarkdown, /`ghcr\.io\/zaproxy\/zaproxy:stable` \| `sha256:d0fa/);
+  assert.equal(res.tooling.unverified.length, 0);
 });
 
 

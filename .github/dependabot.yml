@@ -1,5 +1,8 @@
 # Keeps the GitHub Actions used by CI, Security, and Bot workflows patched.
 # The app itself is zero-dependency, so there is no npm supply chain to audit.
+# Two pins are invisible to Dependabot because they are inline in security.yml
+# (the gitleaks release tarball and the ZAP image digest); the Site & Asset
+# Audit Bot verifies those against upstream every Monday and flags stale ones.
 version: 2
 updates:
   - package-ecosystem: github-actions
