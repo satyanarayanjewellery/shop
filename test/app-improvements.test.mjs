@@ -1750,3 +1750,12 @@ test('the gold room is the default room, and the cream room is one tap away', as
   assert.match(html, /id="customer-theme-toggle"[^>]*aria-pressed="true"/);
   assert.match(html, /<span class="theme-toggle-label">Light<\/span>/);
 });
+
+test('saved jewellery can be shared as WhatsApp links without exposing drafts', async () => {
+  const html = await loadHtml();
+  assert.match(html, /id="btn-share-saved"[^>]*Share saved/);
+  assert.match(html, /productAdmin\.publishedItems\.filter\(\(item\) => productAdmin\.savedIds\.has\(item\.id\)\)/);
+  assert.match(html, /https:\/\/wa\.me\/\?text=\$\{encodeURIComponent\(message\)\}/);
+  assert.match(html, /encodeURIComponent\(sku\)/);
+  assert.match(html, /addEventListener\('click', shareSavedProducts\)/);
+});
