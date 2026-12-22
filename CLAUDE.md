@@ -19,7 +19,7 @@ Zero-build PWA shop for Satyanarayan Jewellers, Cuttack. Two isolated apps, no b
 | `sw.js` / `admin/sw.js` | ~200 each | Service workers, isolated scopes & cache namespaces | Every new shipped asset must be added to `SHELL` precache or Site Audit Bot fails. |
 | `catalog/statutory-rates.json` | — | Import duty, GST, Cuttack retail spread (data-driven pricing) | Prefer data edit over code change for rate policy. |
 | `catalog/products.json` | — | Published catalogue (`"sample": true` = demo) | Keep `sample` field when replacing samples. |
-| `scripts/bump-version.mjs` | 310 | Version bumper + verifier | Run `npm run version:bump`, never hand-edit versions. |
+| `scripts/bump-version.mjs` | 340 | Version bumper + verifier | Run `npm run version:bump`, never hand-edit versions. |
 | `scripts/check-syntax.mjs` | 37 | Compiles (never executes) all shipped scripts | Run via `npm run check:syntax`. |
 | `test/*.test.mjs` | 17 files | **The real spec.** 220+ tests pin pricing math, colours, versions, SW, security, bots | Read the relevant test file *before* changing behaviour. |
 
@@ -50,7 +50,7 @@ Claude Code fails on this repo for predictable reasons. Avoid them:
 ```bash
 npm run version:bump   # shipped change only — see rule 2
 npm test               # full suite (pricing, PWAs, security, bots, versions)
-npm run check          # version sync + syntax + full suite (what CI runs)
+npm run check          # version sync + bump gate + syntax + full suite (what CI runs)
 git diff               # review — no unrelated rewrites, no secrets
 ```
 

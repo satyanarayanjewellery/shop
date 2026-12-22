@@ -317,13 +317,17 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const oldRun = { conclusion: 'success', created_at: new Date(Date.UTC(2025, 11, 20)).toISOString() };
     const ciRuns = [
-      { conclusion: 'success', created_at: new Date(now.getTime() - 86400000).toISOString() },
-      { conclusion: 'failure', created_at: new Date(now.getTime() - 172800000).toISOString() },
+      { conclusion: 'success', event: 'push', head_branch: 'main', created_at: new Date(now.getTime() - 86400000).toISOString() },
+      { conclusion: 'failure', event: 'pull_request', head_branch: 'feature', created_at: new Date(now.getTime() - 172800000).toISOString() },
+      // A fork's PR branch can be called main too; it is still a pull request.
+      { conclusion: 'timed_out', event: 'pull_request', head_branch: 'main', created_at: new Date(now.getTime() - 172800000).toISOString() },
+      { conclusion: 'cancelled', event: 'pull_request', head_branch: 'feature', created_at: new Date(now.getTime() - 172800000).toISOString() },
+      { conclusion: null, event: 'pull_request', head_branch: 'feature', created_at: new Date(now.getTime() - 60000).toISOString() },
       { conclusion: 'success', created_at: new Date(now.getTime() - 7 * 86400000 - 1000).toISOString() },
       oldRun
     ];
     const secRuns = [ { conclusion: 'success', created_at: new Date(now.getTime() - 43200000).toISOString() } ];
-    const auditRuns = [ { conclusion: 'success', created_at: new Date(now.getTime() - 21600000).toISOString() } ];
+    const auditRuns = [ { conclusion: 'failure', event: 'schedule', head_branch: 'main', created_at: new Date(now.getTime() - 21600000).toISOString() } ];
     const prs = [ { number: 11, created_at: new Date(now.getTime() - 10 * 86400000).toISOString() },
       { number: 12, created_at: new Date(now.getTime() - 2 * 86400000).toISOString() } ];
 
@@ -371,9 +375,11 @@ test('runDigest: counts passes/failures, lists PRs by number-only, snapshots hea
     const [summary] = output.summaries;
     assert.match(summary, /Weekly Digest/);
     assert.match(summary, new RegExp(`Week of ${weekAgo} → ${now.toISOString().slice(0, 10)}`));
-    assert.ok(summary.includes('| CI | 2 | 1 | 1 |'), 'CI stats row');
-    assert.ok(summary.includes('| Security | 1 | 1 | 0 |'), 'Security stats row');
-    assert.ok(summary.includes('| Site audit | 1 | 1 | 0 |'), 'Site audit stats row');
+    // Failures say whether main or a PR broke, and every run lands in a column so rows add up.
+    assert.ok(summary.includes('| Workflow | Runs | Passed | Failed on main | Failed on PRs | Other |'), 'stats header');
+    assert.ok(summary.includes('| CI | 5 | 1 | 0 | 2 | 2 |'), 'CI stats row');
+    assert.ok(summary.includes('| Security | 1 | 1 | 0 | 0 | 0 |'), 'Security stats row');
+    assert.ok(summary.includes('| Site audit | 1 | 0 | 1 | 0 | 0 |'), 'Site audit stats row');
     // PRs listed by number only — titles never leaked.
     assert.match(summary, /#11 \(10d old\)/);
     assert.match(summary, /#12 \(2d old\)/);

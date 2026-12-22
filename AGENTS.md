@@ -50,7 +50,9 @@ What `npm run version:bump` (`scripts/bump-version.mjs`) updates in lockstep:
 - **Admin Desk PWA (`admin/index.html`, `admin/app.js`) & Inline Admin Suite (`index.html`)**: updates `ADMIN_APP_VERSION` and all `[data-admin-version]` badges to the Beta version (`v1.0.X Beta`).
 - **Service Workers (`sw.js`, `admin/sw.js`)**: increments both `sj-price-desk-vN` and `sj-admin-desk-vN` cache versions by `+1` so installed PWAs refresh cleanly.
 
-CI (`node scripts/bump-version.mjs --check-updated origin/main` and `npm test`) strictly verifies both version synchronization and the `+1` increment against `main`.
+The bump counts from `origin/main`, not from your branch: running it again in the same PR changes nothing, and running it on a branch that overshot brings it back to `+1`.
+
+CI (`node scripts/bump-version.mjs --check-updated origin/main` and `npm test`) strictly verifies both version synchronization and the `+1` increment against `main`. `npm run check` runs the same gate locally, uncommitted edits included, so run it before you push.
 
 Changes that never reach the shipped PWAs are exempt from the bump: `.github/`, `.gitignore`, `.gitleaks.toml`, `LICENSE`, top-level `*.md`, `docs/`, and `catalog/`-only edits. Dependabot PRs therefore pass CI without a version change.
 

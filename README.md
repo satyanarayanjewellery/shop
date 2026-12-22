@@ -135,7 +135,7 @@ Node.js ≥ 22 is required for the test suite and scripts only.
 
 ```bash
 npm test              # full test suite (pricing math, PWAs, security, bots, versions)
-npm run check         # version sync + syntax + full suite (what CI runs)
+npm run check         # version sync + bump gate + syntax + full suite (what CI runs)
 npm run test:security # security & session regression suites only
 ```
 
