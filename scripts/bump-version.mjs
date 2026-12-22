@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
+const DEFAULT_BASE_REF = 'origin/main';
 
 /**
  * Increments the trailing integer segment of a dotted version string by +1.
@@ -28,6 +29,25 @@ function parseSwCacheNumber(swSource, prefix, fileLabel) {
     throw new Error(`Could not find CACHE constant with prefix "${prefix}" in ${fileLabel}`);
   }
   return Number(match[1]);
+}
+
+function refExists(rootDir, ref) {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: rootDir, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The gate and the bumper both read the base here, so they cannot disagree on what "+1" means.
+function readVersionsAt(rootDir, ref) {
+  const show = (file) => execFileSync('git', ['show', `${ref}:${file}`], { cwd: rootDir, encoding: 'utf8' });
+  return {
+    version: JSON.parse(show('package.json')).version,
+    customerSwCache: parseSwCacheNumber(show('sw.js'), 'sj-price-desk-v', `${ref}:sw.js`),
+    adminSwCache: parseSwCacheNumber(show('admin/sw.js'), 'sj-admin-desk-v', `${ref}:admin/sw.js`)
+  };
 }
 
 /**
@@ -111,9 +131,10 @@ export function verifyRepoVersions(rootDir = DEFAULT_ROOT) {
 
 /**
  * Applies a target X.Y.Z version across package.json, Customer views (vX.Y.Z),
- * and Admin views (vX.Y.Z Beta), optionally incrementing Service Worker cache numbers by +1.
+ * and Admin views (vX.Y.Z Beta), optionally moving Service Worker cache numbers to
+ * swCaches, or by +1 when none are given.
  */
-export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bumpServiceWorkers = true } = {}) {
+export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bumpServiceWorkers = true, swCaches = {} } = {}) {
   const cleanVersion = String(targetVersion || '').trim().replace(/^v/i, '').replace(/\s+Beta$/i, '');
   if (!/^\d+\.\d+\.\d+$/.test(cleanVersion)) {
     throw new Error(`Invalid target version "${targetVersion}". Expected X.Y.Z.`);
@@ -155,7 +176,7 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
   if (bumpServiceWorkers) {
     const customerSwPath = path.join(rootDir, 'sw.js');
     const customerSw = fs.readFileSync(customerSwPath, 'utf8');
-    const nextCustomerCache = parseSwCacheNumber(customerSw, 'sj-price-desk-v', 'sw.js') + 1;
+    const nextCustomerCache = swCaches.customer ?? parseSwCacheNumber(customerSw, 'sj-price-desk-v', 'sw.js') + 1;
     fs.writeFileSync(
       customerSwPath,
       customerSw.replace(/const CACHE = 'sj-price-desk-v\d+';/, `const CACHE = 'sj-price-desk-v${nextCustomerCache}';`),
@@ -164,7 +185,7 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
 
     const adminSwPath = path.join(rootDir, 'admin', 'sw.js');
     const adminSw = fs.readFileSync(adminSwPath, 'utf8');
-    const nextAdminCache = parseSwCacheNumber(adminSw, 'sj-admin-desk-v', 'admin/sw.js') + 1;
+    const nextAdminCache = swCaches.admin ?? parseSwCacheNumber(adminSw, 'sj-admin-desk-v', 'admin/sw.js') + 1;
     fs.writeFileSync(
       adminSwPath,
       adminSw.replace(/const CACHE = 'sj-admin-desk-v\d+';/, `const CACHE = 'sj-admin-desk-v${nextAdminCache}';`),
@@ -180,12 +201,22 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
 }
 
 /**
- * Increments the current repo version by +1 at the end across all files.
+ * Moves the repo to exactly baseRef +1 across all files, however often it runs.
+ * Counting from the branch's own version overshoots on a second run, and the gate
+ * below accepts nothing but base +1. Without baseRef (no remote, single-branch
+ * clone) the branch's own version is all there is to count from.
  */
-export function bumpRepoVersion(rootDir = DEFAULT_ROOT, options = {}) {
-  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
-  const nextVersion = incrementTrailingVersion(pkg.version);
-  return applyVersionToRepo(rootDir, nextVersion, options);
+export function bumpRepoVersion(rootDir = DEFAULT_ROOT, { baseRef = DEFAULT_BASE_REF, ...options } = {}) {
+  if (!refExists(rootDir, baseRef)) {
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+    return applyVersionToRepo(rootDir, incrementTrailingVersion(pkg.version), options);
+  }
+  const base = readVersionsAt(rootDir, baseRef);
+  const applied = applyVersionToRepo(rootDir, incrementTrailingVersion(base.version), {
+    ...options,
+    swCaches: { customer: base.customerSwCache + 1, admin: base.adminSwCache + 1 }
+  });
+  return { ...applied, countedFrom: `${baseRef} v${base.version}` };
 }
 
 /**
@@ -207,11 +238,12 @@ export function isNonShippingFile(file) {
 
 /**
  * Verifies that an update branch incremented the version's last number by +1 relative to baseRef.
+ * Uncommitted edits to tracked files count, so the answer is the same before and after the commit.
  */
-export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = 'origin/main') {
+export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = DEFAULT_BASE_REF) {
   const current = verifyRepoVersions(rootDir);
 
-  const diffOut = execFileSync('git', ['diff', '--name-only', `${baseRef}...HEAD`], {
+  const diffOut = execFileSync('git', ['diff', '--name-only', '--merge-base', baseRef], {
     cwd: rootDir,
     encoding: 'utf8'
   }).trim();
@@ -225,54 +257,46 @@ export function checkUpdatedAgainstBase(rootDir = DEFAULT_ROOT, baseRef = 'origi
     };
   }
 
-  const basePkgRaw = execFileSync('git', ['show', `${baseRef}:package.json`], {
-    cwd: rootDir,
-    encoding: 'utf8'
-  });
-  const basePkg = JSON.parse(basePkgRaw);
-  const expectedVersion = incrementTrailingVersion(basePkg.version);
+  const base = readVersionsAt(rootDir, baseRef);
+  const expectedVersion = incrementTrailingVersion(base.version);
 
   if (current.version !== expectedVersion) {
     const collisionHint =
-      current.version === basePkg.version
+      current.version === base.version
         ? ` This branch is still on v${current.version}: it either never bumped, or another PR already merged ` +
           `the same bump into ${baseRef}. Merge ${baseRef} into this branch, then run "npm run version:bump" again ` +
           `to land v${expectedVersion}.`
-        : ' Run "npm run version:bump".';
+        : ` Run "git fetch origin", then "npm run version:bump": it counts from ${baseRef}, so it lands on ` +
+          `v${expectedVersion} even if this branch was bumped more than once.`;
     throw new Error(
-      `When updating, version must add 1 at the end: ${baseRef} is v${basePkg.version}, ` +
+      `When updating, version must add 1 at the end: ${baseRef} is v${base.version}, ` +
       `expected v${expectedVersion} (Customer) / v${expectedVersion} Beta (Admin), ` +
       `but found v${current.version}.${collisionHint}`
     );
   }
 
-  const baseCustomerSw = execFileSync('git', ['show', `${baseRef}:sw.js`], { cwd: rootDir, encoding: 'utf8' });
-  const baseAdminSw = execFileSync('git', ['show', `${baseRef}:admin/sw.js`], { cwd: rootDir, encoding: 'utf8' });
-  const baseCustomerCache = parseSwCacheNumber(baseCustomerSw, 'sj-price-desk-v', `${baseRef}:sw.js`);
-  const baseAdminCache = parseSwCacheNumber(baseAdminSw, 'sj-admin-desk-v', `${baseRef}:admin/sw.js`);
-
-  if (current.customerSwCache <= baseCustomerCache) {
+  if (current.customerSwCache <= base.customerSwCache) {
     const hint =
-      current.customerSwCache === baseCustomerCache
+      current.customerSwCache === base.customerSwCache
         ? ` Another merged PR likely already used this cache number; merge ${baseRef} and run "npm run version:bump".`
         : ' Run "npm run version:bump".';
     throw new Error(
-      `Customer Service Worker CACHE (sj-price-desk-v${current.customerSwCache}) must increment above ${baseRef} (v${baseCustomerCache}).${hint}`
+      `Customer Service Worker CACHE (sj-price-desk-v${current.customerSwCache}) must increment above ${baseRef} (v${base.customerSwCache}).${hint}`
     );
   }
-  if (current.adminSwCache <= baseAdminCache) {
+  if (current.adminSwCache <= base.adminSwCache) {
     const hint =
-      current.adminSwCache === baseAdminCache
+      current.adminSwCache === base.adminSwCache
         ? ` Another merged PR likely already used this cache number; merge ${baseRef} and run "npm run version:bump".`
         : ' Run "npm run version:bump".';
     throw new Error(
-      `Admin Service Worker CACHE (sj-admin-desk-v${current.adminSwCache}) must increment above ${baseRef} (v${baseAdminCache}).${hint}`
+      `Admin Service Worker CACHE (sj-admin-desk-v${current.adminSwCache}) must increment above ${baseRef} (v${base.adminSwCache}).${hint}`
     );
   }
 
   return {
     skipped: false,
-    baseVersion: basePkg.version,
+    baseVersion: base.version,
     current
   };
 }
@@ -286,7 +310,13 @@ if (isDirectExecution) {
       console.log(`Verified versions in sync: Customer ${res.normalLabel} | Admin ${res.betaLabel} (SW: v${res.customerSwCache} / admin v${res.adminSwCache})`);
     } else if (args.includes('--check-updated')) {
       const idx = args.indexOf('--check-updated');
-      const baseRef = args[idx + 1] || 'origin/main';
+      const baseRef = args[idx + 1] || DEFAULT_BASE_REF;
+      // CI names its base, so there a missing ref is an error. The local "npm run check"
+      // names none and has to keep working in a copy that has no remote.
+      if (!args[idx + 1] && !refExists(DEFAULT_ROOT, baseRef)) {
+        console.log(`Version gate skipped: ${baseRef} is not available in this copy. CI still enforces it.`);
+        process.exit(0);
+      }
       const res = checkUpdatedAgainstBase(DEFAULT_ROOT, baseRef);
       if (res.skipped) {
         console.log(`Version check passed (${res.reason}): ${res.current.normalLabel}`);
@@ -299,7 +329,7 @@ if (isDirectExecution) {
     } else {
       const res = bumpRepoVersion(DEFAULT_ROOT);
       console.log(
-        `Bumped version (+1): v${res.previousVersion} -> ${res.normalLabel} | Admin: ${res.betaLabel} ` +
+        `Bumped version (+1 over ${res.countedFrom || 'this branch'}): v${res.previousVersion} -> ${res.normalLabel} | Admin: ${res.betaLabel} ` +
         `(SW: sj-price-desk-v${res.customerSwCache}, sj-admin-desk-v${res.adminSwCache})`
       );
     }

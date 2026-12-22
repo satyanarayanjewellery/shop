@@ -1,6 +1,6 @@
 {
   "name": "satyanarayan-jewellers-price-desk",
-  "version": "1.0.81",
+  "version": "1.0.82",
   "private": true,
   "description": "Zero-build live gold & silver bullion price desk PWA for Satyanarayan Jewellers, Cuttack.",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "npm run version:verify && npm run check:syntax && npm test",
+    "check": "npm run version:verify && node scripts/bump-version.mjs --check-updated && npm run check:syntax && npm test",
     "check:syntax": "node scripts/check-syntax.mjs",
     "test:security": "node --test test/security-and-bugs.test.mjs test/session-baseline.test.mjs test/service-worker-security.test.mjs",
     "version:bump": "node scripts/bump-version.mjs",

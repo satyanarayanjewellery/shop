@@ -8,7 +8,7 @@ const plans = {
       ciStep('Verify version sync across Customer and Admin apps', 'Version sync',
         'Run `npm run version:verify` to locate the version label that differs between the two apps.'),
       ciStep('Enforce +1 trailing version bump on pull requests', 'PR version increment',
-        'Fetch the base branch and run `node scripts/bump-version.mjs --check-updated origin/main` (substitute the actual base). Follow the reported version or cache mismatch; do not bump twice.'),
+        'Merge `origin/main` into the branch, then run `npm run version:bump`. It lands exactly one version above `origin/main` however often it runs. `npm run check` confirms the result before you push.'),
       ciStep('Validate app syntax', 'PWA script and JSON syntax',
         'Run `npm run check:syntax` with Node 22. Fix the first reported file and location before investigating runtime behaviour.'),
       ciStep('Run test suite', 'App regression tests',
@@ -473,10 +473,13 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
   for (const workflow of ['ci.yml', 'security.yml', 'site-audit-bot.yml']) {
     const runs = await github.paginate(github.rest.actions.listWorkflowRuns, { ...repo, workflow_id: workflow, created: `>=${cutoff}`, per_page: 100 });
     const recent = runs.filter((item) => item.created_at >= cutoff && item.created_at <= now.toISOString());
+    const passed = recent.filter((item) => item.conclusion === 'success').length;
+    const failed = recent.filter((item) => needsAttention(item.conclusion));
+    // Only main is live. A fork's PR branch can be called main too, so check the event as well.
+    const failedOnMain = failed.filter((item) => item.event !== 'pull_request' && item.head_branch === 'main').length;
     stats[workflow] = {
-      total: recent.length,
-      passed: recent.filter((item) => item.conclusion === 'success').length,
-      failed: recent.filter((item) => needsAttention(item.conclusion)).length
+      total: recent.length, passed, failedOnMain, failedOnPrs: failed.length - failedOnMain,
+      other: recent.length - passed - failed.length
     };
   }
   let version = 'unknown';
@@ -494,14 +497,17 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
   const healthDown = health.filter((item) => !item.ok && !item.restricted);
   const healthRestricted = health.filter((item) => !item.ok && item.restricted);
   const healthLadders = ladderSummaries(health);
+  const statsRow = (label, { total, passed, failedOnMain, failedOnPrs, other }) =>
+    `| ${label} | ${total} | ${passed} | ${failedOnMain} | ${failedOnPrs} | ${other} |`;
   const lines = [
     '## App Check Bot · Weekly Digest', '',
     `Week of ${weekAgo} → ${now.toISOString().slice(0, 10)} · Version ${version}`, '',
     '### CI, Security & site audit (last 7 days)', '',
-    '| Workflow | Runs | Passed | Failed |', '| --- | --- | --- | --- |',
-    `| CI | ${stats['ci.yml'].total} | ${stats['ci.yml'].passed} | ${stats['ci.yml'].failed} |`,
-    `| Security | ${stats['security.yml'].total} | ${stats['security.yml'].passed} | ${stats['security.yml'].failed} |`,
-    `| Site audit | ${stats['site-audit-bot.yml'].total} | ${stats['site-audit-bot.yml'].passed} | ${stats['site-audit-bot.yml'].failed} |`, '',
+    '| Workflow | Runs | Passed | Failed on main | Failed on PRs | Other |', '| --- | --- | --- | --- | --- | --- |',
+    statsRow('CI', stats['ci.yml']),
+    statsRow('Security', stats['security.yml']),
+    statsRow('Site audit', stats['site-audit-bot.yml']), '',
+    'Only failures on `main` concern the live site; pull requests are checked before they merge. Other = cancelled, skipped or still running.', '',
     '### Open pull requests', '',
     prs.length ? prs.map((pr) => `- #${pr.number} (${ageDays(pr)}d old)`).join('\n') : 'None open.', '',
     stale.length ? `⚠️ Stale (>7 days): ${stale.map((pr) => `#${pr.number}`).join(', ')}` : 'No stale PRs.', '',

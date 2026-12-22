@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import {
   incrementTrailingVersion,
   verifyRepoVersions,
+  applyVersionToRepo,
   bumpRepoVersion,
   checkUpdatedAgainstBase
 } from '../scripts/bump-version.mjs';
@@ -701,5 +702,91 @@ test('18. Statutory draft validator keeps quoted board spread in note synchroniz
   assert.match(adminHtml, /id="st-silver-note"[^>]*maxlength="280"/);
 });
 
+// A throwaway repo holding the versioned files, with its base commit published as origin/main.
+function versionRepo(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sj-version-base-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const rel of ['package.json', 'index.html', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js', 'scripts/bump-version.mjs']) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), path.join(dir, rel));
+  }
+  const commit = (message) => { git('add', '-A'); git('commit', '-m', message); };
+  const publishMain = () => git('update-ref', 'refs/remotes/origin/main', 'main');
+  git('init', '-b', 'main');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  commit('base');
+  publishMain();
+  git('checkout', '-b', 'update-branch');
+  return { dir, git, commit, publishMain };
+}
 
+test('19. Version bumper counts from origin/main: re-running stays at +1 and an overshot branch is brought back', (t) => {
+  const { dir, git, commit, publishMain } = versionRepo(t);
+  const base = verifyRepoVersions(dir);
+  const assertLanded = (label, steps = 1) => {
+    let version = base.version;
+    for (let i = 0; i < steps; i += 1) version = incrementTrailingVersion(version);
+    const now = verifyRepoVersions(dir);
+    assert.deepEqual(
+      { version: now.version, customerSwCache: now.customerSwCache, adminSwCache: now.adminSwCache },
+      { version, customerSwCache: base.customerSwCache + steps, adminSwCache: base.adminSwCache + steps }, label);
+    assert.equal(checkUpdatedAgainstBase(dir).skipped, false, `${label}: the CI gate must accept it`);
+  };
 
+  fs.appendFileSync(path.join(dir, 'admin/app.js'), '\n// app change\n');
+  commit('app change');
+  bumpRepoVersion(dir);
+  commit('bump');
+  assertLanded('first bump');
+  bumpRepoVersion(dir);
+  assertLanded('bumped again in the same PR');
+
+  // A branch already two ahead: the gate rejects it, and the command it recommends must fix it.
+  applyVersionToRepo(dir, incrementTrailingVersion(verifyRepoVersions(dir).version));
+  commit('overshoot');
+  assert.throws(() => checkUpdatedAgainstBase(dir), /must add 1 at the end.*npm run version:bump/);
+  bumpRepoVersion(dir);
+  commit('follow the gate');
+  assertLanded('overshot branch');
+
+  // Another PR lands the same number first: merge main, bump again, land on the next one.
+  git('checkout', 'main');
+  bumpRepoVersion(dir);
+  commit('another PR');
+  publishMain();
+  git('checkout', 'update-branch');
+  git('merge', 'main');
+  assert.throws(() => checkUpdatedAgainstBase(dir), /still on/);
+  bumpRepoVersion(dir);
+  assertLanded('main moved', 2);
+});
+
+test('20. npm run check covers every CI step, so a missing version bump shows up before the push', (t) => {
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+  const steps = [...ci.matchAll(/^\s+run: (.+)$/gm)].map((m) => m[1].replace(' "origin/$BASE_BRANCH"', ''));
+  assert.ok(steps.length >= 4, 'CI steps found');
+  for (const step of steps) assert.ok(scripts.check.includes(step), `npm run check must also run: ${step}`);
+
+  const { dir, git } = versionRepo(t);
+  const cli = (...args) => spawnSync(process.execPath, ['scripts/bump-version.mjs', ...args], { cwd: dir, encoding: 'utf8' });
+  assert.equal(cli('--check-updated').status, 0, 'an untouched branch needs no bump');
+
+  fs.appendFileSync(path.join(dir, 'admin/app.js'), '\n// not committed yet\n');
+  const missing = cli('--check-updated');
+  assert.equal(missing.status, 1, 'uncommitted edits count');
+  assert.match(missing.stderr, /must add 1 at the end/);
+
+  assert.equal(cli().status, 0);
+  assert.equal(cli().status, 0);
+  assert.equal(cli('--check-updated').status, 0, 'the bump command satisfies the gate, run once or twice');
+
+  // A copy without the remote can still run the local checks; CI names its base, so there it must fail.
+  git('update-ref', '-d', 'refs/remotes/origin/main');
+  const local = cli('--check-updated');
+  assert.equal(local.status, 0);
+  assert.match(local.stdout, /skipped/i);
+  assert.equal(cli('--check-updated', 'origin/main').status, 1);
+});

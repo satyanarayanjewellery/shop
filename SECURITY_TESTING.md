@@ -40,14 +40,14 @@ For line-by-line review **in addition to** these reports, you can request a GitH
 ## Running checks locally
 
 ```bash
-npm run check              # version sync, syntax for both apps, and all tests
+npm run check              # version sync, +1 bump gate, syntax for both apps, and all tests
 npm run check:syntax       # classic JS, service workers, JSON-LD, manifests and catalog JSON; no execution
 npm test                   # all Node regression tests, including bot tests with mocked APIs
 npm run test:security      # just the app security, session and service-worker suites
 npm run version:verify     # check customer/admin version labels
 ```
 
-To reproduce the PR-only bump gate, fetch the base branch and run `node scripts/bump-version.mjs --check-updated origin/main` (replace `main` if needed). See [AGENTS.md](AGENTS.md) before bumping versions. If gitleaks is installed, `gitleaks detect --source . --no-banner --redact` runs the history check locally.
+`npm run check` measures the bump gate against your local `origin/main`, so fetch first. To run only the gate, use `node scripts/bump-version.mjs --check-updated origin/main` (replace `main` if needed). See [AGENTS.md](AGENTS.md) before bumping versions. If gitleaks is installed, `gitleaks detect --source . --no-banner --redact` runs the history check locally.
 
 ## Admin token hygiene
 
