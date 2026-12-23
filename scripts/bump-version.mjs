@@ -211,12 +211,17 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
   // test/android-fdroid.test.mjs pins the real repo's wrapper to package.json.
   let androidCode = null;
   const androidBuildPath = path.join(rootDir, 'android', 'app', 'build.gradle');
-  if (fs.existsSync(androidBuildPath)) {
+  let androidBuild = null;
+  try {
+    androidBuild = fs.readFileSync(androidBuildPath, 'utf8');
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  if (androidBuild !== null) {
     androidCode = androidVersionCode(cleanVersion);
-    const androidBuild = fs.readFileSync(androidBuildPath, 'utf8')
+    fs.writeFileSync(androidBuildPath, androidBuild
       .replace(/versionCode\s+\d+/, `versionCode ${androidCode}`)
-      .replace(/versionName\s+"[^"]*"/, `versionName "${cleanVersion}"`);
-    fs.writeFileSync(androidBuildPath, androidBuild, 'utf8');
+      .replace(/versionName\s+"[^"]*"/, `versionName "${cleanVersion}"`), 'utf8');
   }
 
   const verified = verifyRepoVersions(rootDir);
