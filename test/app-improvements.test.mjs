@@ -850,13 +850,15 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   assert.ok(html.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
 });
 
-test('INR rate cards show matching USD and INR spot prices per troy ounce for gold and silver', async () => {
+test('India rates show a standalone USD/INR and metal spot panel above Gold and Silver', async () => {
   const html = await loadHtml();
-  for (const id of ['gold-intl-oz-inr', 'gold-intl-oz-usd', 'silver-intl-oz-inr', 'silver-intl-oz-usd']) {
-    assert.ok(html.includes(`id="${id}"`), `missing troy-ounce display: ${id}`);
-  }
-  assert.match(html, /gold-intl-oz-usd['\"\)]?[^\n]*fmtUSD\(p\.spotGold\)/);
-  assert.match(html, /silver-intl-oz-usd['\"\)]?[^\n]*fmtUSD\(p\.spotSilver\)/);
+  const panel = html.indexOf('id="inr-board-usd-inr"');
+  const goldCard = html.indexOf('<!-- GOLD CARD -->', panel);
+  assert.ok(panel >= 0 && goldCard > panel, 'global USD panel must appear above the India metal cards');
+  for (const id of ['inr-board-gold-usd', 'inr-board-silver-usd']) assert.ok(html.includes(`id="${id}"`), `missing global spot display: ${id}`);
+  assert.match(html, /inr-board-gold-usd['\"\)]?[^\n]*fmtUSD\(p\.spotGold\)/);
+  assert.match(html, /inr-board-silver-usd['\"\)]?[^\n]*fmtUSD\(p\.spotSilver\)/);
+  assert.match(html, /inr-board-usd-inr['\"\)]?[^\n]*fmtINR\(p\.usdInr, 2\)/);
 });
 
 test('News refresh is throttled, cache-invalidated, and paints one stable batch', async () => {
