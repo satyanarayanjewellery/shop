@@ -5434,14 +5434,19 @@
     // CANDLESTICK CHART — real exchange OHLC, display only
     // =========================================================================
     // The stored history has one price per year, so it cannot form candles. These come from
-    // public XAU/XAG perpetual futures. They never feed the rate board and are labelled as
-    // futures in US$, because converting old candles at today's USD/INR would misstate them.
+    // public XAU/XAG perpetual futures, blended over bundled daily (from 2000) and hourly
+    // gold (from 2004) history on the longer bars. They never feed the rate board and are
+    // labelled as futures in US$, because converting old candles at today's USD/INR would
+    // misstate them.
     const CANDLE_LIB_SRC = 'https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js';
     const CANDLE_LIB_INTEGRITY = 'sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX';
     const CANDLE_HISTORY = 300; // most candles OKX returns in one request
-    const CANDLE_HISTORY_TARGET = 10000; // paged history kept per bar/metal (exchanges return what they have)
-    const CANDLE_HISTORY_PAGES = 120; // safety cap on paging requests during one first load
+    const CANDLE_HISTORY_TARGET = 60000; // paged history kept per bar/metal (exchanges return what they have)
+    const CANDLE_HISTORY_PAGES = 400; // safety cap on paging requests during one first load
+    const CANDLE_PAGE_WAVE = 8; // older pages fetched in parallel waves (timestamps predicted from the first page)
+    const CANDLE_OVERLAP_TARGET = 2000; // live candles fetched when bundled history covers the older segment
     const CANDLE_HISTORY_FILE = 'data/chart-history-2000.json'; // bundled daily COMEX OHLC from 2000, blended under live candles on 1d/1w/1M
+    const CANDLE_HOURLY_FILE = 'data/chart-history-hourly.json'; // bundled hourly spot gold from 2004 (t = whole hours), blended on gold 1h..12h
     const CANDLE_LIVE_MS = 5000;
     const CANDLE_RETRY_MS = 30000;
     const IST_SHIFT_SECONDS = 19800; // the library draws UTC, so shift intraday candles to IST
@@ -5478,7 +5483,7 @@
     ];
     const candleState = {
       metal: 'gold', bar: '5m', cache: new Map(), nextTry: new Map(), inFlight: new Set(),
-      timerId: null, lib: null, libFailedAt: 0, chart: null, series: null, volSeries: null, drawn: '', version: '', lastTime: 0, isDark: null, bars: [], hover: null, bundled: null
+      timerId: null, lib: null, libFailedAt: 0, chart: null, series: null, volSeries: null, drawn: '', version: '', lastTime: 0, isDark: null, bars: [], hover: null, bundled: null, bundledHourly: null
     };
 
     function isCandleOnScreen() {
@@ -5548,19 +5553,36 @@
 
     // Loaded once per session. A missing or unreachable file leaves the live history untouched.
     async function loadBundledCandles(metal, barKey) {
-      if (!candleState.bundled) {
-        candleState.bundled = (async () => {
-          try {
-            const { json } = await fetchWithTimeout(CANDLE_HISTORY_FILE, 8000);
-            return {
-              gold: parseBundledRows(json && json.gold && json.gold.rows),
-              silver: parseBundledRows(json && json.silver && json.silver.rows)
-            };
-          } catch { return { gold: [], silver: [] }; }
-        })();
+      const bar = CANDLE_BARS[barKey];
+      if (bar.ms >= 86400000) {
+        if (!candleState.bundled) {
+          candleState.bundled = (async () => {
+            try {
+              const { json } = await fetchWithTimeout(CANDLE_HISTORY_FILE, 8000);
+              return {
+                gold: parseBundledRows(json && json.gold && json.gold.rows),
+                silver: parseBundledRows(json && json.silver && json.silver.rows)
+              };
+            } catch { return { gold: [], silver: [] }; }
+          })();
+        }
+        const bundled = await candleState.bundled;
+        return aggregateBundled(bundled[metal] || [], barKey);
       }
-      const bundled = await candleState.bundled;
-      return aggregateBundled(bundled[metal] || [], barKey);
+      if (bar.ms >= 3600000 && bar.ms < 86400000) {
+        if (!candleState.bundledHourly) {
+          candleState.bundledHourly = (async () => {
+            try {
+              const { json } = await fetchWithTimeout(CANDLE_HOURLY_FILE, 15000);
+              const hourly = (rows) => parseBundledRows((Array.isArray(rows) ? rows : []).map((r) => (Array.isArray(r) ? [r[0] * 3600000, r[1], r[2], r[3], r[4], r[5]] : r)));
+              return { gold: hourly(json && json.gold && json.gold.rows), silver: [] };
+            } catch { return { gold: [], silver: [] }; }
+          })();
+        }
+        const hourly = (await candleState.bundledHourly)[metal] || [];
+        return barKey === '1h' ? hourly : mergeCandles(hourly, bar.ms);
+      }
+      return [];
     }
 
     // Live exchange candles win any timestamp they share with the bundled history.
@@ -5568,7 +5590,7 @@
       if (!bundled.length) return raw;
       const byTime = new Map(bundled.map((k) => [k.t, k]));
       for (const k of raw) byTime.set(k.t, k);
-      return [...byTime.values()].sort((a, b) => a.t - b.t).slice(-CANDLE_HISTORY_TARGET);
+      return [...byTime.values()].sort((a, b) => a.t - b.t);
     }
 
     async function fetchCandles(provider, metal, bar, limit, before = null) {
@@ -5576,39 +5598,49 @@
       return parseCandles(provider.rows(json));
     }
 
-    // First load pages BACKWARDS (OKX `after` / Bybit `end`) until about
-    // CANDLE_HISTORY_TARGET candles are collected or the exchange runs out of older
-    // history. Pages are deduped by timestamp and never mixed across exchanges;
-    // a failing later page keeps whatever history was already collected.
-    async function fetchCandleHistory(provider, metal, bar) {
+    // First load pages BACKWARDS (OKX `after` / Bybit `end`) until the target is met or
+    // the exchange runs out of older history. After the first page, older page
+    // timestamps are predicted from the candle spacing and fetched in parallel waves;
+    // pages are deduped by timestamp and never mixed across exchanges, and a failing
+    // later page keeps whatever history was already collected.
+    async function fetchCandleHistory(provider, metal, bar, target = CANDLE_HISTORY_TARGET) {
       const sym = metal === 'silver' ? 'XAG' : 'XAU';
-      const byTime = new Map();
-      let before = null;
-      for (let page = 0; page < CANDLE_HISTORY_PAGES; page++) {
-        let parsed;
-        try {
-          const { json } = await fetchWithTimeout(provider.url(sym, bar, provider.pageLimit || CANDLE_HISTORY, before), 6000);
-          const rows = provider.rows(json);
-          if (!rows) break;
-          parsed = parseCandlePage(rows);
-        } catch {
-          if (byTime.size >= 2) break;
-          throw new Error('candle history unavailable');
+      const pageSize = provider.pageLimit || CANDLE_HISTORY;
+      const spacing = bar.merge ? bar.merge / 2 : bar.ms;
+      const fetchPage = async (before) => {
+        const { json } = await fetchWithTimeout(provider.url(sym, bar, pageSize, before), 6000);
+        const rows = provider.rows(json);
+        return rows ? parseCandlePage(rows) : null;
+      };
+      let first;
+      try {
+        first = await fetchPage(null);
+      } catch {
+        throw new Error('candle history unavailable');
+      }
+      if (!first || !first.length) throw new Error('no usable candles');
+      const byTime = new Map(first.map((k) => [k.t, k]));
+      const oldest = first[0].t;
+      let pages = 1;
+      while (byTime.size < target && pages < CANDLE_HISTORY_PAGES) {
+        const wave = [];
+        for (let i = 0; i < CANDLE_PAGE_WAVE && pages + wave.length < CANDLE_HISTORY_PAGES; i++) {
+          wave.push(oldest - i * pageSize * spacing);
         }
-        if (!parsed.length) break;
-        let oldest = Infinity;
+        const results = await Promise.allSettled(wave.map((before) => fetchPage(before)));
         let added = 0;
-        for (const k of parsed) {
-          if (k.t < oldest) oldest = k.t;
-          if (!byTime.has(k.t)) { byTime.set(k.t, k); added++; }
+        for (const r of results) {
+          if (r.status !== 'fulfilled' || !r.value) continue;
+          for (const k of r.value) {
+            if (!byTime.has(k.t)) { byTime.set(k.t, k); added++; }
+          }
         }
-        if (!added || (before !== null && oldest >= before)) break;
-        before = oldest;
-        if (byTime.size >= CANDLE_HISTORY_TARGET) break;
+        pages += wave.length;
+        if (!added) break;
       }
       const all = [...byTime.values()].sort((a, b) => a.t - b.t);
       if (all.length < 2) throw new Error('no usable candles');
-      return all.slice(-CANDLE_HISTORY_TARGET);
+      return all.slice(-target);
     }
 
     // Full history once, then only the newest few candles. Exchanges are never mixed in one chart.
@@ -5632,10 +5664,11 @@
             }
           }
           const load = raw ? saved.load : Date.now();
-          let history = raw || await fetchCandleHistory(provider, metal, bar);
+          let history = raw;
           let historyFrom = raw ? saved.historyFrom : 0;
-          if (!raw && bar.ms >= 86400000) {
-            const bundled = await loadBundledCandles(metal, barKey);
+          if (!raw) {
+            const bundled = bar.ms >= 3600000 ? await loadBundledCandles(metal, barKey) : [];
+            history = await fetchCandleHistory(provider, metal, bar, bundled.length ? CANDLE_OVERLAP_TARGET : CANDLE_HISTORY_TARGET);
             if (bundled.length) {
               historyFrom = new Date(bundled[0].t).getUTCFullYear();
               history = prependBundledHistory(history, bundled);
