@@ -229,7 +229,7 @@ test('price alerts: a saved price never alerts before that metal has a live quot
 test('price alerts: notifications go through the service worker, with a page fallback', async () => {
   const alerts = [{ id: 'n', metal: 'gold916', condition: 'below', target: 14000 }];
   const viaWorker = [];
-  const registration = { active: {}, showNotification: async (title, options) => { viaWorker.push(options); } };
+  const registration = { active: {}, showNotification: async (title, options) => { viaWorker.push({ title, ...options }); } };
   for (const [options, worker, page] of [
     [{ registration }, 1, 0], [{}, 0, 1], [{ registration, permission: 'denied' }, 0, 0]
   ]) {
@@ -239,6 +239,31 @@ test('price alerts: notifications go through the service worker, with a page fal
     h.paint({ gold916Gram: 13900 });
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual([viaWorker.length, h.shown.length, h.toasts.length], [worker, page, 1]);
-    if (worker) assert.equal(viaWorker[0].tag, 'price-alert-n');
+    if (worker) {
+      const { title, body, tag, badge } = viaWorker[0];
+      assert.deepEqual([title, body, tag], ['Gold 22K is now ₹13900/g', 'Your target was ₹14000', 'price-alert-gold916']);
+      assert.ok((await read('sw.js')).includes(`'${badge}'`), 'the badge must be available offline');
+    }
   }
+});
+
+test('price alerts: several alerts for one metal share one message; other metals keep their own', async () => {
+  const sent = [];
+  const h = await alertHarness({ registration: { active: {}, showNotification: async (title, options) => { sent.push([title, options.body, options.tag]); } } });
+  h.savePriceAlerts([
+    { id: 'a', metal: 'gold916', condition: 'below', target: 11761 },
+    { id: 'b', metal: 'gold916', condition: 'below', target: 11762 },
+    { id: 'c', metal: 'gold916', condition: 'below', target: 11760 },
+    { id: 'd', metal: 'silver999', condition: 'below', target: 147.5 }
+  ]);
+  h.paint({ gold916Gram: 11760.5, silver999Gram: 150 });
+  h.paint({ gold916Gram: 11759, silver999Gram: 150 });
+  h.paint({ gold916Gram: 11759, silver999Gram: 147 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(sent, [
+    ['Gold 22K is now ₹11760.5/g', '2 of your price alerts were reached', 'price-alert-gold916'],
+    ['Gold 22K is now ₹11759/g', '3 of your price alerts were reached', 'price-alert-gold916'],
+    ['Silver 999 is now ₹147/g', 'Your target was ₹147.5', 'price-alert-silver999']
+  ]);
+  assert.equal(h.toasts.length, 3);
 });
