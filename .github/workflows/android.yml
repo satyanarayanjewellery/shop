@@ -45,7 +45,10 @@ jobs:
 
       - name: Install Gradle 8.9
         run: |
-          curl -fsSL -o /tmp/gradle.zip https://github.com/gradle/gradle/releases/download/v8.9.0/gradle-8.9-bin.zip
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          expected="$(awk '{print $1}' <(curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256))"
+          actual="$(sha256sum /tmp/gradle.zip | awk '{print $1}')"
+          test "$actual" = "$expected"
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
           /tmp/gradle-8.9/bin/gradle --version
