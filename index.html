@@ -2459,6 +2459,7 @@
     const ADMIN_APP_VERSION = 'v1.0.96 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
+    const GOLD_18K_FACTOR = 18 / 24; // 18K is exactly 18 of 24 parts: 75%
     // -------------------------------------------------------------------------
     // STATUTORY LANDING COSTS — the single source of truth for every ₹ price.
     // Gold & silver bullion: 15% effective import duty (10% BCD + 5% AIDC,
@@ -3134,13 +3135,13 @@
       const gold999ExGst = Math.round(gold24ExGstRaw);
       const gold995ExGst = Math.round(gold24ExGstRaw * (995 / 999));
       const gold916ExGst = Math.round(gold24ExGstRaw * GOLD_22K_FACTOR);
-      const gold18ExGst = Math.round(gold24ExGstRaw * (750 / 999));
+      const gold18ExGst = Math.round(gold24ExGstRaw * GOLD_18K_FACTOR);
 
       const gold24 = Math.round(gold24GstRaw);
       const gold999 = gold24;
       const gold995 = Math.round(gold24GstRaw * (995 / 999));
       const gold916 = Math.round(gold24GstRaw * GOLD_22K_FACTOR);
-      const gold18 = Math.round(gold24GstRaw * (750 / 999));
+      const gold18 = Math.round(gold24GstRaw * GOLD_18K_FACTOR);
 
       const silverMCXRaw = silverPerGramLanded * 1000 * SILVER_MCX_PREMIUM;
       const silverMCXGstRaw = silverMCXRaw * silverGst;
@@ -3164,11 +3165,11 @@
         gold999Gram: gold24GstRaw / 10,
         gold995Gram: (gold24GstRaw * (995 / 999)) / 10,
         gold916Gram: (gold24GstRaw * GOLD_22K_FACTOR) / 10,
-        gold18Gram: (gold24GstRaw * (750 / 999)) / 10,
+        gold18Gram: (gold24GstRaw * GOLD_18K_FACTOR) / 10,
         gold999ExGstGram: gold24ExGstRaw / 10,
         gold995ExGstGram: (gold24ExGstRaw * (995 / 999)) / 10,
         gold916ExGstGram: (gold24ExGstRaw * GOLD_22K_FACTOR) / 10,
-        gold18ExGstGram: (gold24ExGstRaw * (750 / 999)) / 10,
+        gold18ExGstGram: (gold24ExGstRaw * GOLD_18K_FACTOR) / 10,
         silver999, silver925, silver750, silverMCX, silverMCXGst,
         silver999ExGst, silver925ExGst, silver750ExGst,
         silver999Gram: silver999GstRaw / 1000,
@@ -4811,8 +4812,8 @@
         setText(getEl('gold-intl-995-10g'), '10g: ' + fmtINR(Math.round(goldIntl1gInr * 10 * (995 / 999))));
         setText(gIntl916, fmtINR(goldIntl1gInr * GOLD_22K_FACTOR, 2));
         setText(getEl('gold-intl-916-10g'), '10g: ' + fmtINR(Math.round(goldIntl1gInr * 10 * GOLD_22K_FACTOR)));
-        setText(gIntl750, fmtINR(goldIntl1gInr * (750 / 999), 2));
-        setText(getEl('gold-intl-750-10g'), '10g: ' + fmtINR(Math.round(goldIntl1gInr * 10 * (750 / 999))));
+        setText(gIntl750, fmtINR(goldIntl1gInr * GOLD_18K_FACTOR, 2));
+        setText(getEl('gold-intl-750-10g'), '10g: ' + fmtINR(Math.round(goldIntl1gInr * 10 * GOLD_18K_FACTOR)));
 
         const silverIntlOzInr = p.spotSilver * p.usdInr;
         const silverIntl1gInr = silverIntlOzInr / TROY_OZ_TO_GRAMS;
@@ -4865,8 +4866,8 @@
         setText(getEl('gold-usd-995-oz'), 'oz: ' + fmtUSD(gPrice * (995 / 999)));
         setText(gUsd916G, fmtUSD((gPrice * GOLD_22K_FACTOR) / TROY_OZ_TO_GRAMS));
         setText(getEl('gold-usd-916-oz'), 'oz: ' + fmtUSD(gPrice * GOLD_22K_FACTOR));
-        setText(gUsd750G, fmtUSD((gPrice * (750 / 999)) / TROY_OZ_TO_GRAMS));
-        setText(getEl('gold-usd-750-oz'), 'oz: ' + fmtUSD(gPrice * (750 / 999)));
+        setText(gUsd750G, fmtUSD((gPrice * GOLD_18K_FACTOR) / TROY_OZ_TO_GRAMS));
+        setText(getEl('gold-usd-750-oz'), 'oz: ' + fmtUSD(gPrice * GOLD_18K_FACTOR));
 
         const silverMain = getEl('silver-main-price');
         const silverSec = getEl('silver-secondary-price');
