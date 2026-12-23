@@ -8,9 +8,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      # Every day at 5:30 AM and 5:30 PM IST. `interval: daily` skips weekends.
+      # Every Monday at 5:30 AM and 5:30 PM IST.
       interval: cron
-      cronjob: '30 5,17 * * *'
+      cronjob: '30 5,17 * * 1'
       timezone: Asia/Kolkata
     # Wait 7 days after a release is published before proposing an update
     # so yanked or newly compromised releases are skipped automatically.
