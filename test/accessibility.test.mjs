@@ -205,7 +205,7 @@ test('toasts are announced through a live region', async () => {
 test('tool tabs control real panels and keep exactly one in the tab order', async () => {
   const html = await read('index.html');
   const tabs = [...html.matchAll(/<button data-tool-tab="([^"]+)"[^>]*>/g)];
-  assert.equal(tabs.length, 5, 'five bullion tool tabs');
+  assert.equal(tabs.length, 6, 'six bullion tool tabs (calculator, old gold, old silver, mintu, visit, share)');
   for (const [tag, key] of tabs) {
     assert.match(tag, new RegExp(`aria-controls="panel-${key}"`), `${key} tab must control panel-${key}`);
     const panel = html.match(new RegExp(`<div id="panel-${key}"[^>]*>`));
