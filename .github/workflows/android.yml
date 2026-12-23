@@ -4,6 +4,8 @@ name: Android (F-Droid)
 # F-Droid runs (`gradle :app:assembleRelease`, see android/fdroid/*.yml).
 # The release APK is unsigned by design: F-Droid signs its own builds, and a
 # signing key must never be committed to this public repository.
+# A debug APK (signed with the throwaway debug key) is also built so the shop
+# can download and install a test copy on a phone; never ship it to customers.
 
 on:
   workflow_dispatch:
@@ -68,10 +70,26 @@ jobs:
           ls -lh app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-release-unsigned.apk sj-price-desk-unsigned.apk
 
+      - name: Build debug APK (installable test build)
+        working-directory: android
+        run: |
+          gradle :app:assembleDebug --no-daemon
+          ls -lh app/build/outputs/apk/debug/
+          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' ../package.json | head -n 1)
+          cp app/build/outputs/apk/debug/app-debug.apk "../sj-price-desk-${VERSION}-debug.apk"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sj-price-desk-android
           path: android/sj-price-desk-unsigned.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload debug APK artifact (installable)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sj-price-desk-debug
+          path: sj-price-desk-*-debug.apk
           if-no-files-found: error
           retention-days: 90
