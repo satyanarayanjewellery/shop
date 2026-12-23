@@ -9,7 +9,7 @@ const end = html.indexOf('    function renderChart() {', start);
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-function desk(respond) {
+function desk(respond, bundled) {
   assert.ok(start > 0 && end > start);
   const nodes = new Map();
   const urls = [];
@@ -39,7 +39,14 @@ function desk(respond) {
     fmtTime: () => '3:05 pm',
     setTimeout: () => 1,
     clearTimeout() {},
-    fetchWithTimeout: async (url) => { urls.push(url); return { json: respond(url) }; }
+    fetchWithTimeout: async (url) => {
+      urls.push(url);
+      if (String(url).includes('chart-history')) {
+        if (bundled === 'throw') throw new Error('bundled history unavailable');
+        return { json: bundled === undefined ? bundledFixture() : bundled };
+      }
+      return { json: respond(url) };
+    }
   });
   vm.runInContext(`${html.slice(start, end)}
     var renderChart = renderCandleChart;
@@ -56,6 +63,20 @@ const ROWS = [
   [String(T - M5), '3606.3', '3606.4', '3601.5', '3603.5', '1']
 ];
 const okx = (rows) => ({ code: '0', data: rows });
+const D = (y, m, d) => Date.UTC(y, m - 1, d);
+const BUNDLED_ROWS = [
+  [D(2019, 12, 30), 100, 110, 90, 105, 10],
+  [D(2019, 12, 31), 105, 112, 95, 100, 10],
+  [D(2020, 1, 1), 100, 101, 99, 100.5, 10],
+  [D(2020, 1, 2), 100.5, 103, 100, 102, 10],
+  [D(2020, 1, 6), 102, 104, 101, 103, 10]
+];
+const bundledFixture = () => ({ gold: { rows: BUNDLED_ROWS }, silver: { rows: [] } });
+const DAILY_ROWS = [ // newest first, as exchanges send them; overlaps the bundled Jan 1-2 candles
+  [String(D(2020, 1, 3)), '102', '105', '101', '104', '7'],
+  [String(D(2020, 1, 2)), '200', '210', '190', '205', '7'],
+  [String(D(2020, 1, 1)), '100', '101', '99', '100.5', '7']
+];
 
 test('the chart offers 1m, 3m, 5m, 10m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w and 1M for gold and silver', () => {
   const buttons = [...html.matchAll(/data-candle-bar="([^"]+)"/g)].map((m) => m[1]);
@@ -173,6 +194,83 @@ test('candles fall back to Bybit, and an outage never shows invented prices', as
   d.context.renderChart();
   await flush();
   assert.match(d.text('chart-caption'), /^Not live, last updated 3:05 pm/);
+});
+
+test('1d bars blend bundled daily history beneath the live candles', async () => {
+  const d = desk(() => okx(DAILY_ROWS));
+  d.context.candleState.bar = '1d';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('gold:1d').raw);
+  assert.deepEqual(raw.map((k) => k.t), [D(2019, 12, 30), D(2019, 12, 31), D(2020, 1, 1), D(2020, 1, 2), D(2020, 1, 3), D(2020, 1, 6)]);
+  assert.equal(raw.find((k) => k.t === D(2020, 1, 2)).o, 200, 'the live exchange candle wins any overlapping day');
+  assert.equal(d.calls.setData[0][0].time, D(2019, 12, 30) / 1000, 'bundled candles reach the chart');
+  assert.match(d.text('chart-caption'), /incl\. history from 2019/, 'the caption discloses the bundled history');
+  assert.equal(d.urls.filter((u) => String(u).includes('chart-history')).length, 1, 'the bundled file is fetched once per session');
+});
+
+test('1w bars aggregate bundled daily candles into Monday buckets', async () => {
+  const weekly = [
+    [String(D(2020, 1, 13)), '310', '315', '305', '312', '9'],
+    [String(D(2020, 1, 6)), '300', '310', '290', '305', '9']
+  ];
+  const d = desk((url) => okx(String(url).includes('1Wutc') ? weekly : DAILY_ROWS));
+  d.context.candleState.bar = '1w';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('gold:1w').raw);
+  assert.deepEqual(raw, [
+    { t: D(2019, 12, 30), o: 100, h: 112, l: 90, c: 102, v: 40 },
+    { t: D(2020, 1, 6), o: 300, h: 310, l: 290, c: 305, v: 9 },
+    { t: D(2020, 1, 13), o: 310, h: 315, l: 305, c: 312, v: 9 }
+  ]);
+});
+
+test('1M bars aggregate bundled daily candles into calendar months', async () => {
+  const monthly = [
+    [String(D(2020, 3, 1)), '410', '415', '405', '412', '9'],
+    [String(D(2020, 2, 1)), '400', '410', '390', '405', '9']
+  ];
+  const d = desk((url) => okx(String(url).includes('1Mutc') ? monthly : DAILY_ROWS));
+  d.context.candleState.bar = '1M';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('gold:1M').raw);
+  assert.deepEqual(raw, [
+    { t: D(2019, 12, 1), o: 100, h: 112, l: 90, c: 100, v: 20 },
+    { t: D(2020, 1, 1), o: 100, h: 104, l: 99, c: 103, v: 30 },
+    { t: D(2020, 2, 1), o: 400, h: 410, l: 390, c: 405, v: 9 },
+    { t: D(2020, 3, 1), o: 410, h: 415, l: 405, c: 412, v: 9 }
+  ]);
+});
+
+test('a missing bundled file never breaks the live chart', async () => {
+  const d = desk(() => okx(DAILY_ROWS), 'throw');
+  d.context.candleState.bar = '1d';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('gold:1d').raw);
+  assert.deepEqual(raw.map((k) => k.t), [D(2020, 1, 1), D(2020, 1, 2), D(2020, 1, 3)], 'only the live candles are shown');
+  assert.equal(d.calls.setData.length, 1);
+  assert.doesNotMatch(d.text('chart-caption'), /incl\. history/);
+});
+
+test('the bundled dataset really covers 2000 onwards for both metals and is precached', () => {
+  const data = JSON.parse(readFileSync(new URL('../data/chart-history-2000.json', import.meta.url), 'utf8'));
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /'\.\/data\/chart-history-2000\.json'/, 'the dataset must be in the service-worker shell');
+  assert.match(html, /const CANDLE_HISTORY_FILE = 'data\/chart-history-2000\.json';/);
+  for (const metal of ['gold', 'silver']) {
+    const rows = data[metal].rows;
+    assert.ok(rows.length > 6000, `${metal}: bundled history must hold 6,000+ daily candles since 2000`);
+    assert.ok(rows[0][0] < Date.UTC(2001, 0, 1), `${metal}: bundled history must start in 2000`);
+    const times = rows.map((r) => r[0]);
+    assert.deepEqual(times, [...new Set(times)].sort((a, b) => a - b), `${metal}: timestamps sorted and unique`);
+    for (const [, o, h, l, c] of rows) assert.ok(h >= Math.max(o, c) && l <= Math.min(o, c) && l > 0, `${metal}: every row is a valid candle`);
+  }
+  assert.ok(data.gold.rows.at(-1)[0] >= Date.UTC(2025, 0, 1), 'gold bundled history must run into 2025');
+  assert.ok(data.silver.rows.at(-1)[0] >= Date.UTC(2025, 0, 1), 'silver bundled history must run into 2025');
+  assert.ok(data.gold.rows[0][4] < 400 && data.silver.rows[0][4] < 10, 'year-2000 closes match real history (gold under $400, silver under $10/oz)');
 });
 
 test('candlestick sources are allowed by the CSP, integrity-checked, and never price the board', () => {
