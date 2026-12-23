@@ -34,7 +34,7 @@ submit the same build to Route B (or to the curated IzzyOnDroid repo) when ready
 | Native features beyond a website wrapper | ✅ native dialer/mail/WhatsApp/maps hand-off, real downloads, fullscreen video, Admin Desk path blocked (`MainActivity.java`) |
 | Store listing text | ✅ `fastlane/metadata/android/en-US/` |
 | Unique application ID from a public domain | ✅ `io.github.satyanarayanjewellery.pricedesk` |
-| Version tags for auto-updates | ✅ the Release Bot tags every version (`v1.1.08`, …) on merge to `main` |
+| Version tags for auto-updates | ✅ the Release Bot tags every version (`v1.1.10`, …) on merge to `main` |
 | Phone screenshots | ❌ **still to do** — capture real ones on a device/emulator into `fastlane/metadata/android/en-US/images/phoneScreenshots/` |
 | Declared network dependence | ✅ `NonFreeNet` anti-feature declared in the draft metadata (live rates/catalogue come from GitHub Pages and public market APIs) |
 
@@ -60,7 +60,7 @@ blocked at runtime — it is a private counter tool, not part of the customer ap
 ## Route B — main F-Droid repo (the real listing)
 
 1. Merge the Android-wrapper change to `main`; the Release Bot will tag it
-   (`v1.1.08` for the first submission). F-Droid auto-updates from those tags
+   (`v1.1.10` for the first submission). F-Droid auto-updates from those tags
    afterwards (`AutoUpdateMode: Version`, `UpdateCheckMode: Tags`).
 2. Add real phone screenshots (see table above) and a changelog entry per
    release at `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
@@ -69,7 +69,7 @@ blocked at runtime — it is a private counter tool, not part of the customer ap
 3. Fork [`fdroid/fdroiddata`](https://gitlab.com/fdroid/fdroiddata), copy
    `android/fdroid/io.github.satyanarayanjewellery.pricedesk.yml` to
    `metadata/` there, and replace the `commit:` placeholder with the full
-   40-character hash of the tagged commit (`git rev-list -n 1 v1.1.08`).
+   40-character hash of the tagged commit (`git rev-list -n 1 v1.1.10`).
 4. Install fdroidserver and validate locally:
    `fdroid lint io.github.satyanarayanjewellery.pricedesk`, then a test build
    (`fdroid build …`). F-Droid rebuilds the app from source on their servers
