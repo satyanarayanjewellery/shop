@@ -140,8 +140,8 @@ test('4. Admin app.js parses cleanly and matches Customer Desk bullion pricing m
   const expectedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15 * 1.016;
   assert.equal(prices.gold999ExGst, Math.round(expectedGoldPerG * 10));
   assert.equal(prices.gold999, Math.round(expectedGoldPerG * 10 * 1.03));
-  assert.equal(prices.gold916ExGst, Math.round(expectedGoldPerG * 10 * (916 / 999)));
-  assert.equal(prices.gold18ExGst, Math.round(expectedGoldPerG * 10 * (750 / 999)));
+  assert.equal(prices.gold916ExGst, Math.round(expectedGoldPerG * 10 * (22 / 24)));
+  assert.equal(prices.gold18ExGst, Math.round(expectedGoldPerG * 10 * (18 / 24)));
 
   const expectedSilverPerG = ((34.5 * 86.5) / 31.1034768) * 1.15;
   // Cuttack retail board spread on silver is +1.55% (matches the Customer Desk default).
@@ -616,7 +616,7 @@ test('17. Admin owner dashboard shows bid (buy) and ask (sell) prices with confi
   // Bid at 0% buy spread equals landed parity (no retail premium).
   const landedGoldPerG = ((3200 * 86.5) / 31.1034768) * 1.15; // duty only
   assert.equal(prices.gold999BidExGst, Math.round(landedGoldPerG * 10));
-  assert.equal(prices.gold916BidExGst, Math.round(landedGoldPerG * 10 * (916 / 999)));
+  assert.equal(prices.gold916BidExGst, Math.round(landedGoldPerG * 10 * (22 / 24)));
   assert.equal(prices.gold999Bid, Math.round(landedGoldPerG * 10 * 1.03));
 
   // Custom buy spread works and is independent from ask spread.
