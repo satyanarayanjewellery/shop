@@ -8,6 +8,7 @@ const SHELL = [
   './legal.html',
   './offline.html',
   './manifest.webmanifest',
+  './data/chart-history-2000.json',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
