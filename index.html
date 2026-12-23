@@ -258,28 +258,60 @@
     .shop-skeleton-line.tiny{width:42%;height:0.42rem;margin-top:0.15rem}
     @keyframes shopShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
-    #product-lightbox{padding:0;overflow:hidden;background:#090607!important;backdrop-filter:none}
-    html:not(.theme-dark) #product-lightbox{background:#FFFFFF!important}
-    #product-lightbox .jewel-lightbox-card{max-width:none;height:100%;max-height:none;border:0!important;border-radius:0;box-shadow:none!important;padding:0 max(1rem,calc(50% - 17rem)) calc(1.5rem + env(safe-area-inset-bottom,0px))}
-    .pdp-bar{position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;align-items:center;gap:0.75rem;padding:calc(0.75rem + env(safe-area-inset-top,0px)) 0 0.75rem;background:inherit}
-    .pdp-title{font-size:1.35rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
-    .pdp-thumbs{display:flex;gap:0.5rem;overflow-x:auto;flex-shrink:0}
+    @font-face{font-family:'SJ Cormorant';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/cormorant-garamond-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2013-2014,U+2018-201D,U+2022}
+    @font-face{font-family:'SJ Cormorant';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/cormorant-garamond-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+20A0-20C0}
+    @font-face{font-family:'SJ Cormorant';font-style:italic;font-weight:500;font-display:swap;src:url(fonts/cormorant-garamond-latin-500-italic.woff2) format('woff2');unicode-range:U+0000-00FF,U+2013-2014,U+2018-201D}
+    #product-lightbox{--pbg:#FBF6EC;--pink:#2A1A12;--pmuted:#75645A;--pgold:#86641A;--pline:rgba(154,116,32,.32);--pcard:#FFFDF8;--pglow:rgba(196,154,60,.16);--pfoil:linear-gradient(100deg,#6E4E0C,#A47D24 45%,#6E4E0C);padding:0;overflow:hidden;background:var(--pbg)!important;backdrop-filter:none}
+    html.theme-dark #product-lightbox{--pbg:#14080B;--pink:#F8EFDC;--pmuted:#BCA99A;--pgold:#DDBB6A;--pline:rgba(221,187,106,.34);--pcard:#1D0D11;--pglow:rgba(128,30,52,.55);--pfoil:linear-gradient(100deg,#C49B43,#FBE9AE 45%,#C9A04A)}
+    #product-lightbox .jewel-lightbox-card{max-width:none;height:100%;max-height:none;gap:0;border:0!important;border-radius:0;box-shadow:none!important;background:radial-gradient(ellipse 120% 34rem at 50% 0,var(--pglow),transparent 70%) local,var(--pbg)!important;color:var(--pink)!important;padding:0 max(1.25rem,calc(50% - 15rem))}
+    .pdp-bar{position:sticky;top:0;z-index:3;flex-shrink:0;display:grid;grid-template-columns:2.75rem 1fr 2.75rem;align-items:center;margin:0 -1.25rem;padding:calc(.55rem + env(safe-area-inset-top,0px)) 1.25rem .55rem;background:var(--pbg);border-bottom:1px solid var(--pline)}
+    .pdp-back{width:2.75rem;height:2.75rem;border-radius:50%!important;border:1px solid var(--pline);background:transparent;color:var(--pgold);font-size:1.6rem;line-height:1}
+    .pdp-brand{text-align:center;font-family:'SJ Cormorant',Georgia,serif;font-size:1.15rem;font-weight:600;letter-spacing:.06em;color:var(--pgold)}
+    .pdp-brand small{display:block;font-family:Inter,sans-serif;font-size:8.5px;font-weight:600;letter-spacing:.42em;text-transform:uppercase;color:var(--pmuted)}
+    #product-lightbox .jewel-lightbox-stage{align-self:center;width:100%;max-height:none;min-height:16rem;margin-top:1.4rem;padding:7px;border:1px solid var(--pgold);border-radius:999px 999px 6px 6px/12rem 12rem 6px 6px;background:transparent!important}
+    #product-lightbox .jewel-lightbox-stage img,#product-lightbox .jewel-lightbox-stage video{display:block;width:100%;height:auto;max-height:64dvh;object-fit:cover;border-radius:999px 999px 3px 3px/11.6rem 11.6rem 3px 3px}
+    .pdp-thumbs{display:flex;justify-content:safe center;gap:.65rem;overflow-x:auto;flex-shrink:0;padding:1rem 2px 2px}
     .pdp-thumbs.hidden{display:none}
-    .pdp-thumb{flex:0 0 4.5rem;height:4.5rem;padding:3px;border-radius:0.6rem;border:1px solid rgba(212,175,55,0.3);overflow:hidden;display:flex;align-items:center;justify-content:center}
-    .pdp-thumb.is-active{border:2px solid #B8912F}
-    .pdp-thumb img{width:100%;height:100%;object-fit:cover;border-radius:0.35rem}
-    .pdp-details,.pdp-buy{display:flex;flex-direction:column;gap:0.7rem;flex-shrink:0}
-    .pdp-details p{font-size:14px}
-    .pdp-hallmark{display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;background:#35351F;border-radius:0.6rem;padding:0.8rem 0.4rem;text-align:center;color:#F7F3E4;font-size:11px;line-height:1.3}
-    .pdp-hallmark b{display:flex;align-items:center;justify-content:center;width:4rem;height:4rem;margin:0 auto 0.4rem;border-radius:50%;background:#FBEFC4;color:#6B4E0A;font-size:12px}
-    .pdp-weight{font-weight:800;padding-bottom:0.6rem;border-bottom:1px solid rgba(148,130,100,0.3)}
-    .pdp-price{background:#8E2F45;color:#FFFFFF;border-radius:0.6rem;padding:1.1rem 0.75rem;text-align:center;display:flex;flex-direction:column;gap:0.3rem}
-    .pdp-price strong{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}
-    .pdp-price span{font-size:12px}
-    .pdp-buttons{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem}
-    .pdp-btn{display:flex;align-items:center;justify-content:center;gap:0.4rem;min-height:3rem;padding:0.5rem 0.75rem;border-radius:0.6rem;font-size:14px;font-weight:700;text-align:center;text-decoration:none;background:#086442;color:#FFFFFF!important;border:0}
-    .pdp-btn-wide{grid-column:1/-1}
-    .pdp-btn-save{background:#7A5A0B}
+    .pdp-thumb{flex:0 0 4rem;height:4rem;padding:3px;border:1px solid var(--pline);border-radius:50%!important;background:var(--pcard);color:var(--pink);overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .pdp-thumb.is-active{border-color:var(--pgold);box-shadow:0 0 0 1px var(--pgold)}
+    .pdp-thumb img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+    .pdp-serif,.pdp-title{font-family:'SJ Cormorant',Georgia,'Times New Roman',serif;font-variant-numeric:lining-nums}
+    .pdp-head{flex-shrink:0;text-align:center;padding-top:1.6rem}
+    .pdp-eyebrow{font-size:10px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:var(--pgold)}
+    .pdp-title{margin-top:.55rem;font-size:2.5rem;font-weight:600;line-height:1.05;overflow-wrap:anywhere;color:var(--pink)}
+    .pdp-ornament{display:flex;align-items:center;justify-content:center;gap:.6rem;margin-top:1rem;color:var(--pgold);font-size:9px}
+    .pdp-ornament::before,.pdp-ornament::after{content:'';width:4.5rem;height:1px;background:linear-gradient(90deg,transparent,var(--pgold))}
+    .pdp-ornament::after{transform:scaleX(-1)}
+    .pdp-details{flex-shrink:0;padding-bottom:2.25rem}
+    .pdp-add-photos{display:block;width:100%;min-height:2.75rem;margin-top:1rem;border:1px dashed var(--pgold);border-radius:999px!important;background:transparent;color:var(--pgold);font-size:12px;font-weight:600}
+    .pdp-price{text-align:center;padding-top:.9rem}
+    .pdp-price em{display:block;font-family:'SJ Cormorant',Georgia,serif;font-size:1.1rem;color:var(--pmuted)}
+    .pdp-price strong{display:block;font-size:3.2rem;font-weight:600;line-height:1.15;color:var(--pgold);background:var(--pfoil);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .pdp-price span{display:block;font-size:11px;letter-spacing:.04em;color:var(--pmuted)}
+    .pdp-tiles{display:flex;margin-top:1.75rem;border-top:1px solid var(--pline);border-bottom:1px solid var(--pline)}
+    .pdp-tiles div{flex:1;min-width:0;padding:.9rem .3rem;text-align:center;overflow-wrap:anywhere}
+    .pdp-tiles div+div{border-left:1px solid var(--pline)}
+    .pdp-tiles span{display:block;font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--pmuted)}
+    .pdp-tiles b{display:block;margin-top:.25rem;font-size:1.3rem;font-weight:600}
+    .pdp-section{margin-top:2.5rem}
+    .pdp-section h4{margin:0 0 1rem;text-align:center;font-family:'SJ Cormorant',Georgia,serif;font-size:1.55rem;font-style:italic;font-weight:500;color:var(--pgold)}
+    .pdp-certificate{padding:5px;border:1px solid var(--pgold);background:var(--pcard);box-shadow:0 18px 40px rgba(40,12,4,.18)}
+    .pdp-specs{margin:0;padding:.35rem 1rem 0;border:1px solid var(--pline)}
+    .pdp-specs div{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.8rem 0;font-size:13px;border-bottom:1px dashed var(--pline)}
+    .pdp-specs dt{color:var(--pmuted)}
+    .pdp-specs dd{margin:0;text-align:right;font-family:'SJ Cormorant',Georgia,serif;font-variant-numeric:lining-nums tabular-nums;font-size:1.2rem;font-weight:600;white-space:nowrap}
+    .pdp-specs .pdp-total{display:block;margin:.5rem -1rem 0;padding:1.1rem;text-align:center;border:0;background:linear-gradient(100deg,#C9A24C,#F7E3A1 50%,#C9A24C);color:#2A1608}
+    .pdp-specs .pdp-total dt{color:#2A1608;font-size:10px;font-weight:700;letter-spacing:.34em;text-transform:uppercase}
+    .pdp-specs .pdp-total dd{text-align:center;font-size:2.3rem}
+    .pdp-hallmark{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;text-align:center;font-size:10.5px;line-height:1.45;color:var(--pmuted)}
+    .pdp-hallmark b{display:flex;align-items:center;justify-content:center;width:5rem;height:5rem;margin:0 auto .7rem;border:1px solid var(--pgold);border-radius:50%;box-shadow:inset 0 0 0 4px var(--pbg),inset 0 0 0 5px var(--pline);color:var(--pgold);font-size:1.15rem;font-weight:600}
+    .pdp-note{margin-top:2rem;text-align:center;font-family:'SJ Cormorant',Georgia,serif;font-style:italic;font-size:1.05rem;color:var(--pmuted)}
+    .pdp-buy{position:sticky;bottom:0;z-index:3;flex-shrink:0;margin:auto -1.25rem 0;padding:.75rem 1.25rem calc(.3rem + env(safe-area-inset-bottom,0px));background:var(--pbg);border-top:1px solid var(--pline)}
+    .pdp-buttons{display:flex;gap:.65rem}
+    .pdp-btn{flex:1;min-height:3.35rem;border:0;border-radius:999px!important;background:linear-gradient(100deg,#C9A24C,#F7E3A1 50%,#C9A24C);color:#2A1608;font-size:11.5px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;box-shadow:0 8px 22px rgba(166,122,30,.3)}
+    .pdp-save{flex:0 0 3.35rem;background:transparent;border:1px solid var(--pgold);box-shadow:none;color:var(--pgold);font-size:1.45rem;letter-spacing:0}
+    .pdp-links{display:flex;justify-content:center;gap:2.5rem}
+    .pdp-link{display:inline-flex;align-items:center;min-height:2.6rem;border:0;background:transparent;color:var(--pmuted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;text-decoration:none}
     @media (max-width:420px){
       .shop-hero-title{font-size:1.4rem}
       .shop-name{font-size:11px}
@@ -2498,11 +2530,16 @@
   <div id="product-lightbox" class="jewel-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
     <div class="jewel-lightbox-card">
       <div class="pdp-bar">
-        <button id="btn-close-lightbox" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm text-slate-200" aria-label="Back to shop">← Back</button>
-        <h3 id="lightbox-title" class="pdp-title min-w-0">Jewellery Preview</h3>
+        <button id="btn-close-lightbox" type="button" class="pdp-back" aria-label="Back to shop">‹</button>
+        <span class="pdp-brand">Satyanarayan<small>Jewellers · Cuttack</small></span>
       </div>
       <div id="lightbox-stage" class="jewel-lightbox-stage"></div>
       <div id="lightbox-thumbs" class="pdp-thumbs hidden"></div>
+      <div class="pdp-head">
+        <p id="lightbox-eyebrow" class="pdp-eyebrow"></p>
+        <h3 id="lightbox-title" class="pdp-title">Jewellery Preview</h3>
+        <div class="pdp-ornament" aria-hidden="true">◆</div>
+      </div>
       <div id="lightbox-meta" class="pdp-details"></div>
       <div id="lightbox-actions" class="pdp-buy"></div>
     </div>
@@ -2559,6 +2596,10 @@
           <label class="text-[11px] text-slate-400">Short Note
             <input id="oedit-note" maxlength="160" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white" />
           </label>
+          <div class="col-span-2 text-[11px] text-slate-400">Photos &amp; videos (up to 6)
+            <div id="oedit-media-list" class="flex flex-wrap gap-2 my-1"></div>
+            <input id="oedit-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="w-full text-xs" aria-label="Add photos or videos to this item" />
+          </div>
           <label class="col-span-2 inline-flex items-center gap-2 text-xs text-amber-200 cursor-pointer pt-1">
             <input id="oedit-featured" type="checkbox" class="accent-amber-500" />
             ★ Feature as Showroom Pick (pins first)
@@ -4076,6 +4117,7 @@
         || prevPrices.usdInr !== nextPrices.usdInr;
       if (!moved) return;
       state.prices = nextPrices;
+      if (typeof productAdmin !== 'undefined' && productAdmin.lightboxItem) renderProductBreakup();
       state.live.lastSync = new Date();
       // Chart history needs a complete pair; a half-painted frame must not plant NaN points.
       const lastHist = state.history[state.history.length - 1];
@@ -4159,6 +4201,7 @@
         setSessionBaseline(live.gold, live.silver, live.fx);
       }
       state.prices = nextPrices;
+      if (typeof productAdmin !== 'undefined' && productAdmin.lightboxItem) renderProductBreakup();
       const flash = (prev, next) => (!Number.isFinite(prev) || !Number.isFinite(next) ? null : (next === prev ? null : (next > prev ? 1 : -1)));
       const goldDir = state.marketMode === 'INR' ? flash(prevPrices && prevPrices.gold999, nextPrices.gold999) : flash(prevPrices && prevPrices.spotGold, nextPrices.spotGold);
       const silverDir = state.marketMode === 'INR' ? flash(prevPrices && prevPrices.silver999, nextPrices.silver999) : flash(prevPrices && prevPrices.spotSilver, nextPrices.spotSilver);
@@ -4648,6 +4691,7 @@
     function repriceEverything() {
       if (!Number.isFinite(state.live.spotGold) || !Number.isFinite(state.live.spotSilver) || !Number.isFinite(state.live.usdInr)) return;
       state.prices = computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr);
+      if (typeof productAdmin !== 'undefined' && productAdmin.lightboxItem) renderProductBreakup();
       if (!state.openPrices) state.openPrices = state.prices;
       renderPriceCards(null, false);
       updateAllTools();
@@ -8970,6 +9014,11 @@
       if (!productAdmin.ghConnected || !productAdmin.ghToken) {
         throw new Error('Connect your GitHub Admin Token to edit published items.');
       }
+      const { mediaAdd = [], mediaRemove = [], ...fields } = updatedFields;
+      const uploaded = await uploadExtraMedia(fields.id, fields.name, mediaAdd);
+      const mergeMedia = (list) => (mediaAdd.length || mediaRemove.length
+        ? [...(Array.isArray(list) ? list : []).filter((m) => !mediaRemove.includes(m.src)), ...uploaded]
+        : list);
       const remote = await fetchRemoteCatalogFromGitHub();
       let found = false;
       const updatedList = remote.items.map((x) => {
@@ -8989,7 +9038,8 @@
           sku: updatedFields.sku,
           stockStatus: normalizeCatalogStockStatus(updatedFields.stockStatus ?? x.stockStatus),
           featured: updatedFields.featured !== undefined ? Boolean(updatedFields.featured) : Boolean(x.featured),
-          note: updatedFields.note
+          note: updatedFields.note,
+          media: mergeMedia(x.media || []).map(({ _previewBlob, ...m }) => m)
         };
       });
       if (!found) throw new Error('Item no longer exists on GitHub.');
@@ -9001,7 +9051,7 @@
       if (remote.sha) putPayload.sha = remote.sha;
       await ghContentsRequest('PUT', CATALOG_MANIFEST_PATH, putPayload);
       productAdmin.publishedItems = productAdmin.publishedItems.map((x) => (
-        x.id === updatedFields.id ? { ...x, ...updatedFields } : x
+        x.id === updatedFields.id ? { ...x, ...fields, media: mergeMedia(x.media || []) } : x
       ));
     }
 
@@ -9372,7 +9422,7 @@
         const priceUnitLabel = priceIncludesGst ? 'incl. GST' : '+ GST';
         const priceHtml = priceNum > 0
           ? `<span class="shop-price-now">${formatShopPrice(priceNum)}<span class="shop-price-unit">${priceUnitLabel}</span></span>
-             ${Number(p.weight) > 0 ? `<span class="shop-price-note">≈ ${formatShopPrice(priceNum / Number(p.weight))}/g · making charges extra</span>` : '<span class="shop-price-note">making charges extra</span>'}`
+             ${Number(p.weight) > 0 ? `<span class="shop-price-note">≈ ${formatShopPrice(priceNum / Number(p.weight))}/g · ${p.priceBasis === 'metal_making_gst' ? 'incl. making charges' : 'making charges extra'}</span>` : `<span class="shop-price-note">${p.priceBasis === 'metal_making_gst' ? 'incl. making charges' : 'making charges extra'}</span>`}`
           : `<span class="shop-price-request"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5Z"/></svg> Price on request</span>`;
 
         const adminBar = productAdmin.unlocked
@@ -9466,13 +9516,27 @@
       // Only show the hallmark guide when the gold fineness is actually recorded on the item.
       const hallmark = !isSilver && String(ctx.item.purity || '').match(/\b(22K|18K|14K)\b/i);
       const fineness = hallmark ? { '22K': '916', '18K': '750', '14K': '585' }[hallmark[1].toUpperCase()] : '';
-      if (meta) meta.innerHTML = [
-        ctx.item.sku ? `<p>Code: ${escapeHtml(ctx.item.sku)}</p>` : '',
-        `<p>Category: ${escapeHtml(ctx.item.category || 'Gold')}</p>`,
-        ctx.item.purity ? `<p>Purity: <strong>${escapeHtml(ctx.item.purity)}</strong></p>` : '',
-        fineness ? `<div class="pdp-hallmark"><div><b>BIS</b>BIS Standard Mark</div><div><b>${hallmark[1].toUpperCase()}${fineness}</b>Purity in Gold</div><div><b>HUID</b>Six-digit alphanumeric HUID code</div></div>` : '',
-        weightNum > 0 ? `<p class="pdp-weight">Weight: ${weightNum.toLocaleString('en-IN')} grams</p>` : ''
-      ].join('');
+      const eyebrow = document.getElementById('lightbox-eyebrow');
+      if (eyebrow) eyebrow.textContent = [ctx.item.purity, ctx.item.category || 'Gold'].filter(Boolean).join(' · ');
+      const priceNum = Number(ctx.item.price) || 0;
+      const itemGstPct = statutoryRatesFor(isSilver ? 'silver' : 'gold').gstPct;
+      const item = ctx.item;
+      const itemIncludesGst = item.priceBasis !== 'metal';
+      const isSoldOut = normalizeCatalogStockStatus(ctx.item.stockStatus) === 'sold_out';
+      const tile = (label, value) => value ? `<div><span>${label}</span><b class="pdp-serif">${escapeHtml(value)}</b></div>` : '';
+      const source = productAdmin.localItems.includes(item) ? 'local' : 'published';
+      if (meta) meta.innerHTML = `
+        ${productAdmin.unlocked && productAdmin.ghConnected ? `<button type="button" class="pdp-add-photos" data-product-id="${escapeHtml(item.id)}" data-source="${source}">＋ Add or remove photos</button>` : ''}
+        <div class="pdp-price">
+          ${priceNum > 0 ? '<em>Listed price</em>' : ''}
+          <strong class="pdp-serif">${priceNum > 0 ? formatShopPrice(priceNum) : 'Price on request'}</strong>
+          ${priceNum > 0 ? `<span>${itemIncludesGst ? (item.priceBasis === 'metal_making_gst' ? `Incl. making charges &amp; ${itemGstPct}% GST` : `Incl. ${itemGstPct}% GST · making charges extra`) : `Metal value · ${itemGstPct}% GST extra`}</span><span>${escapeHtml(t('catalog-price-note') || 'Indicative price · confirm today')}</span>` : ''}
+        </div>
+        <div class="pdp-tiles">${tile('Purity', ctx.item.purity)}${tile('Weight', weightNum > 0 ? `${weightNum.toLocaleString('en-IN')} g` : '')}${tile('Code', ctx.item.sku)}</div>
+        <section id="lightbox-breakup" class="pdp-section" hidden></section>
+        ${fineness ? `<section class="pdp-section"><h4>The hallmark promise</h4><div class="pdp-hallmark"><div><b class="pdp-serif">BIS</b>Standard Mark</div><div><b class="pdp-serif">${hallmark[1].toUpperCase()}${fineness}</b>Gold purity</div><div><b class="pdp-serif">HUID</b>Six-digit unique code</div></div></section>` : ''}
+        <p class="pdp-note">${isSoldOut ? '<strong>Sold Out</strong> · ' : ''}Showroom pickup in Cuttack · Insured delivery on request</p>`;
+      renderProductBreakup();
 
       stage.innerHTML = !m
         ? '<span class="text-xs text-slate-400">Photo coming soon</span>'
@@ -9488,24 +9552,18 @@
       if (actions) {
         const item = ctx.item;
         const src = item._source || (productAdmin.localItems.includes(item) ? 'local' : 'published');
-        const priceNum = Number(item.price) || 0;
         const isSaved = productAdmin.savedIds.has(item.id);
-        const itemGstPct = statutoryRatesFor(String(item.category || '').toLowerCase() === 'silver' ? 'silver' : 'gold').gstPct;
-        const itemIncludesGst = item.priceBasis !== 'metal';
         const isSoldOut = normalizeCatalogStockStatus(item.stockStatus) === 'sold_out';
         const callHref = SJ_SHOP ? SJ_SHOP.telHref() : '';
         const id = escapeHtml(item.id);
         actions.innerHTML = `
-          <div class="pdp-price">
-            <strong>${priceNum > 0 ? formatShopPrice(priceNum) : 'Price on request'}</strong>
-            ${priceNum > 0 ? `<span>${itemIncludesGst ? `Incl. ${itemGstPct}% GST · making charges extra` : `Metal value · ${itemGstPct}% GST extra`}</span><span>${escapeHtml(t('catalog-price-note') || 'Indicative price · confirm today')}</span>` : ''}
-            <span><strong style="font-size:13px">${isSoldOut ? 'Sold Out' : 'Showroom pickup · Insured delivery on request'}</strong></span>
-          </div>
           <div class="pdp-buttons">
-            <button type="button" class="pdp-btn pdp-btn-wide product-wa-enquire" data-product-id="${id}" data-source="${src}">${isSoldOut ? 'Ask on WhatsApp' : 'Place Order on WhatsApp'}</button>
-            <button type="button" class="pdp-btn pdp-btn-wide pdp-btn-save product-save-btn" data-product-id="${id}" aria-pressed="${isSaved}">${isSaved ? '♥ Saved' : '♡ Add to Wishlist'}</button>
-            ${callHref ? `<a class="pdp-btn" href="${escapeHtml(callHref)}">Contact Us</a>` : ''}
-            <button type="button" class="pdp-btn product-share-btn${callHref ? '' : ' pdp-btn-wide'}" data-product-id="${id}" data-source="${src}">Share</button>
+            <button type="button" class="pdp-btn product-wa-enquire" data-product-id="${id}" data-source="${src}">${isSoldOut ? 'Ask on WhatsApp' : 'Order on WhatsApp'}</button>
+            <button type="button" class="pdp-btn pdp-save product-save-btn" data-product-id="${id}" aria-pressed="${isSaved}" aria-label="${isSaved ? 'Remove from wishlist' : 'Add to wishlist'}">${isSaved ? '♥' : '♡'}</button>
+          </div>
+          <div class="pdp-links">
+            ${callHref ? `<a class="pdp-link" href="${escapeHtml(callHref)}">Call the showroom</a>` : ''}
+            <button type="button" class="pdp-link product-share-btn" data-product-id="${id}" data-source="${src}">Share this piece</button>
           </div>`;
       }
     }
@@ -9524,6 +9582,36 @@
       } catch (err) {
         if (err?.name !== 'AbortError') showToast('Could not share this piece.', 'error');
       }
+    }
+
+    // Gold/silver rate and making charges for the open piece, at the board's current rate.
+    function renderProductBreakup() {
+      const item = productAdmin.lightboxItem?.item;
+      const box = document.getElementById('lightbox-breakup');
+      if (!item || !box) return;
+      const isSilver = String(item.category || '').toLowerCase() === 'silver';
+      const weight = Number(item.weight) || 0;
+      const makingPct = Number(item.makingPct) || 0;
+      const est = (isSilver || item.purity) && makingPct > 0
+        ? computeInlineAutoItemPrice({ category: item.category, purity: item.purity, weight, makingPct }, state.prices)
+        : null;
+      box.hidden = !(est && est.baseValue > 0);
+      if (box.hidden) return;
+      const metal = isSilver ? 'Silver' : 'Gold';
+      const row = (label, value) => `<div><dt>${escapeHtml(label)}</dt><dd>${value}</dd></div>`;
+      const rate = perGramExGstForMetal(est.metal, state.prices);
+      box.innerHTML = `
+        <h4>Price breakup</h4>
+        <div class="pdp-certificate"><dl class="pdp-specs">
+          ${row('Net weight', `${weight.toLocaleString('en-IN')} g`)}
+          ${row(`${metal} rate per gram${item.purity ? ` (${item.purity})` : ''}`, fmtINR(rate, 2))}
+          ${row(`Total ${metal.toLowerCase()} value`, formatShopPrice(est.baseValue))}
+          ${row(`Making charges per gram (${makingPct}%)`, fmtINR(est.makingCharges / weight, 2))}
+          ${row('Total making charges', formatShopPrice(est.makingCharges))}
+          ${row('Amount before GST', formatShopPrice(est.baseValue + est.makingCharges))}
+          ${row(`GST (${est.gstPct}%)`, formatShopPrice(est.gstAmount))}
+          <div class="pdp-total"><dt>Grand total</dt><dd>${formatShopPrice(est.grandTotal)}</dd></div>
+        </dl></div>`;
     }
 
     function closeProductLightbox() {
@@ -10076,6 +10164,80 @@
       setTimeout(done, 1200);
     }
 
+    // --- Photos & videos of an existing item (edit dialog) ---
+    function resetEditMedia(item) {
+      (productAdmin.editMedia?.added || []).forEach((f) => URL.revokeObjectURL(f.previewUrl));
+      productAdmin.editMedia = { existing: Array.isArray(item?.media) ? item.media.slice() : [], removed: new Set(), added: [] };
+      renderEditMedia();
+    }
+
+    function renderEditMedia() {
+      const box = document.getElementById('oedit-media-list');
+      const edit = productAdmin.editMedia;
+      if (!box || !edit) return;
+      const thumb = (type, src, attr) => `<div style="position:relative;width:4.5rem;height:4.5rem">${type === 'video' ? '<div style="display:flex;width:100%;height:100%;align-items:center;justify-content:center">▶</div>' : `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:0.5rem" />`}<button type="button" class="rounded-full bg-slate-900 border border-slate-700 text-xs text-white" ${attr} aria-label="Remove this photo" style="position:absolute;top:2px;right:2px;min-width:1.75rem;min-height:1.75rem">✕</button></div>`;
+      const kept = edit.existing.map((m, i) => {
+        if (edit.removed.has(i)) return '';
+        const shown = resolveItemMediaList({ media: [m] })[0];
+        return shown ? thumb(shown.type, shown.src, `data-remove-existing="${i}"`) : '';
+      });
+      box.innerHTML = kept.concat(edit.added.map((f, i) => thumb(f.type, f.previewUrl, `data-remove-added="${i}"`))).join('');
+    }
+
+    function addEditMediaFiles(fileList) {
+      const edit = productAdmin.editMedia;
+      if (!edit) return;
+      for (const file of Array.from(fileList || [])) {
+        if (edit.existing.length - edit.removed.size + edit.added.length >= MAX_MEDIA_PER_ITEM) {
+          showToast(`Maximum ${MAX_MEDIA_PER_ITEM} photos/videos per jewellery item.`, 'alert');
+          break;
+        }
+        const isImg = ALLOWED_IMAGE_MIME.test(file.type || '');
+        const isVid = ALLOWED_VIDEO_MIME.test(file.type || '');
+        if (!isImg && !isVid) { showToast(`Unsupported file "${file.name}".`, 'alert'); continue; }
+        if (file.size > (isImg ? MAX_IMAGE_BYTES : MAX_VIDEO_LOCAL_BYTES)) { showToast(`"${file.name}" is too large.`, 'alert'); continue; }
+        edit.added.push({ file, type: isVid ? 'video' : 'image', mime: file.type, previewUrl: URL.createObjectURL(file) });
+      }
+      renderEditMedia();
+    }
+
+    function removeEditMedia(event) {
+      const btn = event.target.closest('[data-remove-existing],[data-remove-added]');
+      const edit = productAdmin.editMedia;
+      if (!btn || !edit) return;
+      if (btn.dataset.removeExisting !== undefined) edit.removed.add(Number(btn.dataset.removeExisting));
+      else URL.revokeObjectURL(edit.added.splice(Number(btn.dataset.removeAdded), 1)[0].previewUrl);
+      renderEditMedia();
+    }
+
+    function collectEditMedia() {
+      const edit = productAdmin.editMedia || { existing: [], removed: new Set(), added: [] };
+      return {
+        kept: edit.existing.filter((m, i) => !edit.removed.has(i)),
+        mediaRemove: edit.existing.filter((m, i) => edit.removed.has(i)).map((m) => m.src).filter(Boolean),
+        mediaAdd: edit.added.map((f) => ({ type: f.type, mime: f.mime, name: f.file.name, blob: f.file }))
+      };
+    }
+
+    async function uploadExtraMedia(id, name, entries) {
+      const safeId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').replace(/^[^a-zA-Z0-9]+/, '') || 'prod';
+      const stamp = Date.now();
+      const uploaded = [];
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const isVideo = entry.type === 'video';
+        if (isVideo && entry.blob.size > MAX_VIDEO_PUBLISH_BYTES) throw new Error(`Video "${entry.name}" exceeds the 20 MB website publish limit.`);
+        let blob = entry.blob;
+        let mime = entry.mime || blob.type;
+        let ext = mediaExtFromFile({ type: mime });
+        if (!isVideo) ({ blob, mime, ext } = await optimizeImageForPublish(blob, mime));
+        const src = `${CATALOG_MEDIA_PREFIX}${safeId}-${stamp}-${i}.${ext}`;
+        await ghContentsRequest('PUT', src, { message: `Add jewellery media for ${name}`, content: await blobToBase64(blob), branch: CATALOG_REPO_BRANCH });
+        uploaded.push({ type: isVideo ? 'video' : 'image', src, mime, _previewBlob: entry.blob });
+      }
+      return uploaded;
+    }
+
     function openInlineEditModal(itemId, source) {
       const item = findCatalogItem(itemId, source);
       if (!item) return;
@@ -10095,6 +10257,7 @@
       document.getElementById('oedit-stock').value = normalizeCatalogStockStatus(item.stockStatus);
       document.getElementById('oedit-featured').checked = Boolean(item.featured);
       document.getElementById('oedit-note').value = item.note || '';
+      resetEditMedia(item);
       openDialog('admin-edit-item-modal');
     }
 
@@ -10777,22 +10940,32 @@
           if (src === 'local') {
             const existing = findCatalogItem(id, 'local');
             if (!existing) throw new Error('Draft not found.');
-            const merged = { ...existing, ...updated };
+            const { kept, mediaAdd } = collectEditMedia();
+            const merged = { ...existing, ...updated, media: [...kept, ...mediaAdd] };
             await saveLocalProductToDB(merged);
             productAdmin.localItems = productAdmin.localItems.map((x) => (x.id === id ? merged : x));
             showToast('Local draft updated.', 'success');
           } else {
-            await updatePublishedItemOnGitHub(updated);
+            const { mediaAdd, mediaRemove } = collectEditMedia();
+            await updatePublishedItemOnGitHub({ ...updated, mediaAdd, mediaRemove });
             showToast(`Updated "${name}" live on GitHub!`, 'success');
           }
           closeInlineEditModal();
           renderProducts();
+          if (productAdmin.lightboxItem?.item.id === id) openProductLightbox(id, src);
         } catch (err) {
           showToast(err?.message || 'Could not save changes.', 'alert');
         } finally {
           productAdmin.busy = false;
           if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
         }
+      });
+
+      document.getElementById('oedit-media-input')?.addEventListener('change', (e) => { addEditMediaFiles(e.target.files); e.target.value = ''; });
+      document.getElementById('oedit-media-list')?.addEventListener('click', removeEditMedia);
+      document.getElementById('lightbox-meta')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.pdp-add-photos');
+        if (btn && productAdmin.unlocked) openInlineEditModal(btn.dataset.productId, btn.dataset.source);
       });
 
       document.getElementById('btn-close-qr-tag')?.addEventListener('click', closeInlineQrModal);

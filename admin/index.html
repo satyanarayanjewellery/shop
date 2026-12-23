@@ -1506,6 +1506,11 @@
             <span class="field-label">Short Note</span>
             <input id="edit-note" class="input" maxlength="160" />
           </label>
+          <div class="field span-2">
+            <span class="field-label">Photos &amp; videos (up to 6)</span>
+            <div id="edit-media-list" style="display:flex;flex-wrap:wrap;gap:0.5rem;"></div>
+            <input id="edit-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-label="Add photos or videos to this item" />
+          </div>
           <label class="checkbox-row span-2" style="padding:0.2rem 0;">
             <input id="edit-featured" type="checkbox" />
             ★ Feature as Showroom Pick (pins first)
