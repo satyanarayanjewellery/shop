@@ -8,9 +8,10 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-      time: '08:30'
+      # Every day at 5:30 AM IST. `interval: daily` skips weekends, and
+      # Dependabot rejects schedules with under 24 hours between runs.
+      interval: cron
+      cronjob: '30 5 * * *'
       timezone: Asia/Kolkata
     # Wait 7 days after a release is published before proposing an update
     # so yanked or newly compromised releases are skipped automatically.
