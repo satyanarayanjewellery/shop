@@ -103,7 +103,8 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new ShellChromeClient());
         webView.setDownloadListener(new ShellDownloadListener());
 
-        if (savedInstanceState != null && webView.restoreState(savedInstanceState)) {
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
             return;
         }
         webView.loadUrl(LOCAL_HOME);
