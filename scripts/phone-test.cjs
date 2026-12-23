@@ -20,13 +20,28 @@ async function connect() {
   }
   throw new Error('Shop page not found in Chrome');
 }
-async function run(code) {
+async function run(code, limit = 20) {
   const n = ++id;
-  const reply = new Promise((r, x) => { calls.set(n, r); setTimeout(() => x(new Error('The app did not answer')), 20000); });
+  const reply = new Promise((r, x) => { calls.set(n, r); setTimeout(() => x(new Error('The app did not answer')), limit * 1000); });
   ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true, userGesture: true } }));
   const m = await reply;
   if (m.error || m.result.exceptionDetails) throw new Error(m.error ? m.error.message : m.result.exceptionDetails.exception?.description || 'App error');
   return m.result.result.value;
+}
+// Android pauses the app when another app is on screen: bring it back and carry on.
+const openApp = () => adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', URL_);
+async function front(view) {
+  for (let i = 0; i < 4; i++) {
+    if (await run('typeof loadPriceAlerts === "function" && document.visibilityState === "visible"', 4).catch(() => false)) {
+      if (view) await run(`document.querySelector('.app-nav-mobile[data-app-view="${view}"]').click()`);
+      return;
+    }
+    console.log('Opening the shop app again. Please stay in it...');
+    openApp(); await wait(6);
+    await connect().catch(() => {});
+    await until('state.prices && document.querySelector(".app-nav-mobile")', 15);
+  }
+  throw new Error('The shop app is not staying open on the screen');
 }
 async function until(code, seconds) {
   for (let i = 0; i < seconds; i++) { const v = await run(code).catch(() => null); if (v) return v; await wait(1); }
@@ -34,7 +49,8 @@ async function until(code, seconds) {
 }
 async function main() {
   if (typeof WebSocket === 'undefined') throw new Error('Node 22 or newer is needed. You have ' + process.version);
-  adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', URL_);
+  console.log('Opening the shop app. Stay in it for 4 minutes...');
+  openApp();
   await wait(6);
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
   await connect();
@@ -50,7 +66,11 @@ async function main() {
   const price = await until('state.live.goldLanded && state.prices && state.prices.gold916Gram', 40);
   say(!!price, 'Live gold 916 price', price ? 'Rs ' + price.toFixed(2) + ' per gram' : 'no live price');
   if (price) {
-    await run(`document.querySelector('.app-nav-mobile[data-app-view="rates"]').click()`);
+    await front('rates');
+    // Test alerts end in .37, so one left by a stopped run can be told apart from the owner's.
+    const old = await run(`loadPriceAlerts().filter(a => a.metal === 'gold916' && a.condition === 'below' && Math.round(a.target * 100) % 100 === 37).map(a => a.id)`);
+    for (const x of old) await run(`document.querySelector('[data-remove-alert="${x}"]')?.click()`);
+    if (old.length) console.log('Removed the test alert left from last time.');
     if (await run('Notification.permission') === 'default') {
       console.log('>>> Look at the shop app and tap ALLOW (60 seconds)');
       await run(`void document.getElementById('btn-price-alert-notify').click()`);
@@ -74,12 +94,13 @@ async function main() {
           if (permission !== 'granted') say('NOT TESTED', 'Phone notification', 'permission is ' + permission);
           else say(shown || onPhone, 'Phone notification', shown || onPhone ? 'it appeared' : 'it did not appear');
           console.log('Watching 60 seconds for repeats...');
-          await wait(60);
+          for (let i = 0; i < 12; i++) { await wait(5); await front(); }
           const later = await run(`${find} || null`);
           say(!!later && later.triggeredAt === alert.triggeredAt, 'No repeated alert', later && later.triggeredAt === alert.triggeredAt ? 'went off only once' : 'it changed or repeated');
         }
       } finally {
         if (alert) {
+          await front('rates');
           await run(`document.querySelector('[data-remove-alert="${alert.id}"]')?.click()`);
           say(!(await run(`loadPriceAlerts().some(a => a.id === '${alert.id}')`)), 'Test alert removed', 'your own alerts were not touched');
         }
@@ -87,17 +108,19 @@ async function main() {
     }
   }
 
-  await run(`document.querySelector('.app-nav-mobile[data-app-view="charts"]').click()`); await wait(3);
-  await run(`document.querySelector('[data-chart-style="candle"]').click()`);
+  const openChart = async () => { await front('charts'); await run(`document.querySelector('[data-chart-style="candle"]').click()`); };
+  await openChart(); await wait(3);
   for (const metal of ['gold', 'silver']) {
     const good = [], bad = [];
     for (const bar of ['1m', '5m', '10m', '30m', '1h', '1d']) {
+      await openChart();
       await run(`document.querySelector('[data-candle-metal="${metal}"]').click(); document.querySelector('[data-candle-bar="${bar}"]').click()`);
       const n = await until(`candleState.metal === '${metal}' && candleState.bar === '${bar}' && candleState.drawn.startsWith('${metal}:${bar}') && candleState.bars.length`, 40);
       (n ? good : bad).push(n ? `${bar}=${n}` : bar);
     }
     say(!bad.length, `${metal} chart candles`, good.join(' ') + (bad.length ? ' | NO CANDLES: ' + bad.join(' ') : ''));
   }
+  await openChart();
   await run(`document.querySelector('[data-candle-metal="gold"]').click(); document.querySelector('[data-candle-bar="1m"]').click()`); await wait(4);
   const last = 'JSON.stringify(candleState.bars[candleState.bars.length - 1])';
   const first = await run(last); let moved = false;
