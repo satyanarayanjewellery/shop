@@ -465,6 +465,8 @@ test('security, performance, CSS utility, and cleanup regressions stay fixed', a
   assert.ok(html.includes("const CHART_JS_SRC = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js'"));
   assert.match(html, /const CHART_JS_INTEGRITY = 'sha384-[A-Za-z0-9+/=]+'/);
   assert.ok(html.includes("s.crossOrigin = 'anonymous'"));
+  // An eager remote <script> would run without the SRI check above and bypass the lazy loader
+  assert.doesNotMatch(html, /<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\//i);
   // Gemini API key sent in header, never query string
   assert.ok(html.includes("'x-goog-api-key': apiKey"));
   assert.ok(!html.includes(':generateContent?key='));
