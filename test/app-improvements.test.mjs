@@ -105,18 +105,23 @@ test('share and freshness controls live in the tools view, not on the rates boar
   assert.ok(html.includes('prefers-reduced-motion'));
 });
 
-test('tola units ship deliberately while price alerts stay removed', async () => {
+test('tola units and price alerts ship deliberately', async () => {
   const html = await loadHtml();
-  // Reversal of the old removal: tola/bhori is a first-class calculator/exchange
-  // unit (one exact shared constant), while the removed price-alert machinery
-  // and its legacy storage key stay gone.
+  // Tola/bhori is a first-class calculator/exchange unit (one exact shared
+  // constant). Price alerts — once removed entirely — ship again as an
+  // on-device-only feature under a NEW storage key, while the boot cleanup
+  // still deletes the legacy v1 alerts key and its old tile updater stays gone.
   assert.match(html, /const TOLA_TO_GRAMS = 11\.6638038;/, 'tola constant must ship');
   assert.ok(html.includes('<option value="tola">'), 'weight selects must offer tola');
-  for (const absent of [
-    'alert-gold-input', 'alert-silver-input', 'btn-save-alerts', 'btn-clear-alerts', 'alert-status',
-    'loadPriceAlerts', 'renderAlertStatus', 'checkPriceAlerts', 'updateTolaTiles', 'TOLA_GRAMS'
-  ]) assert.ok(!html.includes(absent), absent);
-  assert.match(html, /'satyanarayan_price_alerts_v1'\]\.forEach\(key => localStorage\.removeItem\(key\)\)/);
+  assert.ok(!html.includes('updateTolaTiles'), 'legacy tola tile updater stays removed');
+  assert.ok(!html.includes('TOLA_GRAMS'), 'only the exact TOLA_TO_GRAMS constant ships');
+  for (const present of [
+    'id="price-alert-panel"', 'id="btn-save-price-alert"', 'id="alert-target-input"',
+    'id="alert-metal-select"', 'id="alert-condition-select"',
+    'loadPriceAlerts', 'checkPriceAlerts', 'renderPriceAlerts',
+    "const PRICE_ALERTS_KEY = 'satyanarayan-price-alerts-v2'"
+  ]) assert.ok(html.includes(present), present);
+  assert.match(html, /'satyanarayan_price_alerts_v1'\]\.forEach\(key => localStorage\.removeItem\(key\)\)/, 'legacy v1 alerts key cleanup must stay');
 });
 
 test('header date/time is rendered at boot and ticks every second', async () => {
