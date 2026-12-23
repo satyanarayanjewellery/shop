@@ -1,0 +1,32 @@
+# Draft F-Droid metadata for submission to fdroid/fdroiddata (see docs/FDROID.md).
+# Before opening the merge request:
+#   1. Replace the `commit:` placeholder below with the FULL 40-character hash of
+#      the tagged release commit (`git rev-list -n 1 v1.1.08` in this repo).
+#   2. Copy this file to metadata/ in your fdroiddata fork, keeping the filename.
+#   3. Run `fdroid lint io.github.satyanarayanjewellery.pricedesk` and build it
+#      with fdroidserver, then open the "New App" merge request.
+Categories:
+  - Internet
+  - Money
+License: Apache-2.0
+AuthorName: Satyanarayan Jewellers
+AuthorWebSite: https://satyanarayanjewellery.github.io/shop/
+WebSite: https://satyanarayanjewellery.github.io/shop/
+SourceCode: https://github.com/satyanarayanjewellery/shop
+IssueTracker: https://github.com/satyanarayanjewellery/shop/issues
+# Live rates/catalogue refresh from GitHub Pages and public market-data APIs.
+AntiFeatures:
+  - NonFreeNet
+RepoType: git
+Repo: https://github.com/satyanarayanjewellery/shop
+Builds:
+  - versionName: 1.1.08
+    versionCode: 10108
+    commit: v1.1.08 # <-- replace with the full commit hash of tag v1.1.08
+    subdir: android
+    gradle:
+      - yes
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.1.08
+CurrentVersionCode: 10108

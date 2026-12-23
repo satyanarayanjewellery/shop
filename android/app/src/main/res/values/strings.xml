@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SJ Price Desk</string>
+    <string name="admin_blocked_message">The Admin Desk is not part of this customer app.</string>
+    <string name="external_app_missing">No app on this phone can open that link.</string>
+    <string name="download_started">Download started</string>
+</resources>

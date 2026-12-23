@@ -1,0 +1,9 @@
+Satyanarayan Jewellers — Live Gold & Silver Price Desk for the Cuttack showroom.
+
+Live retail board for gold and silver: rates per gram and per 10 g for 999, 995, 916 and 750 purity, shown ex-GST and including 3% GST, with USD/INR context and interactive bullion charts.
+
+Tools include a jewellery price calculator (percentage, per-gram or flat making charges), an old gold and silver exchange estimator, GST bill estimates, popular coin and bar presets (including tola/bhori), and a shareable rate-card image for WhatsApp.
+
+The published jewellery catalogue can be browsed in the app, and every product card can start a WhatsApp enquiry with the showroom. Price alerts are checked on-device against the live board while the app is open.
+
+Works fully offline: the app shell is bundled with the app, and the shop profile and catalogue refresh from the network when available. No accounts, no advertising, no tracking or analytics — wishlist, language and calculator inputs never leave your phone. The private Admin Desk is deliberately not included in this customer build.

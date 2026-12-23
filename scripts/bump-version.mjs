@@ -13,6 +13,17 @@ const DEFAULT_BASE_REF = 'origin/main';
  * leading zero. After 99 the middle number goes up and the end restarts at 00.
  * Example: "1.1.00" -> "1.1.01", "1.1.09" -> "1.1.10", "1.1.99" -> "1.2.00".
  */
+/**
+ * Android versionCode for the F-Droid wrapper (android/app/build.gradle):
+ * major * 10000 + minor * 100 + patch (patch is always two digits, 00-99, per the
+ * +1 rule above), so it stays monotonic across the 1.1.99 -> 1.2.00 rollover.
+ */
+export function androidVersionCode(version) {
+  const match = String(version || '').trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (!match) throw new Error(`Invalid version "${version}". Expected X.Y.Z format.`);
+  return Number(match[1]) * 10000 + Number(match[2]) * 100 + Number(match[3]);
+}
+
 export function incrementTrailingVersion(version) {
   const clean = String(version || '').trim().replace(/^v/i, '').replace(/\s+Beta$/i, '');
   const match = clean.match(/^(\d+)\.(\d+)\.(\d+)$/);
@@ -195,9 +206,23 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
     );
   }
 
+  // 6. Android wrapper (F-Droid) versionName/versionCode, when the wrapper is present.
+  // Fixture repos built by the tests have no android/ tree, so this stays optional here;
+  // test/android-fdroid.test.mjs pins the real repo's wrapper to package.json.
+  let androidCode = null;
+  const androidBuildPath = path.join(rootDir, 'android', 'app', 'build.gradle');
+  if (fs.existsSync(androidBuildPath)) {
+    androidCode = androidVersionCode(cleanVersion);
+    const androidBuild = fs.readFileSync(androidBuildPath, 'utf8')
+      .replace(/versionCode\s+\d+/, `versionCode ${androidCode}`)
+      .replace(/versionName\s+"[^"]*"/, `versionName "${cleanVersion}"`);
+    fs.writeFileSync(androidBuildPath, androidBuild, 'utf8');
+  }
+
   const verified = verifyRepoVersions(rootDir);
   return {
     previousVersion,
+    androidVersionCode: androidCode,
     ...verified
   };
 }
