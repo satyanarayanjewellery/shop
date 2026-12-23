@@ -56,9 +56,9 @@ const ROWS = [
 ];
 const okx = (rows) => ({ code: '0', data: rows });
 
-test('the chart offers 1m, 5m, 10m, 30m, 1h and 1d for gold and silver', () => {
+test('the chart offers 1m, 5m, 10m, 30m, 1h, 1d, 1w and 1M for gold and silver', () => {
   const buttons = [...html.matchAll(/data-candle-bar="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(buttons, ['1m', '5m', '10m', '30m', '1h', '1d']);
+  assert.deepEqual(buttons, ['1m', '5m', '10m', '30m', '1h', '1d', '1w', '1M']);
   assert.deepEqual(Object.keys(desk(() => ({})).context.CANDLE_BARS), buttons);
   assert.deepEqual([...html.matchAll(/data-candle-metal="([^"]+)"/g)].map((m) => m[1]), ['gold', 'silver']);
 });
@@ -95,14 +95,15 @@ test('live updates fetch only new candles and keep the zoom position', async () 
   await flush();
   for (let i = 0; i < 5; i++) d.context.renderChart();
   await flush();
-  assert.equal(d.urls.length, 1, 'frequent rate repaints must not refetch');
+  assert.equal(d.urls.length, 2, 'first load pages once more and stops when no older candles come back');
   assert.match(d.urls[0], /limit=300$/);
+  assert.match(d.urls[1], /&after=\d+&limit=300$/);
 
   rows = [[String(T + 2 * M5), '3607', '3609', '3606', '3608', '1'], [String(T + M5), '3605.2', '3608.3', '3604.9', '3607', '1']];
   d.clock.now += 5001;
   d.context.renderChart();
   await flush();
-  assert.match(d.urls[1], /limit=3$/);
+  assert.match(d.urls[2], /limit=3$/);
   assert.equal(d.calls.setData.length, 1);
   assert.equal(d.calls.range, 1);
   assert.deepEqual(d.calls.update.map((k) => k.close), [3607, 3608], 'the closing candle is finalised and the new one added');
@@ -114,6 +115,29 @@ test('live updates fetch only new candles and keep the zoom position', async () 
   await flush();
   assert.match(d.urls.at(-1), /limit=300$/);
   assert.equal(d.calls.setData.length, 2);
+});
+
+test('first load pages backwards through older history and dedupes by time', async () => {
+  const pageRows = (endT, n) => Array.from({ length: n }, (_, i) => {
+    const t = endT - i * M5;
+    return [String(t), '100', '101', '99', '100.5', '1'];
+  });
+  const d = desk((url) => {
+    const after = Number(new URL(url).searchParams.get('after') || Infinity);
+    return okx(pageRows(Math.min(T + M5, after - M5), 3));
+  });
+  d.context.renderChart();
+  await flush();
+  await flush();
+  assert.ok(d.urls.length > 2, 'history must be fetched across several pages');
+  assert.match(d.urls[1], new RegExp(`after=${T - M5}&limit=300$`), 'page 2 must page before the oldest candle of page 1');
+  const raw = plain(d.context.candleState.cache.get('gold:5m').raw);
+  assert.ok(raw.length > 9, 'cache must hold many pages of history, not just the first 300-candle page');
+  const times = raw.map((k) => k.t);
+  assert.deepEqual(times, [...new Set(times)].sort((a, b) => a - b), 'history is sorted oldest-first with no duplicates');
+  assert.equal(times[times.length - 1], T + M5);
+  assert.equal(d.calls.setData.length, 1);
+  assert.equal(d.calls.setData[0].length, raw.length, 'every paged candle reaches the chart');
 });
 
 test('candles fall back to Bybit, and an outage never shows invented prices', async () => {
