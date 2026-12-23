@@ -27,7 +27,7 @@ The reporter runs trusted **default-branch** code on `workflow_run`. It reads jo
 | Security regression tests | `security.yml` | Same as CodeQL | Token verification and storage, session handling, escaping and service-worker caching |
 | Existing passive OWASP ZAP baseline | `security.yml` | Pushes to `main`, weekly (Mon 09:00 IST), manual; skipped on PRs | `zap-baseline-reports` artifact for the deployed customer and admin pages |
 | App Check Bot | `app-check-bot.yml` | After CI or Security completes | Run summary; on a current same-repo PR, failure/recovery comment |
-| Dependabot | `dependabot.yml` | Weekly (Mon 05:30 and 17:30 IST, 7-day cooldown) | Outdated/vulnerable SHA-pinned GitHub Actions, split into minor/patch and major groups |
+| Dependabot | `dependabot.yml` | Weekly (Mon 05:30 IST, 7-day cooldown) | Outdated/vulnerable SHA-pinned GitHub Actions, split into minor/patch and major groups |
 | Dependabot Triage & Auto-Merge | `dependabot-auto-merge.yml` | Dependabot PRs | Auto-approves workflow-only minor/patch PRs (and enables squash auto-merge if repo allows it); flags major updates for manual review |
 | Release Bot | `release-bot.yml` | Pushes to `main`, manual | Creates a tagged GitHub Release (`vX.Y.Z`) with Customer/Admin PWA & Service Worker cache details whenever a new version lands on `main` |
 | PR Area Labeler | `pr-labeler.yml` | PRs | Auto-applies area labels (`customer-pwa`, `admin-pwa`, `catalog`, `tests`, `documentation`, `github_actions`) from changed files |
