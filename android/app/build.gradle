@@ -1,0 +1,76 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---------------------------------------------------------------------------
+// F-Droid-friendly wrapper: framework APIs only, zero library dependencies.
+// versionName/versionCode are literal on purpose (F-Droid extracts them with a
+// regex, it never runs Gradle code to compute them) and are kept in lockstep
+// with package.json by `npm run version:bump` (see scripts/bump-version.mjs).
+// ---------------------------------------------------------------------------
+android {
+    namespace 'io.github.satyanarayanjewellery.pricedesk'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.satyanarayanjewellery.pricedesk'
+        minSdk 24
+        targetSdk 35
+        versionCode 10110
+        versionName "1.1.10"
+    }
+
+    buildTypes {
+        release {
+            // Unsigned on purpose: F-Droid signs its own reproducible build (or
+            // verifies ours). Never commit a signing key to this repository.
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Bundle the customer PWA shell inside the APK (the Admin Desk is never
+    // included). The whitelist mirrors the SHELL precache in sw.js plus the
+    // catalogue data the shell renders; live-first paths are re-fetched from
+    // GitHub Pages at runtime by MainActivity instead of serving this copy.
+    sourceSets {
+        main {
+            assets.srcDir layout.buildDirectory.dir('generated/assets').get().asFile
+        }
+    }
+}
+
+def webBundleDir = layout.buildDirectory.dir('generated/assets/www').get().asFile
+tasks.register('syncWebAssets', Copy) {
+    from(rootProject.file('../')) {
+        include 'index.html'
+        include 'legal.html'
+        include 'offline.html'
+        include 'shop-config.js'
+        include 'manifest.webmanifest'
+        include 'sw.js'
+        include 'icons/**'
+        include 'data/chart-history-2000.json'
+        include 'data/chart-history-hourly.json'
+        include 'catalog/products.json'
+        include 'catalog/statutory-rates.json'
+        include 'catalog/media/**'
+    }
+    into webBundleDir
+}
+tasks.named('preBuild') {
+    dependsOn tasks.named('syncWebAssets')
+}
+
+dependencies {
+    // Intentionally empty: no AndroidX, no Google Play services, no Firebase,
+    // no analytics. F-Droid rejects proprietary dependencies outright.
+}

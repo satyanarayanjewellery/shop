@@ -1,0 +1,77 @@
+name: Android (F-Droid)
+
+# Builds the dependency-free wrapper in android/ with the same Gradle task
+# F-Droid runs (`gradle :app:assembleRelease`, see android/fdroid/*.yml).
+# The release APK is unsigned by design: F-Droid signs its own builds, and a
+# signing key must never be committed to this public repository.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'fastlane/**'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'fastlane/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK 35
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Install Gradle 8.9
+        run: |
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          expected="$(awk '{print $1}' <(curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256))"
+          actual="$(sha256sum /tmp/gradle.zip | awk '{print $1}')"
+          test "$actual" = "$expected"
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
+          /tmp/gradle-8.9/bin/gradle --version
+
+      - name: Build unsigned release APK
+        working-directory: android
+        run: |
+          set +e
+          gradle :app:assembleRelease --stacktrace --no-daemon 2>&1 | tee /tmp/android-build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E "What went wrong|error:|FAILED|Execution failed|Could not|configuration|failed to compile" /tmp/android-build.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line//\%/\%25}"
+            done
+            exit "$status"
+          fi
+          ls -lh app/build/outputs/apk/release/
+          cp app/build/outputs/apk/release/app-release-unsigned.apk sj-price-desk-unsigned.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sj-price-desk-android
+          path: android/sj-price-desk-unsigned.apk
+          if-no-files-found: error
+          retention-days: 90

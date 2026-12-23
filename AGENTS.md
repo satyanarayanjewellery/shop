@@ -49,6 +49,7 @@ What `npm run version:bump` (`scripts/bump-version.mjs`) updates in lockstep:
 - **Customer Storefront (`index.html`)**: updates `APP_VERSION` and all `[data-customer-version]` badges to the normal version (`v1.1.XX`, never `Beta`).
 - **Admin Desk PWA (`admin/index.html`, `admin/app.js`) & Inline Admin Suite (`index.html`)**: updates `ADMIN_APP_VERSION` and all `[data-admin-version]` badges to the Beta version (`v1.1.XX Beta`).
 - **Service Workers (`sw.js`, `admin/sw.js`)**: increments both `sj-price-desk-vN` and `sj-admin-desk-vN` cache versions by `+1` so installed PWAs refresh cleanly.
+- **Android wrapper (`android/app/build.gradle`)**: sets the F-Droid build's `versionName` to the normal version and `versionCode` to `major*10000 + minor*100 + patch` (e.g. `1.1.08` → `10108`). F-Droid extracts both with regex, so they stay literal numbers in the file; the bumper rewrites them with the rest. The wrapper bundles only the customer shell — never `admin/` (see `docs/FDROID.md`).
 
 The bump counts from `origin/main`, not from your branch: running it again in the same PR changes nothing, and running it on a branch that overshot brings it back to `+1`.
 

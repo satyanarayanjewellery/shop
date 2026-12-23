@@ -21,6 +21,12 @@ export const AREA_RULES = [
     pattern: /^catalog\//
   },
   {
+    name: 'android-fdroid',
+    color: 'fbca04',
+    description: 'Android wrapper or F-Droid/store metadata',
+    pattern: /^(android|fastlane)\//
+  },
+  {
     name: 'tests',
     color: '1d76db',
     description: 'Tests or build/version scripts',
