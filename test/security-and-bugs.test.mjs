@@ -729,6 +729,7 @@ test('Security 5: CodeQL clean-ups stay fixed (single-pass unescape, anchored ho
   const sanitizeImgUrl = vm.runInNewContext(`${html.slice(imgStart, imgEnd)}\nsanitizeImgUrl`, { String });
   assert.equal(sanitizeImgUrl('https://cdn.example/a.jpg?x=1&amp;y=2'), 'https://cdn.example/a.jpg?x=1&y=2');
   assert.equal(sanitizeImgUrl('https://cdn.example/a.jpg?x=1&#038;y=2'), 'https://cdn.example/a.jpg?x=1&y=2');
+  assert.equal(sanitizeImgUrl('//cdn.example/a.jpg'), 'https://cdn.example/a.jpg', 'protocol-relative image URLs must normalize without throwing');
   assert.ok(!html.includes(".replace(/&amp;/g, '&').replace(/&#038;/g, '&')"), 'chained ampersand decode must not return');
 
   // --- Google News host test is host-anchored, not a substring match ---------------------
