@@ -39,7 +39,7 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 ex-GST & incl. GST), USD/INR and global spot feeds with freshness labels, interactive
 charts, price calculator (percentage / per-gram / flat making charges), old gold &
 silver exchange estimator, GST bill estimates, jewellery catalogue, market news and
-the Mintu chat assistant, a per-tola (bhori) rate line with popular coin/bar presets in the calculator, an on-device rate diary (vs yesterday / 7 / 30 days, recorded only from live boards), a shareable rate-card image for WhatsApp Status, and WhatsApp visit/video booking against the published IST hours. The live board paints each metal the moment its own feed lands —
+the Mintu chat assistant, popular coin/bar presets (incl. tola/bhori) in the calculator, a shareable rate-card image for WhatsApp Status, and WhatsApp visit/video booking against the published IST hours. The live board paints each metal the moment its own feed lands —
 a slow silver quote no longer holds the gold prices on skeletons; the waiting half shows ₹--
 and fills in as soon as that quote arrives. The rates footer also reports how long the last
 live REST sync took, in milliseconds. Fully installable and usable offline as a PWA.
