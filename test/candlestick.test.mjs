@@ -56,11 +56,13 @@ const ROWS = [
 ];
 const okx = (rows) => ({ code: '0', data: rows });
 
-test('the chart offers 1m, 5m, 10m, 30m, 1h, 1d, 1w and 1M for gold and silver', () => {
+test('the chart offers 1m, 5m, 10m, 15m, 30m, 1h, 2h, 4h, 1d, 1w and 1M for gold and silver', () => {
   const buttons = [...html.matchAll(/data-candle-bar="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(buttons, ['1m', '5m', '10m', '30m', '1h', '1d', '1w', '1M']);
+  assert.deepEqual(buttons, ['1m', '5m', '10m', '15m', '30m', '1h', '2h', '4h', '1d', '1w', '1M']);
   assert.deepEqual(Object.keys(desk(() => ({})).context.CANDLE_BARS), buttons);
   assert.deepEqual([...html.matchAll(/data-candle-metal="([^"]+)"/g)].map((m) => m[1]), ['gold', 'silver']);
+  assert.match(html, /const CANDLE_HISTORY_TARGET = 10000;/, 'first load must page up to ~10,000 candles');
+  assert.match(html, /const CANDLE_HISTORY_PAGES = 120;/, 'page cap must allow a full 10,000-candle OKX history (300/page)');
 });
 
 test('candles are sorted oldest first and impossible rows are dropped', () => {
