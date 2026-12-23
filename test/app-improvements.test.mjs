@@ -850,6 +850,11 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   assert.ok(html.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
 });
 
+test('the rates screen removes the gold divider above mobile navigation', async () => {
+  const html = await loadHtml();
+  assert.match(html, /#mobile-nav-bar\{border-top-width:0!important;border-top-color:transparent!important\}/);
+});
+
 test('India rates show a standalone USD/INR and metal spot panel above Gold and Silver', async () => {
   const html = await loadHtml();
   const panel = html.indexOf('id="inr-board-usd-inr"');
