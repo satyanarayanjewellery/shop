@@ -1,5 +1,5 @@
 // Feature batch: tola/bhori units, the shareable
-// rate-card image, and WhatsApp visit booking. These pin the shared constants,
+// rate-card image, and WhatsApp visit booking and on-device price alerts. These pin the shared constants,
 // and the wiring — the monoliths themselves are only
 // exercised through vm/DOM shims in the older suites.
 import { test } from 'node:test';
@@ -103,4 +103,74 @@ test('visit booking validates against published hours and holidays, then uses Wh
   assert.match(fn, /showToast/, 'invalid choices must be explained with a toast');
   const hint = extractFn(customer, 'refreshVisitHint');
   assert.match(hint, /hoursFor/, 'the hint must read the published IST hours');
+});
+
+test('price alerts: pure crossed logic, storage validation and board wiring', async () => {
+  const customer = await read('index.html');
+  for (const id of ['price-alert-panel', 'price-alert-status', 'price-alert-list',
+    'alert-metal-select', 'alert-condition-select', 'alert-target-input',
+    'btn-save-price-alert', 'btn-price-alert-notify']) {
+    assert.ok(customer.includes(`id="${id}"`), `alert markup #${id} must exist`);
+  }
+  assert.match(customer, /renderPriceCards\(flashDirs, animateReveal\);\n      checkPriceAlerts\(\);/,
+    'every board paint must evaluate alerts');
+  assert.ok(customer.includes('initPriceAlerts();'), 'boot must wire the alert form');
+  assert.ok(customer.includes('while the desk is open'), 'the card must honestly say alerts need the open desk');
+  assert.match(customer, /Notification\.permission === 'granted'/, 'browser notification must be best-effort on trigger');
+
+  const store = {};
+  const fakeStorage = {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); }
+  };
+  const ctx = vm.createContext({ localStorage: fakeStorage });
+  const keyLine = customer.match(/const PRICE_ALERTS_KEY = '[^']+';/)[0];
+  const metalsBlock = customer.slice(
+    customer.indexOf('const PRICE_ALERT_METALS = {'),
+    customer.indexOf('\n    };', customer.indexOf('const PRICE_ALERT_METALS = {')) + '\n    };'.length,
+  );
+  vm.runInContext([
+    keyLine, metalsBlock,
+    extractFn(customer, 'loadPriceAlerts'),
+    extractFn(customer, 'savePriceAlerts'),
+    extractFn(customer, 'priceAlertCurrent'),
+    extractFn(customer, 'priceAlertCrossed'),
+    'this.loadPriceAlerts = loadPriceAlerts; this.savePriceAlerts = savePriceAlerts;',
+    'this.priceAlertCurrent = priceAlertCurrent; this.priceAlertCrossed = priceAlertCrossed;',
+  ].join('\n'), ctx);
+
+  assert.equal(ctx.loadPriceAlerts().length, 0);
+  ctx.savePriceAlerts([{ id: 'a1', metal: 'gold916', condition: 'below', target: 15000, triggered: false, triggeredAt: 0, createdAt: 1 }]);
+  const loaded = ctx.loadPriceAlerts();
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].target, 15000);
+  assert.equal(loaded[0].metal, 'gold916');
+
+  // Corrupt/legacy entries are filtered, never resurrected.
+  fakeStorage.setItem('satyanarayan-price-alerts-v2', JSON.stringify([
+    { id: 'ok', metal: 'silver999', condition: 'above', target: '950', triggered: 1, triggeredAt: 'x' },
+    { id: 'bad-metal', metal: 'platinum', condition: 'below', target: 10 },
+    { id: 'bad-cond', metal: 'gold999', condition: 'sideways', target: 10 },
+    { id: 'bad-target', metal: 'gold999', condition: 'below', target: -5 },
+    null, 'junk'
+  ]));
+  const cleaned = ctx.loadPriceAlerts();
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].id, 'ok');
+  assert.equal(cleaned[0].target, 950);
+  assert.equal(cleaned[0].triggered, true);
+
+  assert.equal(ctx.priceAlertCurrent('gold916', { gold916Gram: 14250.5 }), 14250.5);
+  assert.equal(ctx.priceAlertCurrent('silver999', { silver999Gram: 0 }), null);
+  assert.equal(ctx.priceAlertCurrent('platinum', {}), null);
+
+  const below = { metal: 'gold916', condition: 'below', target: 14000 };
+  assert.equal(ctx.priceAlertCrossed(below, 14000), true);
+  assert.equal(ctx.priceAlertCrossed(below, 13990), true);
+  assert.equal(ctx.priceAlertCrossed(below, 14001), false);
+  const above = { metal: 'silver999', condition: 'above', target: 200 };
+  assert.equal(ctx.priceAlertCrossed(above, 200), true);
+  assert.equal(ctx.priceAlertCrossed(above, 199), false);
+  assert.equal(ctx.priceAlertCrossed(below, NaN), false);
+  assert.equal(ctx.priceAlertCrossed(null, 1), false);
 });
