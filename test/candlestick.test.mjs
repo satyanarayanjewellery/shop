@@ -4,108 +4,156 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const start = html.indexOf('    const CANDLE_LIMIT = ');
+const start = html.indexOf('    const CANDLE_LIB_SRC = ');
 const end = html.indexOf('    function renderChart() {', start);
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function desk(respond) {
   assert.ok(start > 0 && end > start);
   const nodes = new Map();
   const urls = [];
-  const clock = { now: 1_797_990_000_000 };
+  const calls = { setData: [], update: [], range: 0 };
+  const clock = { now: 1_798_030_000_000 };
   class FakeDate extends Date {
     static now() { return clock.now; }
   }
+  const series = { setData: (bars) => calls.setData.push(plain(bars)), update: (bar) => calls.update.push(plain(bar)), applyOptions() {} };
+  const chart = {
+    addSeries: () => series, applyOptions() {}, subscribeCrosshairMove() {},
+    priceScale: () => ({ applyOptions() {} }), timeScale: () => ({ setVisibleLogicalRange() { calls.range++; } })
+  };
   const context = vm.createContext({
     Date: FakeDate,
     document: {
       hidden: false,
       documentElement: { classList: { contains: () => false } },
       getElementById(id) {
-        if (!nodes.has(id)) nodes.set(id, { textContent: '', getContext: () => ({}) });
+        if (!nodes.has(id)) nodes.set(id, { textContent: '', style: {} });
         return nodes.get(id);
       }
     },
     state: { activeView: 'charts', chartStyle: 'candle' },
-    Chart: class { constructor(ctx, config) { this.config = config; } destroy() {} },
+    LightweightCharts: { createChart: () => chart, CandlestickSeries: {} },
     fmtTime: () => '3:05 pm',
     setTimeout: () => 1,
     clearTimeout() {},
     fetchWithTimeout: async (url) => { urls.push(url); return { json: respond(url) }; }
   });
-  vm.runInContext(`let priceChart = null; ${html.slice(start, end)}
+  vm.runInContext(`${html.slice(start, end)}
     var renderChart = renderCandleChart;
-    Object.assign(globalThis, { parseCandles, candleState, CANDLE_PROVIDERS, CANDLE_BARS, chart: () => priceChart });`, context);
-  return { context, urls, clock, text: (id) => nodes.get(id).textContent };
+    Object.assign(globalThis, { parseCandles, mergeCandles, candleState, CANDLE_PROVIDERS, CANDLE_BARS });`, context);
+  return { context, urls, calls, clock, text: (id) => nodes.get(id).textContent };
 }
 
+const T = 1_798_029_600_000; // a 10-minute boundary
+const M5 = 300_000;
 // Newest first, exactly as the exchanges send them.
 const ROWS = [
-  ['1797984000000', '3612.8', '3620.7', '3589.4', '3605.2', '1'],
-  ['1797897600000', '3600', '3633.9', '3574', '3612.7', '1']
+  [String(T + M5), '3605.2', '3608.3', '3604.9', '3606.9', '1'],
+  [String(T), '3603.5', '3605.2', '3601.4', '3605.2', '1'],
+  [String(T - M5), '3606.3', '3606.4', '3601.5', '3603.5', '1']
 ];
+const okx = (rows) => ({ code: '0', data: rows });
+
+test('the chart offers 1m, 5m, 10m, 30m, 1h and 1d for gold and silver', () => {
+  const buttons = [...html.matchAll(/data-candle-bar="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(buttons, ['1m', '5m', '10m', '30m', '1h', '1d']);
+  assert.deepEqual(Object.keys(desk(() => ({})).context.CANDLE_BARS), buttons);
+  assert.deepEqual([...html.matchAll(/data-candle-metal="([^"]+)"/g)].map((m) => m[1]), ['gold', 'silver']);
+});
 
 test('candles are sorted oldest first and impossible rows are dropped', () => {
   const { context } = desk(() => ({}));
   const candles = context.parseCandles([...ROWS, ['1797811200000', '10', '5', '1', '9'], ['x', '1', '1', '1', '1'], null]);
-  assert.deepEqual(candles.map((k) => k.t), [1797897600000, 1797984000000]);
-  assert.equal(candles[1].h, 3620.7);
+  assert.deepEqual(plain(candles.map((k) => k.t)), [T - M5, T, T + M5]);
   for (const bad of [null, [], [ROWS[0]]]) assert.throws(() => context.parseCandles(bad));
 });
 
-test('candlestick chart draws real open/high/low/close and says it is not the shop rate', async () => {
-  const { context, urls, text } = desk(() => ({ code: '0', data: ROWS }));
+test('10-minute candles are built from complete real 5-minute candles', () => {
+  const { context } = desk(() => ({}));
+  const merged = plain(context.mergeCandles(context.parseCandles(ROWS), 600_000));
+  assert.deepEqual(merged, [{ t: T, o: 3603.5, h: 3608.3, l: 3601.4, c: 3606.9 }], 'the half-filled first bucket is dropped');
+});
+
+test('candles draw in India time and say they are not the shop rate', async () => {
+  const { context, calls, text } = desk(() => okx(ROWS));
   context.renderChart();
   assert.match(text('chart-caption'), /Loading/);
   await flush();
-  const [body, wick] = context.chart().config.data.datasets;
-  assert.deepEqual(JSON.parse(JSON.stringify(body.data)), [[3600, 3612.7], [3605.2, 3612.8]]);
-  assert.deepEqual(JSON.parse(JSON.stringify(wick.data)), [[3574, 3633.9], [3589.4, 3620.7]]);
-  assert.notEqual(body.backgroundColor[0], body.backgroundColor[1], 'rising and falling candles need different colours');
-  assert.match(text('chart-caption'), /futures on OKX · US\$ per troy oz · Market guide only, not our shop rate/);
-  // Frequent rate repaints must neither refetch nor rebuild the chart.
-  const drawn = context.chart();
-  for (let i = 0; i < 5; i++) context.renderChart();
-  assert.equal(urls.length, 1);
-  assert.equal(context.chart(), drawn);
+  assert.equal(calls.setData.length, 1);
+  assert.deepEqual(calls.setData[0][1], { time: T / 1000 + 19800, open: 3603.5, high: 3605.2, low: 3601.4, close: 3605.2 });
+  assert.match(text('chart-caption'), /futures on OKX · US\$ per oz · India time · Market guide only, not our shop rate/);
+  assert.equal(text('candle-close'), '$3,606.90 ▲ +0.05%');
+  assert.equal(text('candle-ohl'), 'Open $3,605.20 · High $3,608.30 · Low $3,604.90');
+});
+
+test('live updates fetch only new candles and keep the zoom position', async () => {
+  let rows = ROWS;
+  const d = desk(() => okx(rows));
+  d.context.renderChart();
+  await flush();
+  for (let i = 0; i < 5; i++) d.context.renderChart();
+  await flush();
+  assert.equal(d.urls.length, 1, 'frequent rate repaints must not refetch');
+  assert.match(d.urls[0], /limit=300$/);
+
+  rows = [[String(T + 2 * M5), '3607', '3609', '3606', '3608', '1'], [String(T + M5), '3605.2', '3608.3', '3604.9', '3607', '1']];
+  d.clock.now += 5001;
+  d.context.renderChart();
+  await flush();
+  assert.match(d.urls[1], /limit=3$/);
+  assert.equal(d.calls.setData.length, 1);
+  assert.equal(d.calls.range, 1);
+  assert.deepEqual(d.calls.update.map((k) => k.close), [3607, 3608], 'the closing candle is finalised and the new one added');
+
+  // After a long pause the new candles no longer overlap, so the full history is reloaded.
+  rows = [[String(T + 9 * M5), '3607', '3609', '3606', '3608', '1'], [String(T + 8 * M5), '3605', '3608', '3604', '3607', '1']];
+  d.clock.now += 5001;
+  d.context.renderChart();
+  await flush();
+  assert.match(d.urls.at(-1), /limit=300$/);
+  assert.equal(d.calls.setData.length, 2);
 });
 
 test('candles fall back to Bybit, and an outage never shows invented prices', async () => {
-  const backup = desk((url) => (url.includes('okx') ? { code: '51001', data: [] } : { retCode: 0, result: { list: ROWS } }));
+  const backup = desk((url) => (new URL(url).hostname === 'www.okx.com' ? { code: '51001', data: [] } : { retCode: 0, result: { list: ROWS } }));
   backup.context.renderChart();
   await flush();
   assert.match(backup.text('chart-caption'), /futures on Bybit/);
 
-  const down = desk(() => { throw new Error('offline'); });
-  down.context.renderChart();
-  await flush();
-  assert.equal(down.context.chart(), null);
-  assert.match(down.text('chart-caption'), /could not load/);
-  down.context.renderChart();
-  assert.equal(down.urls.length, 2, 'failures must not be retried on every repaint');
-});
-
-test('saved candles are marked as saved when a refresh fails', async () => {
-  let online = true;
-  const d = desk(() => { if (!online) throw new Error('offline'); return { code: '0', data: ROWS }; });
+  let online = false;
+  const d = desk(() => { if (!online) throw new Error('offline'); return okx(ROWS); });
   d.context.renderChart();
   await flush();
+  assert.equal(d.calls.setData.length, 0);
+  assert.match(d.text('chart-caption'), /could not load/);
+  d.context.renderChart();
+  assert.equal(d.urls.length, 2, 'failures must not be retried on every repaint');
+
+  online = true;
+  d.clock.now += 30_001;
+  d.context.renderChart();
+  await flush();
+  assert.equal(d.calls.setData.length, 1);
   online = false;
-  d.clock.now += 61_000;
+  d.clock.now += 30_001;
   d.context.renderChart();
   await flush();
-  assert.ok(d.context.chart());
-  assert.match(d.text('chart-caption'), /^Saved at 3:05 pm, could not refresh/);
+  assert.match(d.text('chart-caption'), /^Not live, last updated 3:05 pm/);
 });
 
-test('candlestick hosts are allowed by the CSP and candles never price the board', () => {
+test('candlestick sources are allowed by the CSP, integrity-checked, and never price the board', () => {
   const allowed = new Set(html.match(/connect-src([^;]*)/)[1].trim().split(/\s+/));
   const { context } = desk(() => ({}));
   assert.equal(context.CANDLE_PROVIDERS.length, 2);
   for (const provider of context.CANDLE_PROVIDERS) {
-    const { origin } = new URL(provider.url('XAU', context.CANDLE_BARS['1D']));
+    const { origin } = new URL(provider.url('XAU', context.CANDLE_BARS['1d'], 300));
     assert.ok(allowed.has(origin), `${provider.name} (${origin}) must be in connect-src`);
   }
-  assert.ok(html.includes('data-chart-style="candle"'));
-  assert.doesNotMatch(html.slice(start, end), /state\.prices|computeCityPrices|state\.history/);
+  const engine = html.slice(start, end);
+  assert.match(engine, /lightweight-charts@\d+\.\d+\.\d+\//, 'the library version must be pinned');
+  assert.match(engine, /CANDLE_LIB_INTEGRITY = 'sha384-[A-Za-z0-9+/=]{64}'/);
+  assert.match(engine, /s\.integrity = CANDLE_LIB_INTEGRITY/);
+  assert.doesNotMatch(engine, /state\.prices|computeCityPrices|state\.history/);
 });
