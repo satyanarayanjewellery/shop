@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.1.05 Beta';
+  const ADMIN_APP_VERSION = 'v1.1.06 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -3319,7 +3319,8 @@
         stockStatus: normalizeStockStatus(updatedFields.stockStatus ?? x.stockStatus),
         stockQty: normalizeStockQty(updatedFields.stockQty ?? x.stockQty),
         featured: updatedFields.featured !== undefined ? Boolean(updatedFields.featured) : Boolean(x.featured),
-        note: updatedFields.note
+        note: updatedFields.note,
+        media: mergeMedia(x.media || []).map(({ _previewBlob, ...m }) => m)
       };
     });
     if (!found) throw new Error('Item no longer exists on GitHub.');
@@ -3332,7 +3333,7 @@
     await ghContentsRequest('PUT', CATALOG_MANIFEST_REPO_PATH, putPayload);
 
     state.admin.publishedItems = state.admin.publishedItems.map((x) => (
-      x.id === updatedFields.id ? { ...x, ...updatedFields } : x
+      x.id === updatedFields.id ? { ...x, ...fields, media: mergeMedia(x.media || []) } : x
     ));
   }
 
@@ -3608,6 +3609,80 @@
     return pool.find((x) => x.id === id) || null;
   }
 
+  // --- Photos & videos of an existing item (edit dialog) ---
+  function resetEditMedia(item) {
+    (state.admin.editMedia?.added || []).forEach((f) => URL.revokeObjectURL(f.previewUrl));
+    state.admin.editMedia = { existing: Array.isArray(item?.media) ? item.media.slice() : [], removed: new Set(), added: [] };
+    renderEditMedia();
+  }
+
+  function renderEditMedia() {
+    const box = $('edit-media-list');
+    const edit = state.admin.editMedia;
+    if (!box || !edit) return;
+    const thumb = (type, src, attr) => `<div style="position:relative;width:4.5rem;height:4.5rem">${type === 'video' ? '<div style="display:flex;width:100%;height:100%;align-items:center;justify-content:center">▶</div>' : `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:0.5rem" />`}<button type="button" class="btn btn-ghost btn-xs" ${attr} aria-label="Remove this photo" style="position:absolute;top:2px;right:2px;min-width:1.75rem;min-height:1.75rem">✕</button></div>`;
+    const kept = edit.existing.map((m, i) => {
+      if (edit.removed.has(i)) return '';
+      const shown = resolveDisplayMedia({ media: [m] })[0];
+      return shown ? thumb(shown.type, shown.src, `data-remove-existing="${i}"`) : '';
+    });
+    box.innerHTML = kept.concat(edit.added.map((f, i) => thumb(f.type, f.previewUrl, `data-remove-added="${i}"`))).join('');
+  }
+
+  function addEditMediaFiles(fileList) {
+    const edit = state.admin.editMedia;
+    if (!edit) return;
+    for (const file of Array.from(fileList || [])) {
+      if (edit.existing.length - edit.removed.size + edit.added.length >= MAX_MEDIA_PER_ITEM) {
+        showToast(`Maximum ${MAX_MEDIA_PER_ITEM} photos/videos per jewellery item.`, 'alert');
+        break;
+      }
+      const isImg = ALLOWED_IMAGE_MIME.test(file.type || '');
+      const isVid = ALLOWED_VIDEO_MIME.test(file.type || '');
+      if (!isImg && !isVid) { showToast(`Unsupported file "${file.name}".`, 'alert'); continue; }
+      if (file.size > (isImg ? MAX_IMAGE_BYTES : MAX_VIDEO_LOCAL_BYTES)) { showToast(`"${file.name}" is too large.`, 'alert'); continue; }
+      edit.added.push({ file, type: isVid ? 'video' : 'image', mime: file.type, previewUrl: URL.createObjectURL(file) });
+    }
+    renderEditMedia();
+  }
+
+  function removeEditMedia(event) {
+    const btn = event.target.closest('[data-remove-existing],[data-remove-added]');
+    const edit = state.admin.editMedia;
+    if (!btn || !edit) return;
+    if (btn.dataset.removeExisting !== undefined) edit.removed.add(Number(btn.dataset.removeExisting));
+    else URL.revokeObjectURL(edit.added.splice(Number(btn.dataset.removeAdded), 1)[0].previewUrl);
+    renderEditMedia();
+  }
+
+  function collectEditMedia() {
+    const edit = state.admin.editMedia || { existing: [], removed: new Set(), added: [] };
+    return {
+      kept: edit.existing.filter((m, i) => !edit.removed.has(i)),
+      mediaRemove: edit.existing.filter((m, i) => edit.removed.has(i)).map((m) => m.src).filter(Boolean),
+      mediaAdd: edit.added.map((f) => ({ type: f.type, mime: f.mime, name: f.file.name, blob: f.file }))
+    };
+  }
+
+  async function uploadExtraMedia(id, name, entries) {
+    const safeId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').replace(/^[^a-zA-Z0-9]+/, '') || 'prod';
+    const stamp = Date.now();
+    const uploaded = [];
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      const isVideo = entry.type === 'video';
+      if (isVideo && entry.blob.size > MAX_VIDEO_PUBLISH_BYTES) throw new Error(`Video "${entry.name}" exceeds the 20 MB website publish limit.`);
+      let blob = entry.blob;
+      let mime = entry.mime || blob.type;
+      let ext = mediaExtFromFile({ type: mime });
+      if (!isVideo) ({ blob, mime, ext } = await optimizeImageForPublish(blob, mime));
+      const src = `${CATALOG_MEDIA_PREFIX}${safeId}-${stamp}-${i}.${ext}`;
+      await ghContentsRequest('PUT', src, { message: `Add jewellery media for ${name}`, content: await blobToBase64(blob), branch: CATALOG_REPO_BRANCH });
+      uploaded.push({ type: isVideo ? 'video' : 'image', src, mime, _previewBlob: entry.blob });
+    }
+    return uploaded;
+  }
+
   function openEditModal(id, src) {
     const item = findItem(id, src);
     if (!item) return;
@@ -3630,6 +3705,7 @@
     $('edit-featured').checked = Boolean(item.featured);
     $('edit-note').value = item.note || '';
     $('edit-modal-sub').textContent = src === 'local' ? 'Updates this local draft in IndexedDB.' : 'Publishes updated details straight to catalog/products.json on GitHub.';
+    resetEditMedia(item);
     openDialog('edit-modal');
   }
 
@@ -5189,6 +5265,8 @@
     const closeEdit = () => closeDialog('edit-modal');
     $('btn-close-edit')?.addEventListener('click', closeEdit);
     $('btn-cancel-edit')?.addEventListener('click', closeEdit);
+    $('edit-media-input')?.addEventListener('change', (e) => { addEditMediaFiles(e.target.files); e.target.value = ''; });
+    $('edit-media-list')?.addEventListener('click', removeEditMedia);
     $('edit-modal')?.addEventListener('click', (e) => { if (e.target.id === 'edit-modal') closeEdit(); });
     $('btn-edit-autoprice')?.addEventListener('click', () => {
       if (!state.prices) return showToast('Waiting for live bullion rates…', 'alert');
@@ -5244,12 +5322,14 @@
         if (src === 'local') {
           const existing = findItem(id, 'local');
           if (!existing) throw new Error('Draft not found.');
-          const merged = { ...existing, ...updated };
+          const { kept, mediaAdd } = collectEditMedia();
+          const merged = { ...existing, ...updated, media: [...kept, ...mediaAdd] };
           await saveLocalDraft(merged);
           state.admin.localItems = state.admin.localItems.map((x) => (x.id === id ? merged : x));
           showToast('Local draft updated.', 'success');
         } else {
-          await updatePublishedItemOnGitHub(updated);
+          const { mediaAdd, mediaRemove } = collectEditMedia();
+          await updatePublishedItemOnGitHub({ ...updated, mediaAdd, mediaRemove });
           showToast(`Updated "${name}" live on GitHub!`, 'success');
         }
         closeEdit();
