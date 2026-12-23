@@ -1830,7 +1830,7 @@
         </div>
 
         <!-- Growth Summary KPIs -->
-        <div class="grid grid-cols-2 gap-3 mb-4">
+        <div id="chart-growth-cards" class="grid grid-cols-2 gap-3 mb-4">
           <div class="rounded-xl bg-slate-900/80 border border-amber-500/25 px-3.5 py-2.5">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[11px] font-medium text-amber-200/80">Gold 24K Growth</span>
@@ -1851,7 +1851,7 @@
         </div>
 
         <!-- Metric / Dataset Tabs -->
-        <div class="inline-flex flex-wrap gap-1 bg-slate-900/90 p-1 rounded-lg border border-slate-800 mb-4">
+        <div id="chart-dataset-tabs" class="inline-flex flex-wrap gap-1 bg-slate-900/90 p-1 rounded-lg border border-slate-800 mb-4">
           <button data-chart-view="growthPct" type="button" class="chart-tab-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500 text-slate-950 transition-colors duration-150">Growth %</button>
           <button data-chart-view="yoy" type="button" class="chart-tab-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition-colors duration-150">Yearly %</button>
           <button data-chart-view="goldPrice" type="button" class="chart-tab-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition-colors duration-150">Gold 24K (&#8377;)</button>
@@ -1861,23 +1861,31 @@
           <button data-chart-view="purityMix" type="button" class="chart-tab-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition-colors duration-150">Purity Compare</button>
         </div>
 
-        <!-- Candlestick controls: shown only for the Candlestick chart type -->
-        <div id="candle-controls" class="hidden mb-3">
-          <div class="flex flex-wrap items-center gap-2">
+        <!-- Trading chart: replaces the yearly panels while Candlestick is selected -->
+        <div id="candle-box" class="hidden">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
             <div class="inline-flex gap-1 bg-slate-900/90 p-1 rounded-lg border border-slate-800" role="group" aria-label="Candlestick metal">
-              <button data-candle-metal="gold" type="button" aria-pressed="1" class="px-2.5 py-1 rounded-md text-[11px] transition-colors duration-150 font-semibold bg-amber-500 text-slate-950">Gold</button>
-              <button data-candle-metal="silver" type="button" aria-pressed="0" class="px-2.5 py-1 rounded-md text-[11px] transition-colors duration-150 font-medium text-slate-300 hover:text-white">Silver</button>
+              <button data-candle-metal="gold" type="button" aria-label="Gold" aria-pressed="1" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-semibold bg-amber-500 text-slate-950">Gold</button>
+              <button data-candle-metal="silver" type="button" aria-label="Silver" aria-pressed="0" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">Silver</button>
             </div>
             <div class="inline-flex gap-1 bg-slate-900/90 p-1 rounded-lg border border-slate-800" role="group" aria-label="Candlestick period">
-              <button data-candle-bar="1H" type="button" aria-pressed="0" class="px-2.5 py-1 rounded-md text-[11px] transition-colors duration-150 font-medium text-slate-300 hover:text-white">1 Hour</button>
-              <button data-candle-bar="4H" type="button" aria-pressed="0" class="px-2.5 py-1 rounded-md text-[11px] transition-colors duration-150 font-medium text-slate-300 hover:text-white">4 Hours</button>
-              <button data-candle-bar="1D" type="button" aria-pressed="1" class="px-2.5 py-1 rounded-md text-[11px] transition-colors duration-150 font-semibold bg-amber-500 text-slate-950">1 Day</button>
+              <button data-candle-bar="1m" type="button" aria-label="1 minute" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1m</button>
+              <button data-candle-bar="5m" type="button" aria-label="5 minutes" aria-pressed="true" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-semibold bg-amber-500 text-slate-950">5m</button>
+              <button data-candle-bar="10m" type="button" aria-label="10 minutes" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">10m</button>
+              <button data-candle-bar="30m" type="button" aria-label="30 minutes" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">30m</button>
+              <button data-candle-bar="1h" type="button" aria-label="1 hour" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1h</button>
+              <button data-candle-bar="1d" type="button" aria-label="1 day" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1d</button>
             </div>
           </div>
-          <p class="text-[11px] text-slate-400 mt-2">Green = price went up. Red = price went down. Tap a candle for its prices.</p>
+          <div id="candle-prices" class="mb-2 tabular-nums">
+            <p id="candle-close" class="text-lg font-bold">--</p>
+            <p id="candle-ohl" class="text-[11px] text-slate-400">&nbsp;</p>
+          </div>
+          <div id="candle-chart" class="w-full" style="height:min(48vh,520px);min-height:280px" role="img" aria-labelledby="chart-title" aria-describedby="candle-prices"></div>
+          <p class="text-[11px] text-slate-400 mt-2">Drag to move, pinch to zoom, press and hold a candle for its prices.</p>
         </div>
 
-        <div class="relative h-80 sm:h-96 w-full" role="img" aria-labelledby="chart-title" aria-describedby="chart-caption">
+        <div id="year-chart-box" class="relative h-80 sm:h-96 w-full" role="img" aria-labelledby="chart-title" aria-describedby="chart-caption">
           <canvas id="priceChart"></canvas>
           <!-- Text equivalent: the canvas is unreadable to screen readers and stays blank if the
                chart library cannot load offline, so the series figures are always in the DOM. -->
@@ -5304,26 +5312,41 @@
     // The stored history has one price per year, so it cannot form candles. These come from
     // public XAU/XAG perpetual futures. They never feed the rate board and are labelled as
     // futures in US$, because converting old candles at today's USD/INR would misstate them.
-    const CANDLE_LIMIT = 40;
-    const CANDLE_REFRESH_MS = 60000;
+    const CANDLE_LIB_SRC = 'https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js';
+    const CANDLE_LIB_INTEGRITY = 'sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX';
+    const CANDLE_HISTORY = 300; // most candles OKX returns in one request
+    const CANDLE_LIVE_MS = 5000;
+    const CANDLE_RETRY_MS = 30000;
+    const IST_SHIFT_SECONDS = 19800; // the library draws UTC, so shift intraday candles to IST
+    // Neither exchange offers 10-minute candles; `merge` builds them from real 5-minute ones.
     const CANDLE_BARS = {
-      '1H': { label: 'Hourly', okx: '1H', bybit: '60' },
-      '4H': { label: '4-Hour', okx: '4H', bybit: '240' },
-      '1D': { label: 'Daily', okx: '1Dutc', bybit: 'D' }
+      '1m': { label: '1 Minute', ms: 60000, okx: '1m', bybit: '1' },
+      '5m': { label: '5 Minutes', ms: 300000, okx: '5m', bybit: '5' },
+      '10m': { label: '10 Minutes', ms: 300000, okx: '5m', bybit: '5', merge: 600000 },
+      '30m': { label: '30 Minutes', ms: 1800000, okx: '30m', bybit: '30' },
+      '1h': { label: '1 Hour', ms: 3600000, okx: '1H', bybit: '60' },
+      '1d': { label: '1 Day', ms: 86400000, okx: '1Dutc', bybit: 'D' }
     };
     const CANDLE_PROVIDERS = [
       {
         name: 'OKX',
-        url: (sym, bar) => `https://www.okx.com/api/v5/market/candles?instId=${sym}-USDT-SWAP&bar=${bar.okx}&limit=${CANDLE_LIMIT}`,
+        url: (sym, bar, limit) => `https://www.okx.com/api/v5/market/candles?instId=${sym}-USDT-SWAP&bar=${bar.okx}&limit=${limit}`,
         rows: (j) => (j && j.code === '0' ? j.data : null)
       },
       {
         name: 'Bybit',
-        url: (sym, bar) => `https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}USDT&interval=${bar.bybit}&limit=${CANDLE_LIMIT}`,
+        url: (sym, bar, limit) => `https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}USDT&interval=${bar.bybit}&limit=${limit}`,
         rows: (j) => (j && j.retCode === 0 && j.result ? j.result.list : null)
       }
     ];
-    const candleState = { metal: 'gold', bar: '1D', cache: new Map(), lastTry: new Map(), inFlight: new Set(), timerId: null };
+    const candleState = {
+      metal: 'gold', bar: '5m', cache: new Map(), nextTry: new Map(), inFlight: new Set(),
+      timerId: null, lib: null, libFailedAt: 0, chart: null, series: null, drawn: '', version: '', lastTime: 0, isDark: null, bars: [], hover: null
+    };
+
+    function isCandleOnScreen() {
+      return state.activeView === 'charts' && state.chartStyle === 'candle' && !document.hidden;
+    }
 
     // Both exchanges send [startMs, open, high, low, close, ...], newest first.
     function parseCandles(rows) {
@@ -5336,111 +5359,176 @@
       return candles.sort((a, b) => a.t - b.t);
     }
 
-    async function loadCandles(metal, barKey) {
-      const key = `${metal}:${barKey}`;
-      if (candleState.inFlight.has(key)) return;
-      candleState.inFlight.add(key);
-      candleState.lastTry.set(key, Date.now());
-      try {
-        for (const provider of CANDLE_PROVIDERS) {
-          try {
-            const { json } = await fetchWithTimeout(provider.url(metal === 'silver' ? 'XAG' : 'XAU', CANDLE_BARS[barKey]), 6000);
-            const candles = parseCandles(provider.rows(json));
-            candleState.cache.set(key, { candles, provider: provider.name, at: Date.now() });
-            break;
-          } catch { /* try the next exchange */ }
+    function mergeCandles(candles, bucketMs) {
+      const merged = [];
+      for (const k of candles) {
+        const t = Math.floor(k.t / bucketMs) * bucketMs;
+        const open = merged[merged.length - 1];
+        if (open && open.t === t) {
+          open.h = Math.max(open.h, k.h);
+          open.l = Math.min(open.l, k.l);
+          open.c = k.c;
+        } else if (merged.length || k.t === t) {
+          merged.push({ ...k, t }); // a first bucket missing its opening candle is skipped
         }
-      } finally {
-        candleState.inFlight.delete(key);
-        clearTimeout(candleState.timerId);
-        candleState.timerId = setTimeout(() => {
-          if (!document.hidden && state.activeView === 'charts' && state.chartStyle === 'candle') renderChart();
-        }, CANDLE_REFRESH_MS);
-        if (state.activeView === 'charts' && state.chartStyle === 'candle') renderChart();
       }
+      return merged;
     }
 
-    function candleLabel(t, barKey) {
-      // Daily candles open at 00:00 UTC, so their date is read in UTC; shorter ones show IST.
-      return barKey === '1D'
-        ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-        : new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+    async function fetchCandles(provider, metal, bar, limit) {
+      const { json } = await fetchWithTimeout(provider.url(metal === 'silver' ? 'XAG' : 'XAU', bar, limit), 6000);
+      return parseCandles(provider.rows(json));
     }
 
-    function renderCandleChart() {
-      const { metal, bar } = candleState;
-      const key = `${metal}:${bar}`;
-      if (Date.now() - (candleState.lastTry.get(key) || 0) >= CANDLE_REFRESH_MS) loadCandles(metal, bar);
+    // Full history once, then only the newest few candles. Exchanges are never mixed in one chart.
+    async function syncCandles() {
+      const { metal, bar: barKey } = candleState;
+      const key = `${metal}:${barKey}`;
+      if (candleState.inFlight.has(key) || Date.now() < (candleState.nextTry.get(key) || 0)) return;
+      candleState.inFlight.add(key);
+      const bar = CANDLE_BARS[barKey];
       const saved = candleState.cache.get(key);
-      const loading = candleState.inFlight.has(key);
-      const metalName = metal === 'silver' ? 'Silver' : 'Gold';
-      const titleEl = document.getElementById('chart-title');
-      const caption = document.getElementById('chart-caption');
-      const srSummary = document.getElementById('chart-sr-summary');
-      titleEl.textContent = `${metalName} Candlestick — ${CANDLE_BARS[bar].label}`;
+      const providers = CANDLE_PROVIDERS.slice().sort((a, b) => Number(Boolean(saved) && b.name === saved.provider) - Number(Boolean(saved) && a.name === saved.provider));
+      let ok = false;
+      for (const provider of providers) {
+        try {
+          let raw = null;
+          if (saved && saved.provider === provider.name) {
+            const fresh = await fetchCandles(provider, metal, bar, 3);
+            // Join only when the new candles overlap the saved ones; otherwise reload the gap.
+            if (fresh[0].t <= saved.raw[saved.raw.length - 1].t) {
+              raw = saved.raw.filter((k) => k.t < fresh[0].t).concat(fresh);
+            }
+          }
+          const load = raw ? saved.load : Date.now();
+          candleState.cache.set(key, { raw: raw || await fetchCandles(provider, metal, bar, CANDLE_HISTORY), provider: provider.name, load, at: Date.now() });
+          ok = true;
+          break;
+        } catch { /* try the next exchange */ }
+      }
+      const wait = ok ? CANDLE_LIVE_MS : CANDLE_RETRY_MS;
+      candleState.nextTry.set(key, Date.now() + wait);
+      candleState.inFlight.delete(key);
+      if (key !== `${candleState.metal}:${candleState.bar}`) return;
+      clearTimeout(candleState.timerId);
+      candleState.timerId = setTimeout(() => { if (isCandleOnScreen()) renderChart(); }, wait);
+      if (isCandleOnScreen()) renderChart();
+    }
 
-      if (!saved) {
-        if (priceChart) { priceChart.destroy(); priceChart = null; }
-        caption.textContent = loading ? 'Loading candles…' : 'Candles could not load. Check your internet; trying again in a minute.';
-        if (srSummary) srSummary.textContent = caption.textContent;
+    function loadCandleLibrary() {
+      if (typeof LightweightCharts !== 'undefined') return true;
+      if (candleState.lib || Date.now() - candleState.libFailedAt < CANDLE_RETRY_MS) return false;
+      const s = candleState.lib = document.createElement('script');
+      s.src = CANDLE_LIB_SRC;
+      s.integrity = CANDLE_LIB_INTEGRITY;
+      s.crossOrigin = 'anonymous';
+      s.onload = () => { candleState.lib = null; if (isCandleOnScreen()) renderChart(); };
+      s.onerror = () => {
+        candleState.lib = null;
+        candleState.libFailedAt = Date.now();
+        s.remove();
+        if (isCandleOnScreen()) renderChart();
+      };
+      document.head.appendChild(s);
+      return false;
+    }
+
+    function candleTheme(isDark) {
+      const p = isDark
+        ? { text: '#AD999E', grid: 'rgba(212, 175, 55, 0.08)', line: '#3A232A', up: '#26A69A', down: '#EF5350' }
+        : { text: '#55544E', grid: 'rgba(161, 124, 45, 0.12)', line: '#E5E1D7', up: '#0B7D71', down: '#C62828' };
+      return {
+        chart: {
+          layout: { background: { color: 'transparent' }, textColor: p.text, fontSize: 11 },
+          grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
+          rightPriceScale: { borderColor: p.line },
+          timeScale: { borderColor: p.line }
+        },
+        series: { upColor: p.up, downColor: p.down, wickUpColor: p.up, wickDownColor: p.down, borderVisible: false }
+      };
+    }
+
+    function paintCandlePrices() {
+      const closeEl = document.getElementById('candle-close');
+      const restEl = document.getElementById('candle-ohl');
+      const { bars, hover } = candleState;
+      const k = (hover && bars.find((bar) => bar.time === hover)) || bars[bars.length - 1];
+      if (!k) { closeEl.textContent = '--'; restEl.textContent = '\u00a0'; return; }
+      const f = (v) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const pct = ((k.close - k.open) / k.open) * 100;
+      const { upColor, downColor } = candleTheme(candleState.isDark).series;
+      closeEl.style.color = pct >= 0 ? upColor : downColor;
+      closeEl.textContent = `${f(k.close)} ${pct >= 0 ? '▲ +' : '▼ '}${pct.toFixed(2)}%`;
+      restEl.textContent = `Open ${f(k.open)} · High ${f(k.high)} · Low ${f(k.low)}`;
+    }
+
+    // Called on every rate repaint, so each step is skipped unless something changed.
+    function renderCandleChart() {
+      syncCandles();
+      const libReady = loadCandleLibrary();
+      const { metal, bar: barKey } = candleState;
+      const bar = CANDLE_BARS[barKey];
+      const key = `${metal}:${barKey}`;
+      const saved = candleState.cache.get(key);
+      const metalName = metal === 'silver' ? 'Silver' : 'Gold';
+      const caption = document.getElementById('chart-caption');
+      document.getElementById('chart-title').textContent = `${metalName} — ${bar.label}`;
+
+      if (!saved || !libReady) {
+        const failed = libReady ? !candleState.inFlight.has(key) : !candleState.lib;
+        caption.textContent = failed ? 'Chart could not load. Check your internet; trying again shortly.' : 'Loading chart…';
+        if (candleState.series && candleState.drawn) candleState.series.setData([]);
+        candleState.drawn = '';
+        candleState.bars = [];
+        candleState.hover = null;
+        paintCandlePrices();
         return;
       }
 
-      const usd = (v) => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const { candles, provider, at } = saved;
-      const isStale = !loading && Date.now() - at > CANDLE_REFRESH_MS;
-      caption.textContent = `${isStale ? `Saved at ${fmtTime(new Date(at))}, could not refresh · ` : ''}${metalName} futures on ${provider} · US$ per troy oz · Market guide only, not our shop rate`;
-      const last = candles[candles.length - 1];
-      if (srSummary) {
-        srSummary.textContent = `${metalName} futures, ${candles.length} candles from ${candleLabel(candles[0].t, bar)} to ${candleLabel(last.t, bar)}. `
-          + `Latest: open ${usd(last.o)}, high ${usd(last.h)}, low ${usd(last.l)}, close ${usd(last.c)} per troy ounce.`;
+      const isStale = Date.now() - saved.at > CANDLE_RETRY_MS;
+      caption.textContent = `${isStale ? `Not live, last updated ${fmtTime(new Date(saved.at))} · ` : ''}${metalName} futures on ${saved.provider} · US$ per oz${barKey === '1d' ? '' : ' · India time'} · Market guide only, not our shop rate`;
+
+      const isDark = document.documentElement.classList.contains('theme-dark');
+      const theme = candleTheme(isDark);
+      if (!candleState.chart) {
+        candleState.chart = LightweightCharts.createChart(document.getElementById('candle-chart'), {
+          autoSize: true,
+          localization: { locale: 'en-IN' },
+          handleScroll: { vertTouchDrag: false } // keep the page scrollable on phones
+        });
+        candleState.series = candleState.chart.addSeries(LightweightCharts.CandlestickSeries, { priceFormat: { type: 'price', precision: 2, minMove: 0.01 } });
+        candleState.chart.subscribeCrosshairMove((move) => {
+          candleState.hover = move && move.time ? move.time : null;
+          paintCandlePrices();
+        });
+      }
+      if (candleState.isDark !== isDark) {
+        candleState.isDark = isDark;
+        candleState.chart.applyOptions(theme.chart);
+        candleState.series.applyOptions(theme.series);
       }
 
-      // Rates repaint many times a minute; only redraw when the candles or the room change.
-      const isDark = document.documentElement.classList.contains('theme-dark');
-      const drawKey = `${key}:${at}:${isDark}`;
-      if (priceChart && priceChart.candleKey === drawKey) return;
-      if (priceChart) { priceChart.destroy(); priceChart = null; }
-
-      const pal = isDark
-        ? { up: '#34D399', down: '#F87171', tick: '#AD999E', grid: 'rgba(212, 175, 55, 0.08)', bg: '#130B0E', border: '#3A232A', title: '#F8FAFC', body: '#E2E8F0' }
-        : { up: '#15803D', down: '#B91C1C', tick: '#6E6C63', grid: 'rgba(161, 124, 45, 0.14)', bg: '#FFFFFF', border: '#E5E1D7', title: '#282722', body: '#55544E' };
-      const colours = candles.map((k) => (k.c >= k.o ? pal.up : pal.down));
-      priceChart = new Chart(document.getElementById('priceChart').getContext('2d'), {
-        type: 'bar',
-        data: {
-          labels: candles.map((k) => candleLabel(k.t, bar)),
-          // Chart.js paints the first dataset on top: body over wick.
-          datasets: [
-            { label: 'Open to close', data: candles.map((k) => [Math.min(k.o, k.c), Math.max(k.o, k.c)]), backgroundColor: colours, grouped: false, barPercentage: 0.8, categoryPercentage: 0.9, minBarLength: 2 },
-            { label: 'Low to high', data: candles.map((k) => [k.l, k.h]), backgroundColor: colours, grouped: false, barThickness: 1.5 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: pal.bg, borderColor: pal.border, borderWidth: 1, titleColor: pal.title, bodyColor: pal.body, padding: 10, displayColors: false,
-              filter: (item) => item.datasetIndex === 0,
-              callbacks: {
-                label: (item) => {
-                  const k = candles[item.dataIndex];
-                  return [`Open ${usd(k.o)}`, `High ${usd(k.h)}`, `Low ${usd(k.l)}`, `Close ${usd(k.c)}`];
-                }
-              }
-            }
-          },
-          scales: {
-            x: { grid: { color: pal.grid }, ticks: { color: pal.tick, font: { size: 10 }, maxRotation: 45, maxTicksLimit: 8 } },
-            y: { beginAtZero: false, grace: '5%', grid: { color: pal.grid }, ticks: { color: pal.tick, font: { size: 11 }, callback: (v) => '$' + Number(v).toLocaleString('en-US') } }
-          }
-        }
-      });
-      priceChart.candleKey = drawKey;
+      const drawn = `${key}:${saved.provider}:${saved.load}`;
+      const version = `${drawn}:${saved.at}`;
+      if (candleState.version === version && candleState.drawn === drawn) return;
+      const shift = barKey === '1d' ? 0 : IST_SHIFT_SECONDS;
+      const bars = (bar.merge ? mergeCandles(saved.raw, bar.merge) : saved.raw)
+        .map((k) => ({ time: k.t / 1000 + shift, open: k.o, high: k.h, low: k.l, close: k.c }));
+      if (candleState.drawn === drawn) {
+        // Same chart: move only the newest candles so the customer's zoom and position stay put.
+        bars.filter((k) => k.time >= candleState.lastTime).forEach((k) => candleState.series.update(k));
+      } else {
+        candleState.hover = null;
+        candleState.chart.applyOptions({ timeScale: { timeVisible: barKey !== '1d', secondsVisible: false, rightOffset: 4 } });
+        candleState.chart.priceScale('right').applyOptions({ autoScale: true });
+        candleState.series.setData(bars);
+        candleState.chart.timeScale().setVisibleLogicalRange({ from: bars.length - 60, to: bars.length + 4 });
+      }
+      candleState.drawn = drawn;
+      candleState.version = version;
+      candleState.lastTime = bars[bars.length - 1].time;
+      candleState.bars = bars;
+      paintCandlePrices();
     }
 
     function paintChartButtons() {
@@ -5449,28 +5537,29 @@
         b.className = `${base} rounded-md transition-colors duration-150 ${on ? 'font-semibold bg-amber-500 text-slate-950' : 'font-medium text-slate-300 hover:text-white'}`;
         b.setAttribute('aria-pressed', String(on));
       });
-      const isCandle = state.chartStyle === 'candle';
       paint('.chart-style-btn', 'chart-style-btn px-2 py-1 text-[11px]', (d) => d.chartStyle === state.chartStyle);
-      // Candles have their own metal and period, so no yearly dataset tab is active.
-      paint('.chart-tab-btn', 'chart-tab-btn px-2.5 py-1 text-xs', (d) => !isCandle && d.chartView === state.chartView);
-      paint('[data-candle-metal]', 'px-2.5 py-1 text-[11px]', (d) => d.candleMetal === candleState.metal);
-      paint('[data-candle-bar]', 'px-2.5 py-1 text-[11px]', (d) => d.candleBar === candleState.bar);
+      paint('.chart-tab-btn', 'chart-tab-btn px-2.5 py-1 text-xs', (d) => d.chartView === state.chartView);
+      paint('[data-candle-metal]', 'px-2.5 py-1.5 text-xs', (d) => d.candleMetal === candleState.metal);
+      paint('[data-candle-bar]', 'px-2.5 py-1.5 text-xs', (d) => d.candleBar === candleState.bar);
     }
 
     function renderChart() {
       const chartsView = document.getElementById('view-charts');
       if (chartsView && chartsView.classList.contains('hidden')) return;
-      if (typeof Chart === 'undefined') {
-        loadChartJsAndRender();
+      const isCandle = state.chartStyle === 'candle';
+      const show = (id, visible) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', !visible);
+      };
+      show('candle-box', isCandle);
+      for (const id of ['chart-growth-cards', 'chart-dataset-tabs', 'year-chart-box']) show(id, !isCandle);
+      if (isCandle) {
+        show('chart-range-group', false);
+        renderCandleChart();
         return;
       }
-      const isCandle = state.chartStyle === 'candle';
-      const candleControls = document.getElementById('candle-controls');
-      if (candleControls) candleControls.classList.toggle('hidden', !isCandle);
-      if (isCandle) {
-        const yearRange = document.getElementById('chart-range-group');
-        if (yearRange) yearRange.classList.add('hidden');
-        renderCandleChart();
+      if (typeof Chart === 'undefined') {
+        loadChartJsAndRender();
         return;
       }
       // A half-painted board has no silver series yet; keep the previous chart rather than
@@ -5708,7 +5797,7 @@
         }];
       }
 
-      if (priceChart && (priceChart.config.type !== chartType || priceChart.candleKey)) {
+      if (priceChart && priceChart.config.type !== chartType) {
         priceChart.destroy();
         priceChart = null;
       }
@@ -10493,9 +10582,9 @@
       document.querySelectorAll('.chart-tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.chartView = btn.dataset.chartView;
-          // Auto-switch style nicely if jumping from candles, or from radial to time-series
+          // Auto-switch style nicely if jumping from radial to time-series
           const isRadial = state.chartStyle === 'doughnut' || state.chartStyle === 'polarArea';
-          if (state.chartStyle === 'candle' || (state.chartView !== 'purityMix' && isRadial)) {
+          if (state.chartView !== 'purityMix' && isRadial) {
             state.chartStyle = state.chartView === 'yoy' ? 'bar' : 'area';
           } else if (state.chartView === 'yoy' && state.chartStyle === 'area') {
             state.chartStyle = 'bar';
@@ -10685,6 +10774,7 @@
         } else {
           // The live USD/INR heartbeat resumes even if the metal feeds never connected.
           if (state.activeView === 'news') ensureNewsLoaded();
+          if (isCandleOnScreen()) renderChart(); // live candles paused in the background
           scheduleFxSync();
           if (state.live.connected) {
             connectLiveWebSocket();
