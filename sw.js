@@ -1,7 +1,7 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v126';
+const CACHE = 'sj-price-desk-v127';
 const SHELL = [
   './index.html',
   './shop-config.js',
@@ -48,6 +48,21 @@ self.addEventListener('activate', event => {
           return url.origin === self.location.origin && !url.pathname.includes('/admin/') && !url.pathname.endsWith('/admin');
         })
         .map(client => client.navigate(client.url).catch(() => null))))
+  );
+});
+
+// Tapping a price alert returns to the open customer app, or opens it.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const home = new URL('./', self.location.href);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      const app = clients.find(client => {
+        const { origin, pathname } = new URL(client.url);
+        return origin === home.origin && (pathname === home.pathname || pathname === `${home.pathname}index.html`);
+      });
+      return app ? app.focus() : self.clients.openWindow(home.href);
+    })
   );
 });
 

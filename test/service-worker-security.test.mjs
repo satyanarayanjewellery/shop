@@ -9,7 +9,7 @@ function response(overrides = {}) {
     clone() { return this; }, ...overrides };
 }
 
-async function worker(file, networkResponse) {
+async function worker(file, networkResponse, clients = {}) {
   const listeners = {};
   const writes = [];
   const deleted = [];
@@ -18,7 +18,7 @@ async function worker(file, networkResponse) {
     URL, Response, Request, console,
     self: { location: new URL(base),
       addEventListener: (name, fn) => { listeners[name] = fn; },
-      clients: { claim: async () => {}, matchAll: async () => [] } },
+      clients: { claim: async () => {}, matchAll: async () => [], ...clients } },
     fetch: async () => networkResponse,
     caches: {
       open: async () => ({ put: async (key) => writes.push(key) }),
@@ -60,3 +60,20 @@ for (const file of ['sw.js', 'admin/sw.js']) {
     assert.deepEqual(w.deleted, [file === 'sw.js' ? 'sj-price-desk-v0' : 'sj-admin-desk-v0']);
   });
 }
+
+test('sw.js: tapping a price alert focuses the customer app, never the admin desk', async () => {
+  for (const [urls, focused, opened] of [
+    [['https://example.test/shop/admin/', 'https://example.test/shop/index.html'], ['https://example.test/shop/index.html'], []],
+    [['https://example.test/shop/admin/'], [], ['https://example.test/shop/']]
+  ]) {
+    const seen = { focused: [], opened: [], closed: 0 };
+    const w = await worker('sw.js', response(), {
+      matchAll: async () => urls.map((url) => ({ url, focus: async () => { seen.focused.push(url); } })),
+      openWindow: async (url) => { seen.opened.push(url); }
+    });
+    let done;
+    w.listeners.notificationclick({ notification: { close: () => { seen.closed += 1; } }, waitUntil: (promise) => { done = promise; } });
+    await done;
+    assert.deepEqual(seen, { focused, opened, closed: 1 });
+  }
+});
