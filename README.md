@@ -115,9 +115,9 @@ readable from the Admin desk (Tools & Rules → PWA & Security) and are never up
   change is a data edit, not a code release.
 - **Two isolated PWAs** — customer (`/shop/`) and admin (`/shop/admin/`) have disjoint
   manifest IDs, separate service workers and non-overlapping cache namespaces.
-- **Versioned in lockstep** — one trailing version (`1.0.x`) drives the customer badge
-  (`v1.0.x`), admin badges (`v1.0.x Beta`) and both service-worker cache names.
-  Every update bumps it by exactly `+1` — see [`AGENTS.md`](AGENTS.md).
+- **Versioned in lockstep** — one trailing version (`1.1.xx`) drives the customer badge
+  (`v1.1.xx`), admin badges (`v1.1.xx Beta`) and both service-worker cache names.
+  Every update bumps it by exactly `+1` (`1.1.99` → `1.2.00`) — see [`AGENTS.md`](AGENTS.md).
 
 ## Local development
 
