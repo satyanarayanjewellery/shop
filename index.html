@@ -726,14 +726,7 @@
         <button id="customer-theme-toggle" type="button" class="customer-theme-toggle" aria-label="Switch to light theme" aria-pressed="true" title="Switch to light theme">
           <span class="theme-toggle-icon" aria-hidden="true">☀</span><span class="theme-toggle-label">Light</span>
         </button>
-        <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800" role="group" aria-label="Market mode">
-          <button id="btn-mode-inr" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 bg-amber-500 text-slate-950 shadow">
-            India (INR)
-          </button>
-          <button id="btn-mode-usd" type="button" class="px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 text-slate-300 hover:text-white">
-            Global Spot (USD)
-          </button>
-        </div>
+
       </div>
     </div>
     <!-- Desktop / Tablet Tab Bar (5 Tabs — Rates in Middle) -->
@@ -10081,8 +10074,8 @@
       renderProducts();
       document.getElementById('btn-retry-connection').addEventListener('click', () => { syncLiveAPIs(true, true); connectLiveWebSocket(); });
       document.getElementById('location-select').addEventListener('change', (e) => setLocation(e.target.value));
-      document.getElementById('btn-mode-inr').addEventListener('click', () => setMarketMode('INR'));
-      document.getElementById('btn-mode-usd').addEventListener('click', () => setMarketMode('USD'));
+      const inrModeButton = document.getElementById('btn-mode-inr');
+      if (inrModeButton) inrModeButton.addEventListener('click', () => setMarketMode('INR'));
 
       // --- Chart Metric, Style & Range Tabs ---
       document.querySelectorAll('.chart-tab-btn').forEach((btn) => {
