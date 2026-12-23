@@ -116,7 +116,6 @@ test('price alerts: pure crossed logic, storage validation and board wiring', as
     'every board paint must evaluate alerts');
   assert.ok(customer.includes('initPriceAlerts();'), 'boot must wire the alert form');
   assert.ok(customer.includes('while the desk is open'), 'the card must honestly say alerts need the open desk');
-  assert.match(customer, /Notification\.permission === 'granted'/, 'browser notification must be best-effort on trigger');
 
   const store = {};
   const fakeStorage = {
@@ -173,4 +172,73 @@ test('price alerts: pure crossed logic, storage validation and board wiring', as
   assert.equal(ctx.priceAlertCrossed(above, 199), false);
   assert.equal(ctx.priceAlertCrossed(below, NaN), false);
   assert.equal(ctx.priceAlertCrossed(null, 1), false);
+});
+
+async function alertHarness({ permission = 'granted', registration } = {}) {
+  const customer = await read('index.html');
+  const store = {};
+  const toasts = [];
+  const shown = [];
+  const ctx = vm.createContext({
+    localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
+    state: { prices: null, live: { goldLanded: true, silverLanded: true } },
+    showToast: (msg) => toasts.push(msg),
+    fmtINR: (v) => `₹${v}`,
+    renderPriceAlerts: () => {},
+    navigator: { serviceWorker: { getRegistration: async () => registration } },
+    Notification: class {
+      static permission = permission;
+      constructor(title, options) { shown.push(['page', options]); }
+    },
+    shown
+  });
+  const start = customer.indexOf("const PRICE_ALERTS_KEY = '");
+  const end = customer.indexOf("let priceAlertsRenderSignature = ''", start);
+  vm.runInContext(`${customer.slice(start, end)}\nthis.api = { checkPriceAlerts, savePriceAlerts, loadPriceAlerts };`, ctx);
+  const paint = (prices) => { ctx.state.prices = prices; ctx.api.checkPriceAlerts(); };
+  return { ...ctx.api, ctx, paint, toasts, shown };
+}
+
+test('price alerts: a price hovering at the target alerts once, and re-arms after a clear move', async () => {
+  for (const [condition, crossed, near, clear] of [['below', 13999, 14001, 14035], ['above', 14001, 13999, 13965]]) {
+    const h = await alertHarness({ permission: 'default' });
+    h.savePriceAlerts([{ id: 'x', metal: 'gold916', condition, target: 14000 }]);
+    for (let i = 0; i < 10; i += 1) h.paint({ gold916Gram: i % 2 ? near : crossed });
+    assert.equal(h.toasts.length, 1, `${condition}: hovering must not repeat the alert`);
+    h.paint({ gold916Gram: NaN });
+    h.paint({ gold916Gram: crossed });
+    assert.equal(h.toasts.length, 1, `${condition}: a missing price must not re-arm the alert`);
+    h.paint({ gold916Gram: clear });
+    assert.equal(h.loadPriceAlerts()[0].triggered, false);
+    h.paint({ gold916Gram: crossed });
+    assert.equal(h.toasts.length, 2, `${condition}: a fresh crossing after a clear move alerts again`);
+  }
+});
+
+test('price alerts: a saved price never alerts before that metal has a live quote', async () => {
+  const h = await alertHarness({ permission: 'default' });
+  h.ctx.state.live = { goldLanded: true };
+  h.savePriceAlerts([{ id: 's', metal: 'silver999', condition: 'below', target: 200 }]);
+  h.paint({ silver999Gram: 150 });
+  assert.equal(h.toasts.length, 0);
+  h.ctx.state.live.silverLanded = true;
+  h.paint({ silver999Gram: 150 });
+  assert.equal(h.toasts.length, 1);
+});
+
+test('price alerts: notifications go through the service worker, with a page fallback', async () => {
+  const alerts = [{ id: 'n', metal: 'gold916', condition: 'below', target: 14000 }];
+  const viaWorker = [];
+  const registration = { active: {}, showNotification: async (title, options) => { viaWorker.push(options); } };
+  for (const [options, worker, page] of [
+    [{ registration }, 1, 0], [{}, 0, 1], [{ registration, permission: 'denied' }, 0, 0]
+  ]) {
+    viaWorker.length = 0;
+    const h = await alertHarness(options);
+    h.savePriceAlerts(alerts);
+    h.paint({ gold916Gram: 13900 });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual([viaWorker.length, h.shown.length, h.toasts.length], [worker, page, 1]);
+    if (worker) assert.equal(viaWorker[0].tag, 'price-alert-n');
+  }
 });

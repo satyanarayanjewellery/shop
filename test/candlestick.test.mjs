@@ -9,7 +9,7 @@ const end = html.indexOf('    function renderChart() {', start);
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-function desk(respond, bundled) {
+function desk(respond, bundled, bundledHourly) {
   assert.ok(start > 0 && end > start);
   const nodes = new Map();
   const urls = [];
@@ -41,7 +41,11 @@ function desk(respond, bundled) {
     clearTimeout() {},
     fetchWithTimeout: async (url) => {
       urls.push(url);
-      if (String(url).includes('chart-history')) {
+      if (String(url).includes('chart-history-hourly')) {
+        if (bundledHourly === 'throw') throw new Error('hourly history unavailable');
+        return { json: bundledHourly === undefined ? bundledHourlyFixture() : bundledHourly };
+      }
+      if (String(url).includes('chart-history-2000')) {
         if (bundled === 'throw') throw new Error('bundled history unavailable');
         return { json: bundled === undefined ? bundledFixture() : bundled };
       }
@@ -77,14 +81,27 @@ const DAILY_ROWS = [ // newest first, as exchanges send them; overlaps the bundl
   [String(D(2020, 1, 2)), '200', '210', '190', '205', '7'],
   [String(D(2020, 1, 1)), '100', '101', '99', '100.5', '7']
 ];
+const H = (y, m, d, h) => Date.UTC(y, m - 1, d, h);
+const HOURLY_BUNDLED_ROWS = [ // file format: t is whole hours since the epoch
+  [H(2019, 12, 31, 22) / 3600000, 100, 110, 90, 105, 10],
+  [H(2019, 12, 31, 23) / 3600000, 105, 112, 95, 100, 10],
+  [H(2020, 1, 1, 0) / 3600000, 100, 101, 99, 100.5, 10],
+  [H(2020, 1, 1, 1) / 3600000, 100.5, 103, 100, 102, 10]
+];
+const bundledHourlyFixture = () => ({ gold: { rows: HOURLY_BUNDLED_ROWS } });
+const HOURLY_ROWS = [ // newest first, as exchanges send them; overlaps the last two bundled hours
+  [String(H(2020, 1, 1, 1)), '200', '210', '190', '205', '7'],
+  [String(H(2020, 1, 1, 0)), '100', '101', '99', '100.5', '7']
+];
 
 test('the chart offers 1m, 3m, 5m, 10m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w and 1M for gold and silver', () => {
   const buttons = [...html.matchAll(/data-candle-bar="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(buttons, ['1m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w', '1M']);
   assert.deepEqual(Object.keys(desk(() => ({})).context.CANDLE_BARS), buttons);
   assert.deepEqual([...html.matchAll(/data-candle-metal="([^"]+)"/g)].map((m) => m[1]), ['gold', 'silver']);
-  assert.match(html, /const CANDLE_HISTORY_TARGET = 10000;/, 'first load must page up to ~10,000 candles');
-  assert.match(html, /const CANDLE_HISTORY_PAGES = 120;/, 'page cap must allow a full 10,000-candle OKX history (300/page)');
+  assert.match(html, /const CANDLE_HISTORY_TARGET = 60000;/, 'first load must page up to ~60,000 candles (whole exchange retention)');
+  assert.match(html, /const CANDLE_HISTORY_PAGES = 400;/, 'page cap must allow a full 60,000-candle OKX history (300/page)');
+  assert.match(html, /const CANDLE_PAGE_WAVE = 8;/, 'older pages must be fetched in parallel waves');
 });
 
 test('candles are sorted oldest first and impossible rows are dropped', () => {
@@ -123,15 +140,16 @@ test('live updates fetch only new candles and keep the zoom position', async () 
   await flush();
   for (let i = 0; i < 5; i++) d.context.renderChart();
   await flush();
-  assert.equal(d.urls.length, 2, 'first load pages once more and stops when no older candles come back');
+  assert.equal(d.urls.length, 9, 'first load fetches one page plus one parallel wave, then stops when no older candles come back');
   assert.match(d.urls[0], /limit=300$/);
   assert.match(d.urls[1], /&after=\d+&limit=300$/);
+  const base = d.urls.length;
 
   rows = [[String(T + 2 * M5), '3607', '3609', '3606', '3608', '1'], [String(T + M5), '3605.2', '3608.3', '3604.9', '3607', '1']];
   d.clock.now += 5001;
   d.context.renderChart();
   await flush();
-  assert.match(d.urls[2], /limit=3$/);
+  assert.match(d.urls[base], /limit=3$/);
   assert.equal(d.calls.setData.length, 1);
   assert.equal(d.calls.range, 1);
   assert.deepEqual(d.calls.update.map((k) => k.close), [3607, 3608], 'the closing candle is finalised and the new one added');
@@ -160,6 +178,8 @@ test('first load pages backwards through older history and dedupes by time', asy
   await flush();
   assert.ok(d.urls.length > 2, 'history must be fetched across several pages');
   assert.match(d.urls[1], new RegExp(`after=${T - M5}&limit=300$`), 'page 2 must page before the oldest candle of page 1');
+  const afters = d.urls.slice(1, 4).map((u) => Number(new URL(u).searchParams.get('after')));
+  assert.ok(afters[0] > afters[1] && afters[1] > afters[2], 'wave pages must be predicted progressively further back');
   const raw = plain(d.context.candleState.cache.get('gold:5m').raw);
   assert.ok(raw.length > 9, 'cache must hold many pages of history, not just the first 300-candle page');
   const times = raw.map((k) => k.t);
@@ -271,6 +291,59 @@ test('the bundled dataset really covers 2000 onwards for both metals and is prec
   assert.ok(data.gold.rows.at(-1)[0] >= Date.UTC(2025, 0, 1), 'gold bundled history must run into 2025');
   assert.ok(data.silver.rows.at(-1)[0] >= Date.UTC(2025, 0, 1), 'silver bundled history must run into 2025');
   assert.ok(data.gold.rows[0][4] < 400 && data.silver.rows[0][4] < 10, 'year-2000 closes match real history (gold under $400, silver under $10/oz)');
+});
+
+test('gold 1h bars blend bundled hourly history beneath the live candles', async () => {
+  const d = desk(() => okx(HOURLY_ROWS));
+  d.context.candleState.bar = '1h';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('gold:1h').raw);
+  assert.deepEqual(raw.map((k) => k.t), [H(2019, 12, 31, 22), H(2019, 12, 31, 23), H(2020, 1, 1, 0), H(2020, 1, 1, 1)]);
+  assert.equal(raw.find((k) => k.t === H(2020, 1, 1, 1)).o, 200, 'the live exchange candle wins the overlap');
+  assert.match(d.text('chart-caption'), /incl\. history from 2019/);
+  assert.equal(d.urls.filter((u) => String(u).includes('chart-history-hourly')).length, 1, 'the hourly file is fetched once per session');
+});
+
+test('gold 2h bars aggregate the bundled hourly history into 2-hour buckets', async () => {
+  const twoHour = [
+    [String(H(2020, 1, 1, 2)), '200', '210', '190', '205', '7'],
+    [String(H(2020, 1, 1, 0)), '100', '101', '99', '100.5', '7']
+  ];
+  const d = desk((url) => okx(String(url).includes('2H') ? twoHour : HOURLY_ROWS));
+  d.context.candleState.bar = '2h';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('gold:2h').raw);
+  assert.deepEqual(raw, [
+    { t: H(2019, 12, 31, 22), o: 100, h: 112, l: 90, c: 100, v: 20 },
+    { t: H(2020, 1, 1, 0), o: 100, h: 101, l: 99, c: 100.5, v: 7 },
+    { t: H(2020, 1, 1, 2), o: 200, h: 210, l: 190, c: 205, v: 7 }
+  ]);
+});
+
+test('silver hourly bars use the full live history (no bundled silver hourly exists)', async () => {
+  const d = desk(() => okx(HOURLY_ROWS));
+  d.context.candleState.metal = 'silver';
+  d.context.candleState.bar = '1h';
+  d.context.renderChart();
+  await flush();
+  const raw = plain(d.context.candleState.cache.get('silver:1h').raw);
+  assert.deepEqual(raw.map((k) => k.t), [H(2020, 1, 1, 0), H(2020, 1, 1, 1)]);
+  assert.doesNotMatch(d.text('chart-caption'), /incl\. history/);
+});
+
+test('the bundled hourly dataset extends gold hourly bars back to 2004 and is precached', () => {
+  const data = JSON.parse(readFileSync(new URL('../data/chart-history-hourly.json', import.meta.url), 'utf8'));
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /'\.\/data\/chart-history-hourly\.json'/, 'the hourly dataset must be in the service-worker shell');
+  assert.match(html, /const CANDLE_HOURLY_FILE = 'data\/chart-history-hourly\.json';/);
+  const rows = data.gold.rows;
+  assert.ok(rows.length > 100000, 'bundled hourly gold must hold 100,000+ candles');
+  assert.ok(rows[0][0] * 3600000 < Date.UTC(2005, 0, 1), 'bundled hourly gold must start in 2004');
+  const times = rows.map((r) => r[0]);
+  assert.deepEqual(times, [...new Set(times)].sort((a, b) => a - b), 'hourly timestamps sorted and unique');
+  for (const [, o, h, l, c] of rows) assert.ok(h >= Math.max(o, c) && l <= Math.min(o, c) && l > 0, 'every hourly row is a valid candle');
 });
 
 test('candlestick sources are allowed by the CSP, integrity-checked, and never price the board', () => {
