@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.98 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.99 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -41,6 +41,7 @@
   const ALLOWED_VIDEO_MIME = /^video\/(mp4|webm|quicktime)$/i;
 
   const TROY_OZ_TO_GRAMS = 31.1034768;
+  const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori) = 11.6638038 g exactly — same constant as the customer desk
   const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
   const GOLD_18K_FACTOR = 18 / 24; // 18K is exactly 18 of 24 parts: 75%
   const DEFAULT_STATUTORY_RATES = {
@@ -938,6 +939,7 @@
   function unitToGrams(weight, unit) {
     const w = Math.max(0, Number(weight) || 0);
     if (unit === '10g') return w * 10;
+    if (unit === 'tola' || unit === 'bhori') return w * TOLA_TO_GRAMS;
     if (unit === 'kg') return w * 1000;
     if (unit === 'oz') return w * TROY_OZ_TO_GRAMS;
     return w;

@@ -92,7 +92,7 @@ test('share and freshness controls live in the tools view, not on the rates boar
     'rates-updated-label', 'rates-stale-badge', 'panel-share'
   ]) assert.ok(toolsView.includes(`id="${id}"`), `tools view: ${id}`);
   assert.ok(toolsView.includes('data-tool-tab="share"'));
-  assert.match(html, /const tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'share'\]/);
+  assert.match(html, /const tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/);
 
   const ratesView = html.slice(html.indexOf('<div id="view-rates"'), html.indexOf('<div id="view-products"'));
   for (const id of ['btn-share-rates', 'btn-share-whatsapp', 'btn-copy-rates', 'btn-print-rates', 'rates-updated-label', 'rates-stale-badge']) {
@@ -105,9 +105,13 @@ test('share and freshness controls live in the tools view, not on the rates boar
   assert.ok(html.includes('prefers-reduced-motion'));
 });
 
-test('tola units and price alerts are removed', async () => {
+test('tola units ship deliberately while price alerts stay removed', async () => {
   const html = await loadHtml();
-  assert.ok(!html.toLowerCase().includes('tola'), 'no tola references remain');
+  // Reversal of the old removal: tola/bhori is a first-class calculator/exchange
+  // unit (one exact shared constant), while the removed price-alert machinery
+  // and its legacy storage key stay gone.
+  assert.match(html, /const TOLA_TO_GRAMS = 11\.6638038;/, 'tola constant must ship');
+  assert.ok(html.includes('<option value="tola">'), 'weight selects must offer tola');
   for (const absent of [
     'alert-gold-input', 'alert-silver-input', 'btn-save-alerts', 'btn-clear-alerts', 'alert-status',
     'loadPriceAlerts', 'renderAlertStatus', 'checkPriceAlerts', 'updateTolaTiles', 'TOLA_GRAMS'
