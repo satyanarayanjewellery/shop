@@ -509,7 +509,10 @@ test('15. Version bumper always adds +1 at the end across Customer (normal), Adm
   assert.equal(incrementTrailingVersion('1.0.0'), '1.0.1');
   assert.equal(incrementTrailingVersion('v1.0.1'), '1.0.2');
   assert.equal(incrementTrailingVersion('v1.0.9 Beta'), '1.0.10');
-  assert.equal(incrementTrailingVersion('2.4.99'), '2.4.100');
+  assert.equal(incrementTrailingVersion('1.0.100'), '1.1.00');
+  assert.equal(incrementTrailingVersion('1.1.00'), '1.1.01');
+  assert.equal(incrementTrailingVersion('v1.1.09 Beta'), '1.1.10');
+  assert.equal(incrementTrailingVersion('1.1.99'), '1.2.00');
 
   const liveState = verifyRepoVersions(ROOT);
   assert.equal(liveState.normalLabel, `v${liveState.version}`);

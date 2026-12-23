@@ -45,9 +45,9 @@ npm run version:bump
 ```
 
 What `npm run version:bump` (`scripts/bump-version.mjs`) updates in lockstep:
-- **`package.json`**: increments `"version"` by `+1` at the end (e.g. `1.0.1` → `1.0.2`, `1.0.9` → `1.0.10`).
-- **Customer Storefront (`index.html`)**: updates `APP_VERSION` and all `[data-customer-version]` badges to the normal version (`v1.0.X`, never `Beta`).
-- **Admin Desk PWA (`admin/index.html`, `admin/app.js`) & Inline Admin Suite (`index.html`)**: updates `ADMIN_APP_VERSION` and all `[data-admin-version]` badges to the Beta version (`v1.0.X Beta`).
+- **`package.json`**: increments `"version"` by `+1` at the end (e.g. `1.1.00` → `1.1.01`, `1.1.09` → `1.1.10`). The end always has two digits; after `99` the middle number goes up (`1.1.99` → `1.2.00`).
+- **Customer Storefront (`index.html`)**: updates `APP_VERSION` and all `[data-customer-version]` badges to the normal version (`v1.1.XX`, never `Beta`).
+- **Admin Desk PWA (`admin/index.html`, `admin/app.js`) & Inline Admin Suite (`index.html`)**: updates `ADMIN_APP_VERSION` and all `[data-admin-version]` badges to the Beta version (`v1.1.XX Beta`).
 - **Service Workers (`sw.js`, `admin/sw.js`)**: increments both `sj-price-desk-vN` and `sj-admin-desk-vN` cache versions by `+1` so installed PWAs refresh cleanly.
 
 The bump counts from `origin/main`, not from your branch: running it again in the same PR changes nothing, and running it on a branch that overshot brings it back to `+1`.
