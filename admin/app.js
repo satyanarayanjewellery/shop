@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.0.95 Beta';
+  const ADMIN_APP_VERSION = 'v1.0.96 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -41,6 +41,7 @@
   const ALLOWED_VIDEO_MIME = /^video\/(mp4|webm|quicktime)$/i;
 
   const TROY_OZ_TO_GRAMS = 31.1034768;
+  const GOLD_22K_FACTOR = 0.9166; // 22K board rate is 91.66% of the 24K rate
   const DEFAULT_STATUTORY_RATES = {
     gold: {
       importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, buyPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',
@@ -795,37 +796,37 @@
       // ASK (sell) — retail board prices, the rate the shop sells to customers.
       gold999ExGst: Math.round(gold24ExGstRaw),
       gold995ExGst: Math.round(gold24ExGstRaw * (995 / 999)),
-      gold916ExGst: Math.round(gold24ExGstRaw * (916 / 999)),
+      gold916ExGst: Math.round(gold24ExGstRaw * GOLD_22K_FACTOR),
       gold18ExGst: Math.round(gold24ExGstRaw * (750 / 999)),
       gold24: Math.round(gold24GstRaw),
       gold999: Math.round(gold24GstRaw),
       gold995: Math.round(gold24GstRaw * (995 / 999)),
-      gold916: Math.round(gold24GstRaw * (916 / 999)),
+      gold916: Math.round(gold24GstRaw * GOLD_22K_FACTOR),
       gold18: Math.round(gold24GstRaw * (750 / 999)),
       gold999Gram: gold24GstRaw / 10,
       gold995Gram: (gold24GstRaw * (995 / 999)) / 10,
-      gold916Gram: (gold24GstRaw * (916 / 999)) / 10,
+      gold916Gram: (gold24GstRaw * GOLD_22K_FACTOR) / 10,
       gold18Gram: (gold24GstRaw * (750 / 999)) / 10,
       gold999ExGstGram: gold24ExGstRaw / 10,
       gold995ExGstGram: (gold24ExGstRaw * (995 / 999)) / 10,
-      gold916ExGstGram: (gold24ExGstRaw * (916 / 999)) / 10,
+      gold916ExGstGram: (gold24ExGstRaw * GOLD_22K_FACTOR) / 10,
       gold18ExGstGram: (gold24ExGstRaw * (750 / 999)) / 10,
       // BID (buy) — buyback/owner buy board, the rate the shop pays to buy from customers.
       gold999BidExGst: Math.round(gold24BidExGstRaw),
       gold995BidExGst: Math.round(gold24BidExGstRaw * (995 / 999)),
-      gold916BidExGst: Math.round(gold24BidExGstRaw * (916 / 999)),
+      gold916BidExGst: Math.round(gold24BidExGstRaw * GOLD_22K_FACTOR),
       gold18BidExGst: Math.round(gold24BidExGstRaw * (750 / 999)),
       gold999Bid: Math.round(gold24BidGstRaw),
       gold995Bid: Math.round(gold24BidGstRaw * (995 / 999)),
-      gold916Bid: Math.round(gold24BidGstRaw * (916 / 999)),
+      gold916Bid: Math.round(gold24BidGstRaw * GOLD_22K_FACTOR),
       gold18Bid: Math.round(gold24BidGstRaw * (750 / 999)),
       gold999BidGram: gold24BidGstRaw / 10,
       gold995BidGram: (gold24BidGstRaw * (995 / 999)) / 10,
-      gold916BidGram: (gold24BidGstRaw * (916 / 999)) / 10,
+      gold916BidGram: (gold24BidGstRaw * GOLD_22K_FACTOR) / 10,
       gold18BidGram: (gold24BidGstRaw * (750 / 999)) / 10,
       gold999BidExGstGram: gold24BidExGstRaw / 10,
       gold995BidExGstGram: (gold24BidExGstRaw * (995 / 999)) / 10,
-      gold916BidExGstGram: (gold24BidExGstRaw * (916 / 999)) / 10,
+      gold916BidExGstGram: (gold24BidExGstRaw * GOLD_22K_FACTOR) / 10,
       gold18BidExGstGram: (gold24BidExGstRaw * (750 / 999)) / 10,
       silverMCX: Math.round(silverMCXRaw),
       silverMCXGst: Math.round(silverMCXGstRaw),
