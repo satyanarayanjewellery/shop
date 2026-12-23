@@ -122,8 +122,8 @@
     .jewel-modal-backdrop{position:fixed;inset:0;z-index:80;background:rgba(4,2,3,0.86);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:1rem;overflow-y:auto}
     .jewel-modal-backdrop.hidden{display:none}
     .jewel-modal-card{width:100%;max-width:28rem;max-height:90dvh;overflow-y:auto;background:linear-gradient(165deg,#180D11 0%,#0B0709 100%);border:1px solid rgba(212,175,55,0.28);border-radius:1.125rem;padding:1.25rem;box-shadow:0 24px 60px rgba(0,0,0,0.85)}
-    .jewel-lightbox-card{width:100%;max-width:56rem;max-height:92dvh;display:flex;flex-direction:column;gap:0.75rem;background:#090607;border:1px solid rgba(212,175,55,0.28);border-radius:1.125rem;padding:1rem;box-shadow:0 24px 60px rgba(0,0,0,0.9)}
-    .jewel-lightbox-stage{position:relative;background:#050304;border-radius:0.75rem;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:240px;max-height:68dvh}
+    .jewel-lightbox-card{width:100%;max-width:34rem;max-height:92dvh;overflow-y:auto;display:flex;flex-direction:column;gap:0.75rem;background:#090607;border:1px solid rgba(212,175,55,0.28);border-radius:1.125rem;padding:1rem;box-shadow:0 24px 60px rgba(0,0,0,0.9)}
+    .jewel-lightbox-stage{flex-shrink:0;position:relative;background:#050304;border-radius:0.75rem;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:240px;max-height:68dvh}
     .jewel-lightbox-stage img,.jewel-lightbox-stage video{max-width:100%;max-height:68dvh;width:auto;height:auto;object-fit:contain}
     .jewel-progress-track{height:0.375rem;border-radius:9999px;background:rgba(58,35,42,0.8);overflow:hidden}
     .jewel-progress-fill{height:100%;background:linear-gradient(90deg,#D4AF37,#F2DC88);transition:width 180ms ease}
@@ -258,11 +258,28 @@
     .shop-skeleton-line.tiny{width:42%;height:0.42rem;margin-top:0.15rem}
     @keyframes shopShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
-    .shop-lightbox-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;padding:0.55rem 0.15rem 0.1rem;border-top:1px solid rgba(58,35,42,0.9)}
-    .shop-lightbox-price{flex:1;min-width:7rem;display:flex;flex-direction:column;gap:0.05rem}
-    .shop-lightbox-price strong{font-size:15px;font-weight:800;color:#F2DC88;font-variant-numeric:tabular-nums}
-    .shop-lightbox-price span{font-size:9.5px;color:#8F8083}
-    .shop-lightbox-actions .shop-wish{position:static;width:2.1rem;height:2.1rem}
+    #product-lightbox{padding:0;overflow:hidden;background:#090607!important;backdrop-filter:none}
+    html:not(.theme-dark) #product-lightbox{background:#FFFFFF!important}
+    #product-lightbox .jewel-lightbox-card{max-width:none;height:100%;max-height:none;border:0!important;border-radius:0;box-shadow:none!important;padding:0 max(1rem,calc(50% - 17rem)) calc(1.5rem + env(safe-area-inset-bottom,0px))}
+    .pdp-bar{position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;align-items:center;gap:0.75rem;padding:calc(0.75rem + env(safe-area-inset-top,0px)) 0 0.75rem;background:inherit}
+    .pdp-title{font-size:1.35rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+    .pdp-thumbs{display:flex;gap:0.5rem;overflow-x:auto;flex-shrink:0}
+    .pdp-thumbs.hidden{display:none}
+    .pdp-thumb{flex:0 0 4.5rem;height:4.5rem;padding:3px;border-radius:0.6rem;border:1px solid rgba(212,175,55,0.3);overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .pdp-thumb.is-active{border:2px solid #B8912F}
+    .pdp-thumb img{width:100%;height:100%;object-fit:cover;border-radius:0.35rem}
+    .pdp-details,.pdp-buy{display:flex;flex-direction:column;gap:0.7rem;flex-shrink:0}
+    .pdp-details p{font-size:14px}
+    .pdp-hallmark{display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;background:#35351F;border-radius:0.6rem;padding:0.8rem 0.4rem;text-align:center;color:#F7F3E4;font-size:11px;line-height:1.3}
+    .pdp-hallmark b{display:flex;align-items:center;justify-content:center;width:4rem;height:4rem;margin:0 auto 0.4rem;border-radius:50%;background:#FBEFC4;color:#6B4E0A;font-size:12px}
+    .pdp-weight{font-weight:800;padding-bottom:0.6rem;border-bottom:1px solid rgba(148,130,100,0.3)}
+    .pdp-price{background:#8E2F45;color:#FFFFFF;border-radius:0.6rem;padding:1.1rem 0.75rem;text-align:center;display:flex;flex-direction:column;gap:0.3rem}
+    .pdp-price strong{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}
+    .pdp-price span{font-size:12px}
+    .pdp-buttons{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem}
+    .pdp-btn{display:flex;align-items:center;justify-content:center;gap:0.4rem;min-height:3rem;padding:0.5rem 0.75rem;border-radius:0.6rem;font-size:14px;font-weight:700;text-align:center;text-decoration:none;background:#086442;color:#FFFFFF!important;border:0}
+    .pdp-btn-wide{grid-column:1/-1}
+    .pdp-btn-save{background:#7A5A0B}
     @media (max-width:420px){
       .shop-hero-title{font-size:1.4rem}
       .shop-name{font-size:11px}
@@ -698,7 +715,7 @@
             <span id="header-live-datetime" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono text-slate-200 bg-slate-900/90 border border-slate-700/90 rounded-md px-2 py-0.5 tabular-nums select-none">--</span>
         <div class="ruby-meta">
           <span class="font-mono">GSTIN: 21AFNPP7926E1ZC</span>
-          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.1.03</span>
+          <span id="customer-version-badge" data-customer-version class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.1.04</span>
           <a id="whatsapp-channel-link" href="https://whatsapp.com/channel/0029Vb9XXVnKgsNmtesNKy1A" target="_blank" rel="noopener noreferrer" title="Follow on WhatsApp" aria-label="Follow our WhatsApp channel" class="inline-flex items-center rounded-full no-underline">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
             Channel
@@ -1368,7 +1385,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span id="admin-mode-pill" class="hidden inline-flex items-center gap-1.5 text-[10px] font-semibold rounded-full px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.1.03 Beta</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Admin Mode &middot; <span data-admin-version class="font-mono">v1.1.04 Beta</span>
               </span>
               <button id="btn-admin-access" type="button" class="shop-admin-btn hidden" title="Shop admin upload access">
                 <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1468,7 +1485,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.03 Beta</span>
+              <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.04 Beta</span>
             </div>
             <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
           </div>
@@ -2397,7 +2414,7 @@
     <div id="customer-app-footer" class="mt-4 pt-3 border-t border-slate-800/70 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 px-1 no-print">
       <span>Satyanarayan Jewellers &middot; Price Desk</span>
       <span class="legal-links"><a href="legal.html#privacy">Privacy</a> &middot; <a href="legal.html#terms">Terms</a> &middot; <a href="legal.html#returns">Returns</a> &middot; <a href=".well-known/security.txt">Security</a></span>
-      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.1.03</span>
+      <span id="customer-footer-version" data-customer-version class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-900/90 text-slate-300 border border-slate-700/90 select-none">v1.1.04</span>
     </div>
 
   </main>
@@ -2441,7 +2458,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-auth-title" class="text-sm sm:text-base font-semibold text-white">Shop Admin Login</h3>
-            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.03 Beta</span>
+            <span id="admin-auth-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.04 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400 mt-0.5">GitHub Token required. Only the shop admin can upload or delete jewellery.</p>
         </div>
@@ -2474,20 +2491,14 @@
   <!-- FULLSCREEN JEWELLERY MEDIA LIGHTBOX (Top-level under body) -->
   <div id="product-lightbox" class="jewel-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
     <div class="jewel-lightbox-card">
-      <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <h3 id="lightbox-title" class="text-sm sm:text-base font-semibold text-white truncate">Jewellery Preview</h3>
-          <p id="lightbox-meta" class="text-[11px] text-slate-400 truncate"></p>
-        </div>
-        <button id="btn-close-lightbox" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200" aria-label="Close preview">✕</button>
+      <div class="pdp-bar">
+        <button id="btn-close-lightbox" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sm text-slate-200" aria-label="Back to shop">← Back</button>
+        <h3 id="lightbox-title" class="pdp-title min-w-0">Jewellery Preview</h3>
       </div>
       <div id="lightbox-stage" class="jewel-lightbox-stage"></div>
-      <div id="lightbox-actions" class="shop-lightbox-actions"></div>
-      <div id="lightbox-nav" class="hidden flex items-center justify-between gap-2">
-        <button id="btn-lightbox-prev" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200">← Previous</button>
-        <span id="lightbox-counter" class="text-xs text-slate-400 tabular-nums">1 / 1</span>
-        <button id="btn-lightbox-next" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200">Next →</button>
-      </div>
+      <div id="lightbox-thumbs" class="pdp-thumbs hidden"></div>
+      <div id="lightbox-meta" class="pdp-details"></div>
+      <div id="lightbox-actions" class="pdp-buy"></div>
     </div>
   </div>
 
@@ -2498,7 +2509,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.03 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.04 Beta</span>
           </div>
           <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
         </div>
@@ -2562,7 +2573,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.03 Beta</span>
+            <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.04 Beta</span>
           </div>
           <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
         </div>
@@ -2584,8 +2595,8 @@
     // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
     // =========================================================================
     const SHOP_GSTIN = '21AFNPP7926E1ZC';
-    const APP_VERSION = 'v1.1.03';
-    const ADMIN_APP_VERSION = 'v1.1.03 Beta';
+    const APP_VERSION = 'v1.1.04';
+    const ADMIN_APP_VERSION = 'v1.1.04 Beta';
     const TROY_OZ_TO_GRAMS = 31.1034768;
     const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
     const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -9225,7 +9236,7 @@
             </div>
             <div class="shop-card-body">
               <span class="shop-cat-tag">${escapeHtml(p.category || 'Gold')}</span>
-              <h4 class="shop-name">${escapeHtml(p.name)}</h4>
+              <h4 class="shop-name product-open-lightbox cursor-pointer" data-product-id="${escapeHtml(p.id)}" data-source="${p._source}">${escapeHtml(p.name)}</h4>
               ${(specParts.length || stockBadgeHtml) ? `<div class="shop-specs">${specParts.map((s) => `<span class="shop-spec">${escapeHtml(s)}</span>`).join('')}${stockBadgeHtml}</div>` : ''}
               <div class="shop-price">${priceHtml}${priceNum > 0 ? `<span class="shop-price-note">${t('catalog-price-note') || 'Indicative price · confirm today'}</span>` : ''}</div>
               <div class="shop-card-actions">
@@ -9265,11 +9276,16 @@
       if (!item) return;
       revokeLightboxObjectUrls();
       const media = resolveItemMediaList(item, productAdmin.lightboxObjectUrls);
-      if (!media.length) return;
       productAdmin.lightboxItem = { item, media };
       productAdmin.lightboxIdx = Math.max(0, Math.min(startIdx, media.length - 1));
       renderLightboxStage();
       openDialog('product-lightbox');
+      document.querySelector('#product-lightbox .jewel-lightbox-card')?.scrollTo(0, 0);
+      // Each piece has its own address, so the phone's Back button returns to the shop.
+      const hash = `#products?sku=${encodeURIComponent(item.sku || item.id)}`;
+      if (location.hash !== hash) {
+        try { history.pushState({ sjProduct: true }, '', hash); } catch { /* ignore */ }
+      }
     }
 
     function renderLightboxStage() {
@@ -9278,20 +9294,33 @@
       const stage = document.getElementById('lightbox-stage');
       const title = document.getElementById('lightbox-title');
       const meta = document.getElementById('lightbox-meta');
-      const nav = document.getElementById('lightbox-nav');
-      const counter = document.getElementById('lightbox-counter');
+      const thumbs = document.getElementById('lightbox-thumbs');
       const m = ctx.media[productAdmin.lightboxIdx];
-      if (!stage || !m) return;
+      if (!stage) return;
 
       if (title) title.textContent = ctx.item.name;
-      const parts = [ctx.item.category, ctx.item.purity, Number(ctx.item.weight) > 0 ? `${Number(ctx.item.weight).toLocaleString('en-IN')} g` : ''].filter(Boolean);
-      if (meta) meta.textContent = parts.join(' · ');
+      const weightNum = Number(ctx.item.weight) || 0;
+      const isSilver = String(ctx.item.category || '').toLowerCase() === 'silver';
+      // Only show the hallmark guide when the gold fineness is actually recorded on the item.
+      const hallmark = !isSilver && String(ctx.item.purity || '').match(/\b(22K|18K|14K)\b/i);
+      const fineness = hallmark ? { '22K': '916', '18K': '750', '14K': '585' }[hallmark[1].toUpperCase()] : '';
+      if (meta) meta.innerHTML = [
+        ctx.item.sku ? `<p>Code: ${escapeHtml(ctx.item.sku)}</p>` : '',
+        `<p>Category: ${escapeHtml(ctx.item.category || 'Gold')}</p>`,
+        ctx.item.purity ? `<p>Purity: <strong>${escapeHtml(ctx.item.purity)}</strong></p>` : '',
+        fineness ? `<div class="pdp-hallmark"><div><b>BIS</b>BIS Standard Mark</div><div><b>${hallmark[1].toUpperCase()}${fineness}</b>Purity in Gold</div><div><b>HUID</b>Six-digit alphanumeric HUID code</div></div>` : '',
+        weightNum > 0 ? `<p class="pdp-weight">Weight: ${weightNum.toLocaleString('en-IN')} grams</p>` : ''
+      ].join('');
 
-      stage.innerHTML = m.type === 'video'
+      stage.innerHTML = !m
+        ? '<span class="text-xs text-slate-400">Photo coming soon</span>'
+        : m.type === 'video'
         ? `<video src="${escapeHtml(m.src)}" controls autoplay playsinline></video>`
         : `<img src="${escapeHtml(m.src)}" alt="${escapeHtml(ctx.item.name)}" />`;
-      if (nav) nav.classList.toggle('hidden', ctx.media.length <= 1);
-      if (counter) counter.textContent = `${productAdmin.lightboxIdx + 1} / ${ctx.media.length}`;
+      if (thumbs) {
+        thumbs.classList.toggle('hidden', ctx.media.length <= 1);
+        thumbs.innerHTML = ctx.media.map((x, i) => `<button type="button" class="pdp-thumb${i === productAdmin.lightboxIdx ? ' is-active' : ''}" data-lightbox-idx="${i}" aria-label="Show ${x.type === 'video' ? 'video' : 'photo'} ${i + 1}" aria-pressed="${i === productAdmin.lightboxIdx}">${x.type === 'video' ? '▶' : `<img src="${escapeHtml(x.src)}" alt="" />`}</button>`).join('');
+      }
 
       const actions = document.getElementById('lightbox-actions');
       if (actions) {
@@ -9299,24 +9328,52 @@
         const src = item._source || (productAdmin.localItems.includes(item) ? 'local' : 'published');
         const priceNum = Number(item.price) || 0;
         const isSaved = productAdmin.savedIds.has(item.id);
-        const specs = [item.category, item.purity, Number(item.weight) > 0 ? `${Number(item.weight).toLocaleString('en-IN')} g` : '', item.sku ? `#${item.sku}` : ''].filter(Boolean);
         const itemGstPct = statutoryRatesFor(String(item.category || '').toLowerCase() === 'silver' ? 'silver' : 'gold').gstPct;
         const itemIncludesGst = item.priceBasis !== 'metal';
+        const isSoldOut = normalizeCatalogStockStatus(item.stockStatus) === 'sold_out';
+        const callHref = SJ_SHOP ? SJ_SHOP.telHref() : '';
+        const id = escapeHtml(item.id);
         actions.innerHTML = `
-          <div class="shop-lightbox-price">
+          <div class="pdp-price">
             <strong>${priceNum > 0 ? formatShopPrice(priceNum) : 'Price on request'}</strong>
-            <span>${priceNum > 0 ? (itemIncludesGst ? `Incl. ${itemGstPct}% GST · making charges extra` : `Metal value · ${itemGstPct}% GST extra`) : escapeHtml(specs.join(' · ') || 'Our team will quote on WhatsApp')}</span>
+            ${priceNum > 0 ? `<span>${itemIncludesGst ? `Incl. ${itemGstPct}% GST · making charges extra` : `Metal value · ${itemGstPct}% GST extra`}</span><span>${escapeHtml(t('catalog-price-note') || 'Indicative price · confirm today')}</span>` : ''}
+            <span><strong style="font-size:13px">${isSoldOut ? 'Sold Out' : 'Showroom pickup · Insured delivery on request'}</strong></span>
           </div>
-          <button type="button" class="shop-quick-btn product-wa-enquire" data-product-id="${escapeHtml(item.id)}" data-source="${src}" aria-label="Enquire on WhatsApp" title="Enquire on WhatsApp">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>
-          </button>
-          <button type="button" class="shop-wish product-save-btn ${isSaved ? 'is-saved' : ''}" data-product-id="${escapeHtml(item.id)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? 'Remove from saved' : 'Save this piece'}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-          </button>`;
+          <div class="pdp-buttons">
+            <button type="button" class="pdp-btn pdp-btn-wide product-wa-enquire" data-product-id="${id}" data-source="${src}">${isSoldOut ? 'Ask on WhatsApp' : 'Place Order on WhatsApp'}</button>
+            <button type="button" class="pdp-btn pdp-btn-wide pdp-btn-save product-save-btn" data-product-id="${id}" aria-pressed="${isSaved}">${isSaved ? '♥ Saved' : '♡ Add to Wishlist'}</button>
+            ${callHref ? `<a class="pdp-btn" href="${escapeHtml(callHref)}">Contact Us</a>` : ''}
+            <button type="button" class="pdp-btn product-share-btn${callHref ? '' : ' pdp-btn-wide'}" data-product-id="${id}" data-source="${src}">Share</button>
+          </div>`;
+      }
+    }
+
+    async function shareSingleProduct(id, source) {
+      const item = findCatalogItem(id, source);
+      if (!item) return;
+      const url = `https://satyanarayanjewellery.github.io/shop/#products?sku=${encodeURIComponent(item.sku || item.id)}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: item.name, url });
+        } else {
+          await navigator.clipboard.writeText(url);
+          showToast('Product link copied.', 'success');
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError') showToast('Could not share this piece.', 'error');
       }
     }
 
     function closeProductLightbox() {
+      hideProductPage();
+      if (!/^#products\?/.test(location.hash)) return;
+      try {
+        if (history.state?.sjProduct) history.back();
+        else history.replaceState(null, '', VIEW_HASHES.products);
+      } catch { /* ignore */ }
+    }
+
+    function hideProductPage() {
       const stage = document.getElementById('lightbox-stage');
       closeDialog('product-lightbox');
       if (stage) stage.innerHTML = '';
@@ -10052,24 +10109,29 @@
         const searchParams = new URLSearchParams(location.search || '');
         const targetSku = (hashParams?.get('sku') || searchParams.get('sku') || '').trim();
         if (targetSku) {
-          switchAppView('products');
-          const searchInp = document.getElementById('product-search');
-          if (searchInp) searchInp.value = targetSku;
-          productAdmin.activeCategory = 'all';
-          syncCategoryPillStyles();
+          switchAppView('products', { skipHash: true });
           ensureProductsLoaded().then(() => {
             renderProducts();
             const match = [...productAdmin.publishedItems, ...productAdmin.localItems].find(
               (x) => String(x.sku || '').toLowerCase() === targetSku.toLowerCase() || String(x.id || '') === targetSku
             );
-            if (match && resolveItemMediaList(match).length) {
+            if (match) {
               openProductLightbox(match.id, productAdmin.localItems.includes(match) ? 'local' : 'published', 0);
+              return;
             }
+            const searchInp = document.getElementById('product-search');
+            if (searchInp) searchInp.value = targetSku;
+            productAdmin.activeCategory = 'all';
+            syncCategoryPillStyles();
+            renderProducts();
           });
         }
       };
       checkAdminAccessHash();
       window.addEventListener('hashchange', checkAdminAccessHash);
+      window.addEventListener('popstate', () => {
+        if (!/^#products\?/.test(location.hash) && productAdmin.lightboxItem) hideProductPage();
+      });
 
       // View deep links: #shop, #charts, #news, #tools and #rates (PWA shortcuts, shared links).
       const initialHashView = viewFromHash();
@@ -10637,6 +10699,12 @@
           await handlePublishSingleDraft(publishBtn.dataset.productId);
           return;
         }
+        const card = !event.target.closest('button, a, video, input, select') && event.target.closest('[data-product-card]');
+        if (card) {
+          const cardId = card.dataset.productCard;
+          openProductLightbox(cardId, findCatalogItem(cardId, 'local') ? 'local' : 'published', 0);
+          return;
+        }
         const deleteBtn = event.target.closest('.product-delete');
         if (deleteBtn && productAdmin.unlocked && productAdmin.ghConnected && !productAdmin.busy) {
           const id = deleteBtn.dataset.productId;
@@ -10676,28 +10744,27 @@
         }
         const waBtn = e.target.closest('.product-wa-enquire');
         if (waBtn) enquireSingleProduct(waBtn.dataset.productId, waBtn.dataset.source || 'published');
+        const shareBtn = e.target.closest('.product-share-btn');
+        if (shareBtn) shareSingleProduct(shareBtn.dataset.productId, shareBtn.dataset.source || 'published');
       });
       document.getElementById('btn-close-lightbox')?.addEventListener('click', closeProductLightbox);
       document.getElementById('product-lightbox')?.addEventListener('click', (e) => {
         if (e.target.id === 'product-lightbox') closeProductLightbox();
       });
-      document.getElementById('btn-lightbox-prev')?.addEventListener('click', () => {
-        if (!productAdmin.lightboxItem) return;
-        const n = productAdmin.lightboxItem.media.length;
-        productAdmin.lightboxIdx = (productAdmin.lightboxIdx - 1 + n) % n;
+      document.getElementById('lightbox-thumbs')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lightbox-idx]');
+        if (!btn || !productAdmin.lightboxItem) return;
+        productAdmin.lightboxIdx = Number(btn.dataset.lightboxIdx) || 0;
         renderLightboxStage();
-      });
-      document.getElementById('btn-lightbox-next')?.addEventListener('click', () => {
-        if (!productAdmin.lightboxItem) return;
-        const n = productAdmin.lightboxItem.media.length;
-        productAdmin.lightboxIdx = (productAdmin.lightboxIdx + 1) % n;
-        renderLightboxStage();
+        document.querySelector(`[data-lightbox-idx="${productAdmin.lightboxIdx}"]`)?.focus();
       });
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           // Close only the top-most dialog, so nested dialogs unwind one at a time.
           const stack = openDialogStack();
-          if (stack.length) closeDialog(stack[stack.length - 1].id);
+          const top = stack[stack.length - 1];
+          if (top?.id === 'product-lightbox') closeProductLightbox();
+          else if (top) closeDialog(top.id);
           return;
         }
         if (e.key === 'Tab') trapDialogFocus(e);
