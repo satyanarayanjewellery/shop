@@ -30,6 +30,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,3 +95,15 @@ jobs:
           path: sj-price-desk-*-debug.apk
           if-no-files-found: error
           retention-days: 90
+
+      # Manual runs only: publish the installable test APK on the version's
+      # GitHub Release so it can be downloaded without signing in to Actions.
+      # The filename keeps "-debug" so it is never mistaken for a signed
+      # public release build (F-Droid/Play builds are signed separately).
+      - name: Attach debug APK to the version release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          gh release upload "v${VERSION}" "sj-price-desk-${VERSION}-debug.apk" --clobber
