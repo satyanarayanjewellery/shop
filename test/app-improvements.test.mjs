@@ -850,9 +850,15 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   assert.ok(html.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
 });
 
+test('the rates screen applies translucent blur to the top and bottom chrome', async () => {
+  const html = await loadHtml();
+  assert.ok(html.includes('html:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);'));
+  assert.ok(html.includes('#mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important;background:rgba(48,16,32,.82)!important;backdrop-filter:blur(14px);'));
+});
+
 test('the rates screen removes the gold divider above mobile navigation', async () => {
   const html = await loadHtml();
-  assert.match(html, /#mobile-nav-bar\{border-top-width:0!important;border-top-color:transparent!important\}/);
+  assert.ok(html.includes('#mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important;background:rgba(48,16,32,.82)!important;'));
 });
 
 test('India rates show a standalone USD/INR and metal spot panel above Gold and Silver', async () => {

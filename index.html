@@ -536,7 +536,7 @@
         --ruby-tile:#18151e; --ruby-line:#3e3644; --ruby-tag:#302937; --ruby-tag-ink:#f3edf5;
         --ruby-closed:#451e30; --ruby-closed-ink:#ffbec7;
       }
-      html:root #app-header{background:var(--ruby-mast)!important;border-bottom:0!important;isolation:isolate}
+      html:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);isolation:isolate}
       #inr-global-spot-panel{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 48%,rgba(255,255,255,.06)),var(--ruby-card)!important}
       #inr-global-spot-panel::before{content:"";position:absolute;inset:-22%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 16% 35%,rgba(255,255,255,.16),transparent 38%),radial-gradient(ellipse at 78% 16%,rgba(255,255,255,.11),transparent 34%),radial-gradient(ellipse at 65% 90%,rgba(255,255,255,.10),transparent 42%);filter:blur(18px);opacity:.8}
       #inr-global-spot-panel>*{position:relative;z-index:1}
@@ -588,7 +588,7 @@
       :is(#inr-rates-section,#usd-spot-section) .rate-tile>span{background:var(--ruby-tag)!important;color:var(--ruby-tag-ink)!important;border:none;border-radius:6px;font-size:clamp(10px,2.6vw,13px);line-height:14px;font-weight:700}
 
       html:root :is(#desktop-nav-bar,#mobile-nav-bar){background:var(--ruby-nav)!important;border-color:#bd9356!important}
-      #mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important}
+      #mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important;background:rgba(48,16,32,.82)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
       #mobile-nav-grid{height:57px;padding:0}
       #mobile-nav-grid button,#desktop-nav-bar button{background:transparent!important;color:#f6dfe2!important;border-color:transparent!important;gap:4px}
       #mobile-nav-grid button[aria-current],#desktop-nav-bar button[aria-current]{color:var(--ruby-gold)!important;font-weight:bold}
