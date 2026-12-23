@@ -13,14 +13,15 @@ function desk(respond) {
   assert.ok(start > 0 && end > start);
   const nodes = new Map();
   const urls = [];
-  const calls = { setData: [], update: [], range: 0 };
+  const calls = { setData: [], update: [], volSetData: [], volUpdate: [], range: 0 };
   const clock = { now: 1_798_030_000_000 };
   class FakeDate extends Date {
     static now() { return clock.now; }
   }
   const series = { setData: (bars) => calls.setData.push(plain(bars)), update: (bar) => calls.update.push(plain(bar)), applyOptions() {} };
+  const volSeries = { setData: (bars) => calls.volSetData.push(plain(bars)), update: (bar) => calls.volUpdate.push(plain(bar)), applyOptions() {} };
   const chart = {
-    addSeries: () => series, applyOptions() {}, subscribeCrosshairMove() {},
+    addSeries: (type) => (type && type.__vol ? volSeries : series), applyOptions() {}, subscribeCrosshairMove() {},
     priceScale: () => ({ applyOptions() {} }), timeScale: () => ({ setVisibleLogicalRange() { calls.range++; } })
   };
   const context = vm.createContext({
@@ -34,7 +35,7 @@ function desk(respond) {
       }
     },
     state: { activeView: 'charts', chartStyle: 'candle' },
-    LightweightCharts: { createChart: () => chart, CandlestickSeries: {} },
+    LightweightCharts: { createChart: () => chart, CandlestickSeries: {}, HistogramSeries: { __vol: true } },
     fmtTime: () => '3:05 pm',
     setTimeout: () => 1,
     clearTimeout() {},
@@ -56,11 +57,13 @@ const ROWS = [
 ];
 const okx = (rows) => ({ code: '0', data: rows });
 
-test('the chart offers 1m, 5m, 10m, 30m, 1h, 1d, 1w and 1M for gold and silver', () => {
+test('the chart offers 1m, 3m, 5m, 10m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w and 1M for gold and silver', () => {
   const buttons = [...html.matchAll(/data-candle-bar="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(buttons, ['1m', '5m', '10m', '30m', '1h', '1d', '1w', '1M']);
+  assert.deepEqual(buttons, ['1m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w', '1M']);
   assert.deepEqual(Object.keys(desk(() => ({})).context.CANDLE_BARS), buttons);
   assert.deepEqual([...html.matchAll(/data-candle-metal="([^"]+)"/g)].map((m) => m[1]), ['gold', 'silver']);
+  assert.match(html, /const CANDLE_HISTORY_TARGET = 10000;/, 'first load must page up to ~10,000 candles');
+  assert.match(html, /const CANDLE_HISTORY_PAGES = 120;/, 'page cap must allow a full 10,000-candle OKX history (300/page)');
 });
 
 test('candles are sorted oldest first and impossible rows are dropped', () => {
@@ -73,7 +76,7 @@ test('candles are sorted oldest first and impossible rows are dropped', () => {
 test('10-minute candles are built from complete real 5-minute candles', () => {
   const { context } = desk(() => ({}));
   const merged = plain(context.mergeCandles(context.parseCandles(ROWS), 600_000));
-  assert.deepEqual(merged, [{ t: T, o: 3603.5, h: 3608.3, l: 3601.4, c: 3606.9 }], 'the half-filled first bucket is dropped');
+  assert.deepEqual(merged, [{ t: T, o: 3603.5, h: 3608.3, l: 3601.4, c: 3606.9, v: 2 }], 'the half-filled first bucket is dropped and volume is summed');
 });
 
 test('candles draw in India time and say they are not the shop rate', async () => {
@@ -82,10 +85,14 @@ test('candles draw in India time and say they are not the shop rate', async () =
   assert.match(text('chart-caption'), /Loading/);
   await flush();
   assert.equal(calls.setData.length, 1);
-  assert.deepEqual(calls.setData[0][1], { time: T / 1000 + 19800, open: 3603.5, high: 3605.2, low: 3601.4, close: 3605.2 });
+  assert.deepEqual(calls.setData[0][1], { time: T / 1000 + 19800, open: 3603.5, high: 3605.2, low: 3601.4, close: 3605.2, v: 1 });
   assert.match(text('chart-caption'), /futures on OKX · US\$ per oz · India time · Market guide only, not our shop rate/);
   assert.equal(text('candle-close'), '$3,606.90 ▲ +0.05%');
-  assert.equal(text('candle-ohl'), 'Open $3,605.20 · High $3,608.30 · Low $3,604.90');
+  assert.equal(text('candle-ohl'), 'Open $3,605.20 · High $3,608.30 · Low $3,604.90 · Vol 1');
+  assert.equal(calls.volSetData.length, 1, 'volume bars must be drawn under the candles');
+  assert.deepEqual(calls.volSetData[0].map((b) => b.time), calls.setData[0].map((b) => b.time));
+  assert.deepEqual(calls.volSetData[0].map((b) => b.value), [1, 1, 1]);
+  assert.equal(calls.volSetData[0][2].color, 'rgba(11, 125, 113, 0.4)', 'up-candle volume uses the light-theme up colour');
 });
 
 test('live updates fetch only new candles and keep the zoom position', async () => {
@@ -107,6 +114,7 @@ test('live updates fetch only new candles and keep the zoom position', async () 
   assert.equal(d.calls.setData.length, 1);
   assert.equal(d.calls.range, 1);
   assert.deepEqual(d.calls.update.map((k) => k.close), [3607, 3608], 'the closing candle is finalised and the new one added');
+  assert.deepEqual(d.calls.volUpdate.map((k) => k.value), [1, 1], 'live volume updates follow the candles');
 
   // After a long pause the new candles no longer overlap, so the full history is reloaded.
   rows = [[String(T + 9 * M5), '3607', '3609', '3606', '3608', '1'], [String(T + 8 * M5), '3605', '3608', '3604', '3607', '1']];
