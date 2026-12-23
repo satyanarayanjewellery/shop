@@ -2,7 +2,6 @@ package io.github.satyanarayanjewellery.pricedesk;
 
 import android.app.Activity;
 import android.app.DownloadManager;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -203,7 +202,7 @@ public class MainActivity extends Activity {
     private void openExternal(Intent intent) {
         try {
             startActivity(intent);
-        } catch (ActivityNotFoundException | RuntimeException e) {
+        } catch (RuntimeException e) {
             Toast.makeText(this, R.string.external_app_missing, Toast.LENGTH_LONG).show();
         }
     }
