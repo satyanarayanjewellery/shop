@@ -539,7 +539,7 @@ test('Bug Fix 7: Late FX upgrade, Spot INR 999-fineness, dynamic bill GST & pric
   assert.ok(html.includes('silverIntl1gInr * (916 / 999)'));
   assert.ok(html.includes('silverIntl1gInr * (750 / 999)'));
   assert.ok(html.includes('goldIntl1gInr * GOLD_22K_FACTOR'));
-  assert.ok(html.includes('const GOLD_22K_FACTOR = 0.9166'));
+  assert.ok(html.includes('const GOLD_22K_FACTOR = 22 / 24'));
   assert.ok(html.includes('goldIntl1gInr * (750 / 999)'));
 
   // 3. Admin computeBillTotals allocates discount proportionally across mixed-metal GST lines & addCatalogItemToBill honours statutory GST + metal-only priceBasis

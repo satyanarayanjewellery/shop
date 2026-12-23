@@ -41,7 +41,7 @@
   const ALLOWED_VIDEO_MIME = /^video\/(mp4|webm|quicktime)$/i;
 
   const TROY_OZ_TO_GRAMS = 31.1034768;
-  const GOLD_22K_FACTOR = 0.9166; // 22K board rate is 91.66% of the 24K rate
+  const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
   const DEFAULT_STATUTORY_RATES = {
     gold: {
       importDutyPct: 15, gstPct: 3, retailPremiumPct: 1.6, buyPremiumPct: 0, effectiveFrom: '2026-05-13', verifiedOn: '2026-11-28',

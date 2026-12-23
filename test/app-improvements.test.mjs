@@ -508,7 +508,7 @@ test('computeCityPrices computes Cuttack and city-adjusted gold & silver rates a
   // the MCX wholesale benchmark stays at pure landed parity.
   const expectedSilverBase = expectedMcxBase * 1.0155;
   assert.equal(cuttack.gold999ExGst, Math.round(expectedGoldBase));
-  assert.equal(cuttack.gold916, Math.round(expectedGoldBase * 1.03 * 0.9166));
+  assert.equal(cuttack.gold916, Math.round(expectedGoldBase * 1.03 * (22 / 24)));
   assert.equal(cuttack.silverMCXGst, Math.round(expectedMcxBase * 1.03));
   assert.equal(cuttack.silver925ExGst, Math.round(expectedSilverBase * 925 / 999));
 
@@ -1439,7 +1439,7 @@ test('price math applies duty then retail board spread then GST on top', async (
   assert.ok(Math.abs(p.gold999ExGstGram * 10 - retailGold * 10) < 0.01);
   assert.ok(Math.abs(p.silver999ExGstGram * 1000 - retailSilver * 1000) < 0.01);
   // Alloy purities are exact fractions of the 999 base.
-  assert.equal(p.gold916ExGst, Math.round(retailGold * 10 * 0.9166));
+  assert.equal(p.gold916ExGst, Math.round(retailGold * 10 * (22 / 24)));
   assert.equal(p.silver925ExGst, Math.round(retailSilver * 1000 * 925 / 999));
 
   // A silently wrong duty (the Number(null) → 0 bug) would make a ₹1.2 lakh board ~15% cheaper;
