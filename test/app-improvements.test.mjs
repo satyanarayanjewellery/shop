@@ -850,6 +850,22 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   assert.ok(html.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
 });
 
+test('News refresh is throttled, cache-invalidated, and paints one stable batch', async () => {
+  const html = await loadHtml();
+  assert.match(html, /const NEWS_CACHE_TTL_MS = 15 \* 60 \* 1000/);
+  assert.match(html, /const NEWS_CACHE_VERSION = 'v7'/);
+
+  const loadStart = html.indexOf('    async function loadLiveNews(isManual = false)');
+  const loadEnd = html.indexOf('    function scheduleNewsRefresh()', loadStart);
+  assert.ok(loadStart >= 0 && loadEnd > loadStart, 'loadLiveNews must exist');
+  const loadBody = html.slice(loadStart, loadEnd);
+  const batchStart = loadBody.indexOf('const handleBatch = (res) => {');
+  const batchEnd = loadBody.indexOf('\n      };', batchStart);
+  assert.ok(batchStart >= 0 && batchEnd > batchStart, 'provider batch handler must exist');
+  assert.ok(!loadBody.slice(batchStart, batchEnd).includes('renderNewsList()'), 'provider responses must not repaint the entire card list individually');
+  assert.match(loadBody, /finally\s*\{[\s\S]*?renderNewsList\(\)/, 'the complete feed should repaint once after providers settle');
+});
+
 // ---------------------------------------------------------------------------
 // LIVE USD/INR ENGINE — gold & silver INR prices must always be calculated from
 // the freshest live mid-market rupee rate, with daily feeds only as a backstop.
