@@ -35,7 +35,7 @@ function desk(respond) {
   });
   vm.runInContext(`let priceChart = null; ${html.slice(start, end)}
     var renderChart = renderCandleChart;
-    Object.assign(globalThis, { parseCandles, candleState, chart: () => priceChart });`, context);
+    Object.assign(globalThis, { parseCandles, candleState, CANDLE_PROVIDERS, CANDLE_BARS, chart: () => priceChart });`, context);
   return { context, urls, clock, text: (id) => nodes.get(id).textContent };
 }
 
@@ -99,8 +99,13 @@ test('saved candles are marked as saved when a refresh fails', async () => {
 });
 
 test('candlestick hosts are allowed by the CSP and candles never price the board', () => {
-  const csp = html.match(/connect-src[^;]*/)[0];
-  assert.ok(csp.includes('https://www.okx.com') && csp.includes('https://api.bybit.com'));
+  const allowed = new Set(html.match(/connect-src([^;]*)/)[1].trim().split(/\s+/));
+  const { context } = desk(() => ({}));
+  assert.equal(context.CANDLE_PROVIDERS.length, 2);
+  for (const provider of context.CANDLE_PROVIDERS) {
+    const { origin } = new URL(provider.url('XAU', context.CANDLE_BARS['1D']));
+    assert.ok(allowed.has(origin), `${provider.name} (${origin}) must be in connect-src`);
+  }
   assert.ok(html.includes('data-chart-style="candle"'));
   assert.doesNotMatch(html.slice(start, end), /state\.prices|computeCityPrices|state\.history/);
 });
