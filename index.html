@@ -1877,6 +1877,8 @@
               <button data-candle-bar="30m" type="button" aria-label="30 minutes" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">30m</button>
               <button data-candle-bar="1h" type="button" aria-label="1 hour" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1h</button>
               <button data-candle-bar="1d" type="button" aria-label="1 day" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1d</button>
+              <button data-candle-bar="1w" type="button" aria-label="1 week" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1W</button>
+              <button data-candle-bar="1M" type="button" aria-label="1 month" aria-pressed="false" class="px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 font-medium text-slate-300 hover:text-white">1M</button>
             </div>
           </div>
           <div id="candle-prices" class="mb-2 tabular-nums">
@@ -5420,6 +5422,8 @@
     const CANDLE_LIB_SRC = 'https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js';
     const CANDLE_LIB_INTEGRITY = 'sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX';
     const CANDLE_HISTORY = 300; // most candles OKX returns in one request
+    const CANDLE_HISTORY_TARGET = 3000; // paged history kept per bar/metal (exchanges return what they have)
+    const CANDLE_HISTORY_PAGES = 40; // safety cap on paging requests during one first load
     const CANDLE_LIVE_MS = 5000;
     const CANDLE_RETRY_MS = 30000;
     const IST_SHIFT_SECONDS = 19800; // the library draws UTC, so shift intraday candles to IST
@@ -5430,17 +5434,21 @@
       '10m': { label: '10 Minutes', ms: 300000, okx: '5m', bybit: '5', merge: 600000 },
       '30m': { label: '30 Minutes', ms: 1800000, okx: '30m', bybit: '30' },
       '1h': { label: '1 Hour', ms: 3600000, okx: '1H', bybit: '60' },
-      '1d': { label: '1 Day', ms: 86400000, okx: '1Dutc', bybit: 'D' }
+      '1d': { label: '1 Day', ms: 86400000, okx: '1Dutc', bybit: 'D' },
+      '1w': { label: '1 Week', ms: 604800000, okx: '1Wutc', bybit: 'W' },
+      '1M': { label: '1 Month', ms: 2592000000, okx: '1Mutc', bybit: 'M' }
     };
     const CANDLE_PROVIDERS = [
       {
         name: 'OKX',
-        url: (sym, bar, limit) => `https://www.okx.com/api/v5/market/candles?instId=${sym}-USDT-SWAP&bar=${bar.okx}&limit=${limit}`,
+        pageLimit: 300,
+        url: (sym, bar, limit, before) => `https://www.okx.com/api/v5/market/candles?instId=${sym}-USDT-SWAP&bar=${bar.okx}${before ? `&after=${before}` : ''}&limit=${limit}`,
         rows: (j) => (j && j.code === '0' ? j.data : null)
       },
       {
         name: 'Bybit',
-        url: (sym, bar, limit) => `https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}USDT&interval=${bar.bybit}&limit=${limit}`,
+        pageLimit: 1000,
+        url: (sym, bar, limit, before) => `https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}USDT&interval=${bar.bybit}${before ? `&end=${before}` : ''}&limit=${limit}`,
         rows: (j) => (j && j.retCode === 0 && j.result ? j.result.list : null)
       }
     ];
@@ -5454,14 +5462,19 @@
     }
 
     // Both exchanges send [startMs, open, high, low, close, ...], newest first.
-    function parseCandles(rows) {
+    function parseCandlePage(rows) {
       const candles = (Array.isArray(rows) ? rows : []).map((row) => {
         const [t, o, h, l, c] = Array.isArray(row) ? row.slice(0, 5).map(Number) : [];
         return { t, o, h, l, c };
       }).filter(({ t, o, h, l, c }) => [t, o, h, l, c].every((n) => Number.isFinite(n) && n > 0)
         && h >= Math.max(o, c) && l <= Math.min(o, c));
-      if (candles.length < 2) throw new Error('no usable candles');
       return candles.sort((a, b) => a.t - b.t);
+    }
+
+    function parseCandles(rows) {
+      const candles = parseCandlePage(rows);
+      if (candles.length < 2) throw new Error('no usable candles');
+      return candles;
     }
 
     function mergeCandles(candles, bucketMs) {
@@ -5480,9 +5493,44 @@
       return merged;
     }
 
-    async function fetchCandles(provider, metal, bar, limit) {
-      const { json } = await fetchWithTimeout(provider.url(metal === 'silver' ? 'XAG' : 'XAU', bar, limit), 6000);
+    async function fetchCandles(provider, metal, bar, limit, before = null) {
+      const { json } = await fetchWithTimeout(provider.url(metal === 'silver' ? 'XAG' : 'XAU', bar, limit, before), 6000);
       return parseCandles(provider.rows(json));
+    }
+
+    // First load pages BACKWARDS (OKX `after` / Bybit `end`) until about
+    // CANDLE_HISTORY_TARGET candles are collected or the exchange runs out of older
+    // history. Pages are deduped by timestamp and never mixed across exchanges;
+    // a failing later page keeps whatever history was already collected.
+    async function fetchCandleHistory(provider, metal, bar) {
+      const sym = metal === 'silver' ? 'XAG' : 'XAU';
+      const byTime = new Map();
+      let before = null;
+      for (let page = 0; page < CANDLE_HISTORY_PAGES; page++) {
+        let parsed;
+        try {
+          const { json } = await fetchWithTimeout(provider.url(sym, bar, provider.pageLimit || CANDLE_HISTORY, before), 6000);
+          const rows = provider.rows(json);
+          if (!rows) break;
+          parsed = parseCandlePage(rows);
+        } catch {
+          if (byTime.size >= 2) break;
+          throw new Error('candle history unavailable');
+        }
+        if (!parsed.length) break;
+        let oldest = Infinity;
+        let added = 0;
+        for (const k of parsed) {
+          if (k.t < oldest) oldest = k.t;
+          if (!byTime.has(k.t)) { byTime.set(k.t, k); added++; }
+        }
+        if (!added || (before !== null && oldest >= before)) break;
+        before = oldest;
+        if (byTime.size >= CANDLE_HISTORY_TARGET) break;
+      }
+      const all = [...byTime.values()].sort((a, b) => a.t - b.t);
+      if (all.length < 2) throw new Error('no usable candles');
+      return all.slice(-CANDLE_HISTORY_TARGET);
     }
 
     // Full history once, then only the newest few candles. Exchanges are never mixed in one chart.
@@ -5506,7 +5554,7 @@
             }
           }
           const load = raw ? saved.load : Date.now();
-          candleState.cache.set(key, { raw: raw || await fetchCandles(provider, metal, bar, CANDLE_HISTORY), provider: provider.name, load, at: Date.now() });
+          candleState.cache.set(key, { raw: raw || await fetchCandleHistory(provider, metal, bar), provider: provider.name, load, at: Date.now() });
           ok = true;
           break;
         } catch { /* try the next exchange */ }
@@ -5591,7 +5639,7 @@
       }
 
       const isStale = Date.now() - saved.at > CANDLE_RETRY_MS;
-      caption.textContent = `${isStale ? `Not live, last updated ${fmtTime(new Date(saved.at))} · ` : ''}${metalName} futures on ${saved.provider} · US$ per oz${barKey === '1d' ? '' : ' · India time'} · Market guide only, not our shop rate`;
+      caption.textContent = `${isStale ? `Not live, last updated ${fmtTime(new Date(saved.at))} · ` : ''}${metalName} futures on ${saved.provider} · US$ per oz${bar.ms >= 86400000 ? '' : ' · India time'} · Market guide only, not our shop rate`;
 
       const isDark = document.documentElement.classList.contains('theme-dark');
       const theme = candleTheme(isDark);
@@ -5616,7 +5664,7 @@
       const drawn = `${key}:${saved.provider}:${saved.load}`;
       const version = `${drawn}:${saved.at}`;
       if (candleState.version === version && candleState.drawn === drawn) return;
-      const shift = barKey === '1d' ? 0 : IST_SHIFT_SECONDS;
+      const shift = bar.ms >= 86400000 ? 0 : IST_SHIFT_SECONDS;
       const bars = (bar.merge ? mergeCandles(saved.raw, bar.merge) : saved.raw)
         .map((k) => ({ time: k.t / 1000 + shift, open: k.o, high: k.h, low: k.l, close: k.c }));
       if (candleState.drawn === drawn) {
@@ -5624,7 +5672,7 @@
         bars.filter((k) => k.time >= candleState.lastTime).forEach((k) => candleState.series.update(k));
       } else {
         candleState.hover = null;
-        candleState.chart.applyOptions({ timeScale: { timeVisible: barKey !== '1d', secondsVisible: false, rightOffset: 4 } });
+        candleState.chart.applyOptions({ timeScale: { timeVisible: bar.ms < 86400000, secondsVisible: false, rightOffset: 4 } });
         candleState.chart.priceScale('right').applyOptions({ autoScale: true });
         candleState.series.setData(bars);
         candleState.chart.timeScale().setVisibleLogicalRange({ from: bars.length - 60, to: bars.length + 4 });
