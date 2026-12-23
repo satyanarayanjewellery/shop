@@ -850,6 +850,15 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   assert.ok(html.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
 });
 
+test('INR rate cards show matching USD and INR spot prices per troy ounce for gold and silver', async () => {
+  const html = await loadHtml();
+  for (const id of ['gold-intl-oz-inr', 'gold-intl-oz-usd', 'silver-intl-oz-inr', 'silver-intl-oz-usd']) {
+    assert.ok(html.includes(`id="${id}"`), `missing troy-ounce display: ${id}`);
+  }
+  assert.match(html, /gold-intl-oz-usd['\"\)]?[^\n]*fmtUSD\(p\.spotGold\)/);
+  assert.match(html, /silver-intl-oz-usd['\"\)]?[^\n]*fmtUSD\(p\.spotSilver\)/);
+});
+
 test('News refresh is throttled, cache-invalidated, and paints one stable batch', async () => {
   const html = await loadHtml();
   assert.match(html, /const NEWS_CACHE_TTL_MS = 15 \* 60 \* 1000/);
