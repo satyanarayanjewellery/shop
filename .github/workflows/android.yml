@@ -63,20 +63,54 @@ jobs:
 
       - name: Prepare release signing keystore
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_B64_RAW: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
           SECRET_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
           SECRET_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           SECRET_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           KEYSTORE_FILE="$RUNNER_TEMP/release-keystore.p12"
+
+          # Secrets are pasted by hand on a phone, so absorb the usual slips
+          # instead of failing the build: a "NAME=" prefix, surrounding quotes,
+          # line wrapping, stray spaces. Only the Base64 payload is kept.
+          KEYSTORE_B64="$KEYSTORE_B64_RAW"
+          KEYSTORE_B64="${KEYSTORE_B64#ANDROID_RELEASE_KEYSTORE_BASE64=}"
+          KEYSTORE_B64="$(printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | tr -d '"' | tr -d "'")"
+
           if [ -n "$KEYSTORE_B64" ]; then
-            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+            if ! printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE" 2>/dev/null || [ ! -s "$KEYSTORE_FILE" ]; then
+              echo "ANDROID_RELEASE_KEYSTORE_BASE64 length after cleanup: ${#KEYSTORE_B64} characters (expected 5828 for the generated key)"
+              echo "::error::ANDROID_RELEASE_KEYSTORE_BASE64 is not valid Base64. Re-copy the whole single line of keystore.b64 — no 'NAME=' prefix, no partial copy."
+              exit 1
+            fi
+            echo "Decoded keystore: $(wc -c < "$KEYSTORE_FILE") bytes"
+
+            if ! keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SECRET_STORE_PASSWORD" > /tmp/keystore-list.txt 2>&1; then
+              cat /tmp/keystore-list.txt
+              echo "::error::ANDROID_RELEASE_KEYSTORE_PASSWORD does not open that keystore (a truncated keystore gives the same error; the generated key is 4370 bytes). Copy the value from passwords.txt exactly, no 'NAME=' prefix."
+              exit 1
+            fi
+            if [ -z "$SECRET_KEY_ALIAS" ]; then
+              echo "::error::ANDROID_RELEASE_KEY_ALIAS is empty. It should be the alias printed by keytool, normally sjpricedesk."
+              exit 1
+            fi
+            if ! grep -q "^${SECRET_KEY_ALIAS}," /tmp/keystore-list.txt; then
+              echo "Aliases in the keystore:"
+              grep -E '^[^,]+,' /tmp/keystore-list.txt || true
+              echo "::error::ANDROID_RELEASE_KEY_ALIAS ('$SECRET_KEY_ALIAS') is not an alias in this keystore."
+              exit 1
+            fi
+            if [ -z "$SECRET_KEY_PASSWORD" ]; then
+              echo "::error::ANDROID_RELEASE_KEY_PASSWORD is empty. Copy the value from passwords.txt exactly."
+              exit 1
+            fi
+
             echo "::add-mask::$SECRET_STORE_PASSWORD"
             echo "::add-mask::$SECRET_KEY_PASSWORD"
             STORE_PASSWORD="$SECRET_STORE_PASSWORD"
             KEY_ALIAS="$SECRET_KEY_ALIAS"
             KEY_PASSWORD="$SECRET_KEY_PASSWORD"
-            echo "Release signing key: from GitHub secrets"
+            echo "Release signing key: from GitHub secrets (alias $KEY_ALIAS, $(wc -c < "$KEYSTORE_FILE") bytes)"
           else
             STORE_PASSWORD=$(openssl rand -hex 16)
             KEY_PASSWORD="$STORE_PASSWORD"
