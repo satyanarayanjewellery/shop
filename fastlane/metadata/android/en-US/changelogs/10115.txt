@@ -1,0 +1,1 @@
+Deeper ruby masthead in light mode for better contrast with the cream type; dark mode unchanged.
