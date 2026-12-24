@@ -47,7 +47,7 @@ test('release signing is env-gated so F-Droid builders still get an unsigned APK
   assert.match(workflows, /fdroid\/repo/);
   assert.match(workflows, /index-v1\.json/);
   const docs = read('docs/FDROID.md');
-  assert.match(docs, /satyanarayanjewellery\.github\.io\/shop\/fdroid\/repo\//);
+  assert.ok(docs.includes('https://satyanarayanjewellery.github.io/shop/fdroid/repo/'));
   assert.match(docs, /Never commit the keystore/);
 });
 
