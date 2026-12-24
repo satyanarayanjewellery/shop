@@ -11,6 +11,10 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 | **Customer Price Desk** (public PWA) | https://satyanarayanjewellery.github.io/shop/ |
 | **Admin Desk** (private PWA) | https://satyanarayanjewellery.github.io/shop/admin/ |
 
+Both apps are also available as installable, dependency-free Android APKs from the
+shop's own F-Droid repository at <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> —
+**SJ Price Desk** (customer) and **SJ Admin Desk** (owner). See `docs/FDROID.md`.
+
 ## Repository layout
 
 | Path | Purpose |

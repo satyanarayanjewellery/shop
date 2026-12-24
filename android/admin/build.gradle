@@ -1,0 +1,78 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ---------------------------------------------------------------------------
+// F-Droid-friendly wrapper for the Admin Desk PWA: framework APIs only, zero
+// library dependencies (mirrors the customer wrapper in ../app/build.gradle).
+//
+// Unlike the customer wrapper, the Admin Desk is **loaded live** from GitHub
+// Pages on every launch rather than bundled into the APK. Rationale:
+//   * The Admin Desk changes often (billing rules, inventory tools, statutory
+//     editors); shipping a fresh APK for every PWA edit is wasteful, and the
+//     own-F-Droid-repo flow already gives us cheap auto-updates for the shell.
+//   * The PWA's own service worker (admin/sw.js) still provides offline use
+//     once the app has been opened at least once on the device.
+//   * No asset-sync task and no custom assets sourceSet are needed.
+//
+// versionName/versionCode are literal on purpose (F-Droid extracts them with a
+// regex). They are kept in lockstep with package.json by `npm run version:bump`
+// (see scripts/bump-version.mjs), which now updates both :app and :admin.
+//
+// Release signing is opt-in via environment (CI secrets, see
+// .github/workflows/android.yml): with no keystore configured the release APK
+// stays unsigned, which is what F-Droid's own builders expect to sign.
+// ---------------------------------------------------------------------------
+def releaseKeystorePath = System.getenv('ANDROID_RELEASE_KEYSTORE_FILE')
+def releaseKeystore = releaseKeystorePath ? file(releaseKeystorePath) : null
+def hasReleaseKeystore = releaseKeystore != null && releaseKeystore.exists()
+
+android {
+    namespace 'io.github.satyanarayanjewellery.pricedesk.admin'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.satyanarayanjewellery.pricedesk.admin'
+        minSdk 24
+        targetSdk 35
+        versionCode 10113
+        versionName "1.1.13"
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile releaseKeystore
+                storePassword System.getenv('ANDROID_RELEASE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Signed only when a keystore is configured via the environment
+            // above; otherwise unsigned for F-Droid's own builders to sign.
+            // Never commit a signing key to this repository.
+            minifyEnabled false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.getByName('release')
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+dependencies {
+    // Intentionally empty: no AndroidX, no Google Play services, no Firebase,
+    // no analytics. F-Droid rejects proprietary dependencies outright.
+}

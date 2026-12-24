@@ -245,22 +245,26 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
     );
   }
 
-  // 6. Android wrapper (F-Droid) versionName/versionCode, when the wrapper is present.
-  // Fixture repos built by the tests have no android/ tree, so this stays optional here;
-  // test/android-fdroid.test.mjs pins the real repo's wrapper to package.json.
+  // 6. Android wrappers (F-Droid) versionName/versionCode, when present.
+  // Both the customer :app module and the Admin Desk :admin module are kept in
+  // lockstep with package.json so F-Droid auto-updates each on a new release.
+  // Fixture repos built by the tests have no android/ tree, so this stays
+  // optional here; test/android-fdroid.test.mjs pins the customer wrapper.
   let androidCode = null;
-  const androidBuildPath = path.join(rootDir, 'android', 'app', 'build.gradle');
-  let androidBuild = null;
-  try {
-    androidBuild = fs.readFileSync(androidBuildPath, 'utf8');
-  } catch (err) {
-    if (err.code !== 'ENOENT') throw err;
-  }
-  if (androidBuild !== null) {
-    androidCode = androidVersionCode(cleanVersion);
-    fs.writeFileSync(androidBuildPath, androidBuild
-      .replace(/versionCode\s+\d+/, `versionCode ${androidCode}`)
-      .replace(/versionName\s+"[^"]*"/, `versionName "${cleanVersion}"`), 'utf8');
+  for (const module of ['app', 'admin']) {
+    const androidBuildPath = path.join(rootDir, 'android', module, 'build.gradle');
+    let androidBuild = null;
+    try {
+      androidBuild = fs.readFileSync(androidBuildPath, 'utf8');
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    if (androidBuild !== null) {
+      androidCode = androidVersionCode(cleanVersion);
+      fs.writeFileSync(androidBuildPath, androidBuild
+        .replace(/versionCode\s+\d+/, `versionCode ${androidCode}`)
+        .replace(/versionName\s+"[^"]*"/, `versionName "${cleanVersion}"`), 'utf8');
+    }
   }
 
   const verified = verifyRepoVersions(rootDir);

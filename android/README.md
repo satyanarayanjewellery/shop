@@ -51,3 +51,11 @@ Store listing text lives in `../fastlane/metadata/android/en-US/`; the draft
 F-Droid submission metadata is in `fdroid/`. Real phone screenshots still need
 to be captured on a device/emulator and added under
 `fastlane/metadata/android/en-US/images/phoneScreenshots/` before submitting.
+
+## Admin Desk wrapper (`:admin`)
+
+`android/admin/` is a second, dependency-free module that wraps the private
+Admin Desk PWA. Unlike this customer wrapper it loads the Admin PWA **live**
+from GitHub Pages (no bundled assets) and is published as **SJ Admin Desk**
+(package `io.github.satyanarayanjewellery.pricedesk.admin`) into the same
+own-F-Droid repo. See `../docs/FDROID.md`.

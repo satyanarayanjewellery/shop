@@ -1,0 +1,1 @@
+Added a standalone Admin Desk Android app (SJ Admin Desk) that wraps the private Admin PWA, loaded live from GitHub Pages. Published alongside the customer app in the shop's own F-Droid repository.
