@@ -103,14 +103,24 @@ jobs:
         working-directory: android
         run: |
           set +e
-          gradle :app:assembleRelease --stacktrace --no-daemon 2>&1 | tee /tmp/android-build.log
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ]; then
-            grep -E "What went wrong|error:|FAILED|Execution failed|Could not|configuration|failed to compile" /tmp/android-build.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line//\%/\%25}"
-            done
-            exit "$status"
-          fi
+          attempt=1
+          while true; do
+            gradle :app:assembleRelease --stacktrace --no-daemon > /tmp/android-build.log 2>&1
+            status=$?
+            cat /tmp/android-build.log
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -ge 3 ]; then
+              grep -E "What went wrong|error:|FAILED|Execution failed|Could not|configuration|failed to compile" /tmp/android-build.log | head -n 40 | while IFS= read -r line; do
+                echo "::error::${line//\%/\%25}"
+              done
+              exit "$status"
+            fi
+            echo "::warning::Release build attempt $attempt failed; retrying (transient repository errors like HTTP 429 are common)"
+            attempt=$((attempt + 1))
+            sleep 20
+          done
           ls -lh app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-release*.apk sj-price-desk-release.apk
 
