@@ -206,15 +206,18 @@ jobs:
           import json, os
           cfg = {
               'keystore': 'keystore.p12',
+              'keystorepass': os.environ['ANDROID_RELEASE_KEYSTORE_PASSWORD'],
               'repo_keyalias': os.environ['ANDROID_RELEASE_KEY_ALIAS'],
-              'keypass': os.environ['ANDROID_RELEASE_KEYSTORE_PASSWORD'],
-              'repo_keypass': os.environ['ANDROID_RELEASE_KEYSTORE_PASSWORD'],
+              'keypass': os.environ['ANDROID_RELEASE_KEY_PASSWORD'],
+              'repo_keypass': os.environ['ANDROID_RELEASE_KEY_PASSWORD'],
           }
           workdir = os.path.join(os.environ['RUNNER_TEMP'], 'fdroid-work')
           # JSON is valid YAML; current fdroidserver reads config.yml and
           # ignores the legacy config.py with only a warning.
-          with open(os.path.join(workdir, 'config.yml'), 'w') as fh:
+          config_path = os.path.join(workdir, 'config.yml')
+          with open(config_path, 'w') as fh:
               json.dump(cfg, fh, indent=2)
+          os.chmod(config_path, 0o600)
           PY
           cd "$WORK"
           set +e
