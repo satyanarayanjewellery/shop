@@ -6,10 +6,12 @@ name: Android (F-Droid)
 # signing key must never be committed to this public repository.
 # A debug APK (signed with the throwaway debug key) is also built so the shop
 # can download and install a test copy on a phone; never ship it to customers.
-# Manual runs also publish the shop's own F-Droid repository (fdroid/repo/):
-# the release APK is signed with ANDROID_RELEASE_* secrets when configured,
-# otherwise with a fresh key generated for that run (backup artifact uploaded
-# so the owner can persist it as those secrets; see docs/FDROID.md).
+# Every version bump merged to main (and manual runs) automatically publishes
+# the shop's own F-Droid repository (fdroid/repo/), so phones installed from
+# that repo receive in-place updates without any manual publishing step. The
+# release APK is signed with the stable ANDROID_RELEASE_* secrets; manual
+# bootstrap runs with no secrets configured generate a fresh key and upload a
+# backup artifact so the owner can persist it as those secrets (see docs/FDROID.md).
 
 on:
   workflow_dispatch:
@@ -26,9 +28,20 @@ on:
     paths:
       - 'android/**'
       - 'fastlane/**'
+  # Triggered by every version bump on main (CI requires package.json +1 on
+  # every shipped-code update). Deliberately excludes fdroid/**, so the index
+  # commits this workflow pushes can never trigger a publish loop. A release
+  # event is NOT used here: releases created by the Release Bot's GITHUB_TOKEN
+  # do not trigger other workflows.
   push:
     branches: [main]
     paths:
+      - 'package.json'
+      - 'app.js'
+      - 'index.html'
+      - 'styles.css'
+      - 'sw.js'
+      - 'admin/**'
       - 'android/**'
       - 'fastlane/**'
 
@@ -266,12 +279,12 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # Manual runs only: publish the installable test APK on the version's
-      # GitHub Release so it can be downloaded without signing in to Actions.
-      # The filename keeps "-debug" so it is never mistaken for a signed
-      # public release build (F-Droid/Play builds are signed separately).
+      # Version-bump pushes and manual runs: attach the installable test APK on
+      # the version's GitHub Release so it can be downloaded without signing in
+      # to Actions. The filename keeps "-debug" so it is never mistaken for a
+      # signed public release build (F-Droid/Play builds are signed separately).
       - name: Attach debug APK to the version release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -283,16 +296,16 @@ jobs:
           fi
 
       # Own F-Droid repository: fdroidserver indexes the signed release APK,
-      # and the generated repo files are committed back to this branch so
-      # GitHub Pages serves them at /shop/fdroid/repo/ after merge.
+      # and the generated repo files are committed back to the branch so GitHub
+      # Pages serves them at /shop/fdroid/repo/ for F-Droid auto-updates.
       - name: Install fdroidserver
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: |
           python3 -m pip install fdroidserver
           fdroid --version
 
-      - name: Build own F-Droid repository (manual runs only)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Build own F-Droid repository
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           HAVE_SIGNING_SECRET: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
           ALLOW_EPHEMERAL_KEY: ${{ inputs.allow_ephemeral_signing_key }}
@@ -323,9 +336,9 @@ jobs:
                 echo '    ANDROID_RELEASE_KEY_PASSWORD       <- from passwords.txt'
                 echo ""
                 echo "Settings -> Secrets and variables -> Actions -> New repository secret."
-                echo "Then re-run this workflow. See docs/FDROID.md, section Signing-key bootstrap."
+                echo "Then re-run this workflow or merge the next version bump. See docs/FDROID.md, section Signing-key bootstrap."
               } >> "$GITHUB_STEP_SUMMARY"
-              echo "::error::Refusing to publish with a throwaway signing key: ANDROID_RELEASE_KEYSTORE_BASE64 is not set. Set the four ANDROID_RELEASE_KEYSTORE_* repository secrets from this run's fdroid-signing-backup artifact (see docs/FDROID.md), or re-run with allow_ephemeral_signing_key ticked if this really is the first bootstrap publish."
+              echo "::error::Refusing to publish with a throwaway signing key: ANDROID_RELEASE_KEYSTORE_BASE64 is not set. Set the four ANDROID_RELEASE_KEYSTORE_* repository secrets from this run's fdroid-signing-backup artifact (see docs/FDROID.md), or re-run manually with allow_ephemeral_signing_key ticked if this really is the first bootstrap publish."
               exit 1
             fi
             echo "::warning::Publishing with a throwaway signing key because allow_ephemeral_signing_key was ticked. This changes the repo signing identity, so existing installs must be uninstalled and reinstalled. Persist this run's fdroid-signing-backup artifact as the ANDROID_RELEASE_KEYSTORE_* secrets so the next publish reuses this key."
@@ -436,8 +449,8 @@ jobs:
           PY
           ls -lh "$GITHUB_WORKSPACE/fdroid/repo/"
 
-      - name: Commit F-Droid repo files to branch (manual runs only)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Commit F-Droid repo files to branch
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
