@@ -1,0 +1,1 @@
+Lighter, cream Royal Ruby masthead in light mode: clearer ruby and ink text, status colours tuned for light backgrounds. Dark mode unchanged.
