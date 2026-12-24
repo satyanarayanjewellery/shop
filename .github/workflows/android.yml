@@ -88,7 +88,16 @@ jobs:
 
           if [ -n "$KEYSTORE_B64" ]; then
             if ! printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE" 2>/dev/null || [ ! -s "$KEYSTORE_FILE" ]; then
-              echo "ANDROID_RELEASE_KEYSTORE_BASE64 length after cleanup: ${#KEYSTORE_B64} characters (expected 5828 for the generated key)"
+              # Diagnose without ever printing the key itself: only its length
+              # and the characters that cannot appear in Base64 (a pasted
+              # placeholder or prose shows up here instead of a bare exit 1).
+              echo "ANDROID_RELEASE_KEYSTORE_BASE64 length after cleanup: ${#KEYSTORE_B64} characters (the generated key is 5828)"
+              NON_B64="$(printf '%s' "$KEYSTORE_B64" | tr -d 'A-Za-z0-9+/=' | tr -s '[:space:]' ' ' | cut -c1-40)"
+              if [ -n "$NON_B64" ]; then
+                echo "Characters in the secret that are not valid Base64: [$NON_B64]"
+              else
+                echo "All characters are valid Base64, so the secret is probably truncated (copy stopped early)."
+              fi
               echo "::error::ANDROID_RELEASE_KEYSTORE_BASE64 is not valid Base64. Re-copy the whole single line of keystore.b64 — no 'NAME=' prefix, no partial copy."
               exit 1
             fi
