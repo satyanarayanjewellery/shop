@@ -179,6 +179,8 @@ jobs:
           mkdir -p "$WORK/repo" "$WORK/metadata"
           cp "android/sj-price-desk-release.apk" "$WORK/repo/sj-price-desk-${VERSION}.apk"
           cp "$ANDROID_RELEASE_KEYSTORE_FILE" "$WORK/keystore.p12"
+          mkdir -p "$WORK/repo/icons"
+          cp icons/icon-512.png "$WORK/repo/icons/icon.png"
           cat > "$WORK/metadata/io.github.satyanarayanjewellery.pricedesk.yml" <<EOF
           Categories:
             - Internet
@@ -191,7 +193,7 @@ jobs:
           Repo: https://github.com/satyanarayanjewellery/shop
           EOF
           python3 - <<'PY'
-          import os
+          import json, os
           cfg = {
               'keystore': 'keystore.p12',
               'repo_keyalias': os.environ['ANDROID_RELEASE_KEY_ALIAS'],
@@ -199,9 +201,10 @@ jobs:
               'repo_keypass': os.environ['ANDROID_RELEASE_KEYSTORE_PASSWORD'],
           }
           workdir = os.path.join(os.environ['RUNNER_TEMP'], 'fdroid-work')
-          with open(os.path.join(workdir, 'config.py'), 'w') as fh:
-              for key, value in cfg.items():
-                  fh.write(f"{key} = {value!r}\n")
+          # JSON is valid YAML; current fdroidserver reads config.yml and
+          # ignores the legacy config.py with only a warning.
+          with open(os.path.join(workdir, 'config.yml'), 'w') as fh:
+              json.dump(cfg, fh, indent=2)
           PY
           cd "$WORK"
           set +e
@@ -209,7 +212,7 @@ jobs:
           status=$?
           cat fdroid-update.log
           if [ "$status" -ne 0 ]; then
-            grep -iE "error|traceback|exception|failed|warning" fdroid-update.log | tail -n 40 | while IFS= read -r line; do
+            tail -n 35 fdroid-update.log | while IFS= read -r line; do
               echo "::error::${line//\%/\%25}"
             done
             exit "$status"
