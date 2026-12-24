@@ -40,8 +40,11 @@ submit the same build to Route B (or to the curated IzzyOnDroid repo) when ready
 
 Notes for reviewers, if asked: a plain Trusted Web Activity or live-URL
 WebView is **not** used, because F-Droid requires the shipped code to be the
-app. The Admin Desk (`admin/`) is intentionally excluded from the bundle and
-blocked at runtime — it is a private counter tool, not part of the customer app.
+app. The customer app (`android/app`) bundles the customer PWA offline and
+**blocks** the Admin Desk path at runtime. The Admin Desk has its own wrapper
+(`android/admin`) that loads the private Admin PWA **live** from GitHub Pages;
+nothing private is bundled into either APK, and the admin PWA's own service
+worker still provides offline use after the first open.
 
 ## Route A — your own F-Droid repo (fastest, automated)
 
@@ -77,6 +80,28 @@ app once. **Never commit the keystore or passwords to this repository.**
 Local equivalent without CI: follow the official
 *“Setup an F-Droid App Repo”* guide (<https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/>)
 with the same keystore.
+
+## Admin Desk app (SJ Admin Desk)
+
+The shop also ships a **second**, dependency-free wrapper for the private Admin
+Desk PWA. It lives in `android/admin/` as the `:admin` Gradle module (package
+`io.github.satyanarayanjewellery.pricedesk.admin`) and is published into the
+**same** own-F-Droid repo as the customer app — so adding the one repo URL in
+the F-Droid app shows both **SJ Price Desk** and **SJ Admin Desk**.
+
+Unlike the customer wrapper, the Admin Desk is **loaded live** from
+`https://satyanarayanjewellery.github.io/shop/admin/` on every launch — no
+assets are bundled into the APK. Rationale: the Admin Desk changes often, the
+PWA's service worker already handles offline use, and the own-repo flow gives
+cheap auto-updates for the shell. The WebView is confined to the shop's GitHub
+Pages origin, so external links (WhatsApp, maps, dialer, the GitHub token
+portal) are handed to their native apps and the wrapper can never act as a
+general browser.
+
+The manual `Android (F-Droid)` workflow builds, signs and indexes **both** APKs
+into `fdroid/repo/`. Submitting to the main F-Droid repo later means opening a
+second `New App` request from
+`android/fdroid/io.github.satyanarayanjewellery.pricedesk.admin.yml`.
 
 ## Route B — main F-Droid repo (the real listing)
 

@@ -105,7 +105,7 @@ jobs:
           set +e
           attempt=1
           while true; do
-            gradle :app:assembleRelease --stacktrace --no-daemon > /tmp/android-build.log 2>&1
+            gradle :app:assembleRelease :admin:assembleRelease --stacktrace --no-daemon > /tmp/android-build.log 2>&1
             status=$?
             cat /tmp/android-build.log
             if [ "$status" -eq 0 ]; then
@@ -122,21 +122,33 @@ jobs:
             sleep 20
           done
           ls -lh app/build/outputs/apk/release/
+          ls -lh admin/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-release*.apk sj-price-desk-release.apk
+          cp admin/build/outputs/apk/release/app-release*.apk sj-price-desk-admin-release.apk
 
       - name: Build debug APK (installable test build)
         working-directory: android
         run: |
-          gradle :app:assembleDebug --no-daemon
+          gradle :app:assembleDebug :admin:assembleDebug --no-daemon
           ls -lh app/build/outputs/apk/debug/
+          ls -lh admin/build/outputs/apk/debug/
           VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' ../package.json | head -n 1)
           cp app/build/outputs/apk/debug/app-debug.apk "../sj-price-desk-${VERSION}-debug.apk"
+          cp admin/build/outputs/apk/debug/app-debug.apk "../sj-price-desk-admin-${VERSION}-debug.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sj-price-desk-android
           path: android/sj-price-desk-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload admin APK artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sj-price-desk-admin-android
+          path: android/sj-price-desk-admin-release.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -167,7 +179,7 @@ jobs:
         run: |
           VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
-            gh release upload "v${VERSION}" "sj-price-desk-${VERSION}-debug.apk" --clobber
+            gh release upload "v${VERSION}" "sj-price-desk-${VERSION}-debug.apk" "sj-price-desk-admin-${VERSION}-debug.apk" --clobber
           else
             echo "::warning::Release v${VERSION} does not exist yet; debug APK is in the artifacts instead"
           fi
@@ -188,6 +200,7 @@ jobs:
           WORK="$RUNNER_TEMP/fdroid-work"
           mkdir -p "$WORK/repo" "$WORK/metadata"
           cp "android/sj-price-desk-release.apk" "$WORK/repo/sj-price-desk-${VERSION}.apk"
+          cp "android/sj-price-desk-admin-release.apk" "$WORK/repo/sj-price-desk-admin-${VERSION}.apk"
           cp "$ANDROID_RELEASE_KEYSTORE_FILE" "$WORK/keystore.p12"
           mkdir -p "$WORK/repo/icons"
           cp icons/icon-512.png "$WORK/repo/icons/icon.png"
@@ -201,6 +214,24 @@ jobs:
           IssueTracker: https://github.com/satyanarayanjewellery/shop/issues
           RepoType: git
           Repo: https://github.com/satyanarayanjewellery/shop
+          EOF
+          # Second package in the same own-repo: the Admin Desk wrapper. It loads
+          # the Admin PWA live from GitHub Pages (no assets bundled), so it stays
+          # in lockstep with the customer app's release cadence.
+          cat > "$WORK/metadata/io.github.satyanarayanjewellery.pricedesk.admin.yml" <<EOF
+          Categories:
+            - Business
+            - Finance
+          License: Apache-2.0
+          AuthorName: Satyanarayan Jewellers
+          SourceCode: https://github.com/satyanarayanjewellery/shop
+          IssueTracker: https://github.com/satyanarayanjewellery/shop/issues
+          RepoType: git
+          Repo: https://github.com/satyanarayanjewellery/shop
+          Summary: Private Admin Desk for Satyanarayan Jewellers
+          Description:
+            Live gold & silver counter desk for the shop owner — counter billing,
+            inventory, catalogue uploads, market accuracy and statutory duty/GST tools.
           EOF
           python3 - <<'PY'
           import json, os

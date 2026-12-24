@@ -1,0 +1,316 @@
+package io.github.satyanarayanjewellery.pricedesk.admin;
+
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.DownloadListener;
+import android.webkit.URLUtil;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import java.util.Locale;
+
+/**
+ * Dependency-free Android wrapper for the Satyanarayan Jewellers Admin Desk.
+ *
+ * <p>Design notes for F-Droid review (see docs/FDROID.md):
+ * <ul>
+ *   <li>The Admin Desk PWA is <b>loaded live</b> from GitHub Pages on every
+ *       launch (https://satyanarayanjewellery.github.io/shop/admin/). Nothing
+ *       from the private counter tool is bundled into the APK, so a PWA edit
+ *       reaches the app without an APK update. The PWA's own service worker
+ *       (admin/sw.js) still provides offline use after the first open.</li>
+ *   <li>The shell is <b>confined to the shop's own GitHub Pages origin</b>:
+ *       only https://satyanarayanjewellery.github.io/shop/… is rendered inside
+ *       the WebView. Every other link — WhatsApp, maps, dialer, the GitHub
+ *       token portal, socials — is handed off to its native app or the browser,
+ *       so the wrapper can never be used as a general browser.</li>
+ *   <li>Native behaviour a browser tab cannot offer: tel:/mailto:/WhatsApp and
+ *       maps links open their native apps, downloads go to the Downloads folder,
+ *       and video gets real fullscreen.</li>
+ *   <li>No AndroidX, no Google Play services, no Firebase, no analytics.</li>
+ * </ul>
+ */
+public class MainActivity extends Activity {
+
+    private static final String LIVE_HOST = "satyanarayanjewellery.github.io";
+    private static final String LIVE_BASE = "https://" + LIVE_HOST + "/shop";
+    private static final String ADMIN_HOME = LIVE_BASE + "/admin/";
+
+    private FrameLayout root;
+    private WebView webView;
+    private View customView;
+    private WebChromeClient.CustomViewCallback customViewCallback;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        root = new FrameLayout(this);
+        webView = new WebView(this);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(webView);
+        setContentView(root);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        // The Admin Desk relies on localStorage / IndexedDB (inventory, audit
+        // log, JSON backup) and its service worker for offline use.
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setUserAgentString(settings.getUserAgentString()
+                + " SJAdminDesk/" + BuildConfig.VERSION_NAME);
+        // Service workers in WebView require a secure origin (https) — the live
+        // GitHub Pages URL satisfies that — and must not be blocked by the cache
+        // mode above (LOAD_DEFAULT keeps them working).
+
+        webView.setWebViewClient(new ShellClient());
+        webView.setWebChromeClient(new ShellChromeClient());
+        webView.setDownloadListener(new ShellDownloadListener());
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+            return;
+        }
+        webView.loadUrl(ADMIN_HOME);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) {
+            webView.saveState(outState);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (customView != null) {
+            hideCustomView();
+            return;
+        }
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.removeAllViews();
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------------ views
+
+    private void showCustomView(View view, WebChromeClient.CustomViewCallback callback) {
+        if (customView != null) {
+            callback.onCustomViewHidden();
+            return;
+        }
+        customView = view;
+        customViewCallback = callback;
+        webView.setVisibility(View.INVISIBLE);
+        root.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void hideCustomView() {
+        if (customView == null) {
+            return;
+        }
+        root.removeView(customView);
+        webView.setVisibility(View.VISIBLE);
+        if (customViewCallback != null) {
+            customViewCallback.onCustomViewHidden();
+        }
+        customView = null;
+        customViewCallback = null;
+    }
+
+    // ------------------------------------------------------------- navigation
+
+    private void openExternal(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.external_app_missing, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * Decides whether the WebView should load {@code uri} itself.
+     *
+     * @return true when the URL must NOT be loaded in the WebView (it is opened
+     *         externally instead, or simply ignored).
+     */
+    private boolean handleNavigation(Uri uri) {
+        if (uri == null) {
+            return true;
+        }
+        String scheme = uri.getScheme();
+        if (scheme != null) {
+            scheme = scheme.toLowerCase(Locale.ROOT);
+        }
+        if (scheme == null) {
+            return true;
+        }
+        switch (scheme) {
+            case "tel":
+                openExternal(new Intent(Intent.ACTION_DIAL, uri));
+                return true;
+            case "mailto":
+            case "sms":
+            case "market":
+            case "intent":
+                openExternal(new Intent(Intent.ACTION_VIEW, uri));
+                return true;
+            case "http":
+            case "https": {
+                String host = uri.getHost();
+                String path = uri.getPath() == null ? "" : uri.getPath();
+                // Confine the shell to the shop's own GitHub Pages origin. The
+                // Admin Desk, its assets and its data all live under /shop/, so
+                // anything there renders in-app; everything else (WhatsApp, maps,
+                // dialer deep links, the GitHub token portal, socials) is sent to
+                // the browser / native app.
+                if (LIVE_HOST.equals(host) && path.startsWith("/shop/")) {
+                    return false;
+                }
+                openExternal(new Intent(Intent.ACTION_VIEW, uri));
+                return true;
+            }
+            default:
+                return true;
+        }
+    }
+
+    private void showConnectionError() {
+        if (webView == null) {
+            return;
+        }
+        String html = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<body style='margin:0;min-height:100vh;display:flex;align-items:center;"
+                + "justify-content:center;text-align:center;padding:24px;"
+                + "background:#090607;color:#E5C55B;font-family:system-ui,-apple-system,sans-serif'>"
+                + "<div><h2 style='margin:0 0 8px;font-weight:600'>SJ Admin Desk</h2>"
+                + "<p style='margin:0;color:#cfc6b8;line-height:1.5'>Couldn't reach the showroom. "
+                + "Check your internet connection and reopen the app.</p></div></body>";
+        webView.loadDataWithBaseURL(LIVE_BASE + "/admin/", html, "text/html", "UTF-8", null);
+    }
+
+    // --------------------------------------------------------------- clients
+
+    private class ShellClient extends WebViewClient {
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+            return handleNavigation(request.getUrl());
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            return handleNavigation(Uri.parse(url));
+        }
+
+        @Override
+        public void onReceivedError(WebView view, android.webkit.WebResourceRequest request,
+                                    android.webkit.WebResourceError error) {
+            if (request.isForMainFrame()) {
+                showConnectionError();
+            }
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+            if (failingUrl != null && failingUrl.startsWith(ADMIN_HOME)) {
+                showConnectionError();
+            }
+        }
+    }
+
+    private class ShellChromeClient extends WebChromeClient {
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            showCustomView(view, callback);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            hideCustomView();
+        }
+
+        @Override
+        public void onReceivedTitle(WebView view, String title) {
+            if (title != null && !title.isEmpty()) {
+                setTitle(title);
+            }
+        }
+    }
+
+    private class ShellDownloadListener implements DownloadListener {
+        @Override
+        public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                    String mimeType, long contentLength) {
+            DownloadManager manager = getSystemService(DownloadManager.class);
+            if (manager == null || url == null) {
+                return;
+            }
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            request.setMimeType(mimeType);
+            request.setTitle(fileName);
+            request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            try {
+                manager.enqueue(request);
+                Toast.makeText(MainActivity.this, R.string.download_started, Toast.LENGTH_SHORT).show();
+            } catch (RuntimeException e) {
+                Toast.makeText(MainActivity.this, R.string.external_app_missing, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+}

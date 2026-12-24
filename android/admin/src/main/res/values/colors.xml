@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches theme_color / background_color in admin/manifest.webmanifest. -->
+    <color name="window_background">#090607</color>
+    <color name="ic_launcher_background">#070506</color>
+</resources>

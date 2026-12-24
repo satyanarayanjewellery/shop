@@ -1,0 +1,41 @@
+# Draft F-Droid metadata for submission to fdroid/fdroiddata (see docs/FDROID.md).
+# This is the Admin Desk wrapper (package io.github.satyanarayanjewellery.pricedesk.admin),
+# a SECOND, dependency-free Android module in android/ that loads the Admin PWA
+# live from GitHub Pages. It shares the same release tag and versioning as the
+# customer app.
+#
+# Before opening the merge request:
+#   1. Replace the `commit:` placeholder below with the FULL 40-character hash of
+#      the tagged release commit (`git rev-list -n 1 v1.1.13` in this repo).
+#   2. Copy this file to metadata/ in your fdroiddata fork, keeping the filename.
+#   3. Run `fdroid lint io.github.satyanarayanjewellery.pricedesk.admin` and build
+#      it with fdroidserver, then open the "New App" merge request.
+#
+# Note: building the whole android/ project produces BOTH the customer and admin
+# APKs; fdroiddata matches the APK whose applicationId equals this metadata's
+# package name, so this entry picks up only the admin APK.
+Categories:
+  - Business
+  - Finance
+License: Apache-2.0
+AuthorName: Satyanarayan Jewellers
+AuthorWebSite: https://satyanarayanjewellery.github.io/shop/
+WebSite: https://satyanarayanjewellery.github.io/shop/admin/
+SourceCode: https://github.com/satyanarayanjewellery/shop
+IssueTracker: https://github.com/satyanarayanjewellery/shop/issues
+# Live rates/catalogue refresh from GitHub Pages and public market-data APIs.
+AntiFeatures:
+  - NonFreeNet
+RepoType: git
+Repo: https://github.com/satyanarayanjewellery/shop
+Builds:
+  - versionName: 1.1.13
+    versionCode: 10113
+    commit: v1.1.13 # <-- replace with the full commit hash of tag v1.1.13
+    subdir: android
+    gradle:
+      - yes
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.1.13
+CurrentVersionCode: 10113

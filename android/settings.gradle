@@ -14,3 +14,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'SJPriceDesk'
 include ':app'
+// Second, dependency-free wrapper: the Admin Desk PWA, loaded live from GitHub
+// Pages (see android/admin/build.gradle). Shares this project's root Gradle
+// config and the same signing keystore as :app.
+include ':admin'
