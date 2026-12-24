@@ -149,7 +149,7 @@ test('customer app keeps the shared profile wired without the removed showroom c
   assert.ok(customerHtml.includes('<script src="shop-config.js"></script>'), 'profile must load before the app');
   assert.ok(customerHtml.includes('<script src="app.js" defer></script>'), 'the storefront code must load after the markup');
   // The page keeps exactly two tiny inline bootstraps (theme class, WhatsApp channel link) and nothing else.
-  const inlineBootstraps = [...customerHtml.matchAll(/<script(?![^>]*src=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script\s*>/g)].map((m) => m[1]);
+  const inlineBootstraps = [...customerHtml.matchAll(/<script(?![^>]*src=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script[^>]*>/g)].map((m) => m[1]);
   assert.ok(inlineBootstraps.length === 2 && inlineBootstraps.every((code) => code.length < 1000), 'no storefront code may return inline to index.html');
   assert.ok(customerJs.includes("const SHOP_WHATSAPP_NUMBER = SJ_SHOP ? SJ_SHOP.whatsappNumber() : ''"),
     'enquiry links must read the profile, never a hardcoded number');
