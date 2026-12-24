@@ -39,13 +39,13 @@ export const CUSTOMER_CODE_FILES = ['app.js', 'customer-theme.js'];
 // The code still on the page: the tiny pre-paint theme line in <head> (it must run before
 // the first paint, so it stays inline) and, in a pre-split copy, the whole inline script.
 export function inlineScripts(html) {
-  return [...String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  return [...String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
     .filter((match) => !/\ssrc\s*=/i.test(match[1]))
     .map((match) => match[2]);
 }
 
 export function inlineStyles(html) {
-  return [...String(html).matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((match) => match[1]);
+  return [...String(html).matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map((match) => match[1]);
 }
 
 /** Stylesheet + page: where every customer CSS rule may live. */
