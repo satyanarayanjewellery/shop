@@ -12,6 +12,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +21,8 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -31,7 +35,11 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -91,6 +99,11 @@ public class MainActivity extends Activity {
     private static final String PREF_PENDING_ID = "pending_download_id";
     private static final String PREF_PENDING_HASH = "pending_hash";
     private static final String PREF_PENDING_VERSION = "pending_version";
+    private static final String PREF_BLOCK_CODE = "block_code";
+    private static final String PREF_BLOCK_VERSION = "block_version";
+    private static final String PREF_BLOCK_APK = "block_apk";
+    private static final String PREF_BLOCK_HASH = "block_hash";
+    private static final String PREF_BLOCK_SAME_SIGNER = "block_same_signer";
     private static final long UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L;
     private static final int HTTP_TIMEOUT_MS = 8000;
 
@@ -110,6 +123,9 @@ public class MainActivity extends Activity {
     private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private BroadcastReceiver downloadReceiver;
+    private View updateGateView;
+    private Button updateGateButton;
+    private ProgressBar updateGateProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -142,8 +158,10 @@ public class MainActivity extends Activity {
         webView.setDownloadListener(new ShellDownloadListener());
 
         registerDownloadReceiver();
+        boolean gateShown = restoreBlockingGate();
         checkForUpdate(false);
 
+        if (gateShown) return;
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
             return;
@@ -226,12 +244,7 @@ public class MainActivity extends Activity {
                 if (code <= BuildConfig.VERSION_CODE) return;
                 String signer = candidate.optString("signer", "");
                 String ownSigner = ownSignerSha256();
-                if (ownSigner.isEmpty() || !signer.equalsIgnoreCase(ownSigner)) {
-                    // A different signing key means Android cannot do an in-place update.
-                    String versionName = candidate.optString("versionName", "");
-                    mainHandler.post(() -> showDifferentSignerDialog(versionName));
-                    return;
-                }
+                boolean sameSigner = !ownSigner.isEmpty() && signer.equalsIgnoreCase(ownSigner);
                 String apkName = candidate.optString("apkName", "");
                 String hash = candidate.optString("hash", "");
                 String versionName = candidate.optString("versionName", "");
@@ -239,7 +252,9 @@ public class MainActivity extends Activity {
                         || !hash.matches("^[0-9a-fA-F]{64}$")) {
                     return;
                 }
-                mainHandler.post(() -> startUpdateDownload(apkName, hash, versionName));
+                // Mandatory update gate: an outdated install cannot open the
+                // desk; it shows an Update button that installs in place.
+                mainHandler.post(() -> showUpdateGate(versionName, apkName, hash, sameSigner, code));
             } catch (Exception ignored) {
                 // Offline, repo unavailable or malformed index: never disturb the price desk.
             }
@@ -321,11 +336,15 @@ public class MainActivity extends Activity {
                         if (!expected.equalsIgnoreCase(sha256OfUri(uri))) {
                             mainHandler.post(() -> {
                                 clearPendingUpdate();
-                                Toast.makeText(MainActivity.this, "Update download failed integrity check.", Toast.LENGTH_LONG).show();
+                                resetUpdateGate();
+                                Toast.makeText(MainActivity.this, "Update download failed integrity check. Please try again.", Toast.LENGTH_LONG).show();
                             });
                             return;
                         }
-                        mainHandler.post(() -> installApk(uri));
+                        mainHandler.post(() -> {
+                            installApk(uri);
+                            resetUpdateGate();
+                        });
                     } catch (Exception ignored) {
                         mainHandler.post(MainActivity.this::clearPendingUpdate);
                     }
@@ -441,19 +460,98 @@ public class MainActivity extends Activity {
                             openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
                         }
                     }
+                    resetUpdateGate();
                 })
-                .setNegativeButton("Later", null)
+                .setNegativeButton("Later", (dialog, which) -> resetUpdateGate())
                 .show();
     }
 
-    private void showDifferentSignerDialog(String versionName) {
-        new AlertDialog.Builder(this)
-                .setTitle("Update available: " + versionName)
-                .setMessage("This installation uses a different signing key (such as a debug APK), so Android cannot update it in place. Uninstall it once and install SJ Price Desk from the shop's F-Droid repository — future updates will then install automatically without uninstalling.")
-                .setPositiveButton("Open F-Droid repo", (dialog, which) ->
-                        openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL))))
-                .setNegativeButton("Later", null)
-                .show();
+    /** Re-show the blocking gate offline until this install reaches the required version. */
+    private boolean restoreBlockingGate() {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        int blockCode = prefs.getInt(PREF_BLOCK_CODE, 0);
+        if (blockCode <= BuildConfig.VERSION_CODE) {
+            prefs.edit().remove(PREF_BLOCK_CODE).remove(PREF_BLOCK_VERSION)
+                    .remove(PREF_BLOCK_APK).remove(PREF_BLOCK_HASH)
+                    .remove(PREF_BLOCK_SAME_SIGNER).apply();
+            return false;
+        }
+        showUpdateGate(
+                prefs.getString(PREF_BLOCK_VERSION, ""),
+                prefs.getString(PREF_BLOCK_APK, ""),
+                prefs.getString(PREF_BLOCK_HASH, ""),
+                prefs.getBoolean(PREF_BLOCK_SAME_SIGNER, false),
+                blockCode);
+        return true;
+    }
+
+    /** Full-screen, non-dismissible update gate: old versions cannot open the desk. */
+    private void showUpdateGate(String versionName, String apkName, String hash,
+                                boolean sameSigner, int code) {
+        if (isFinishing() || isDestroyed()) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        prefs.edit()
+                .putInt(PREF_BLOCK_CODE, code)
+                .putString(PREF_BLOCK_VERSION, versionName)
+                .putString(PREF_BLOCK_APK, apkName)
+                .putString(PREF_BLOCK_HASH, hash)
+                .putBoolean(PREF_BLOCK_SAME_SIGNER, sameSigner)
+                .apply();
+        if (updateGateView != null) return;
+
+        LinearLayout gate = new LinearLayout(this);
+        gate.setOrientation(LinearLayout.VERTICAL);
+        gate.setGravity(Gravity.CENTER);
+        gate.setBackgroundColor(Color.parseColor("#0B0708"));
+        int pad = (int) (28 * getResources().getDisplayMetrics().density);
+        gate.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("Update required");
+        title.setTextColor(Color.parseColor("#E5C55B"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        title.setGravity(Gravity.CENTER);
+        title.setTypeface(null, Typeface.BOLD);
+
+        TextView msg = new TextView(this);
+        msg.setText(sameSigner
+                ? "A new version (" + versionName + ") is ready. Tap Update to install it right here — no uninstall, and your saved rates and alerts stay intact."
+                : "A new version (" + versionName + ") is ready, but this install has a different signing key (such as a debug APK). Uninstall it once and install SJ Price Desk from the shop's F-Droid repository; future updates will then install in place.");
+        msg.setTextColor(Color.parseColor("#EDE3D3"));
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        msg.setGravity(Gravity.CENTER);
+
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setVisibility(View.GONE);
+
+        Button action = new Button(this);
+        action.setText(sameSigner ? "Update" : "Open F-Droid repo");
+        action.setOnClickListener(v -> {
+            if (sameSigner) {
+                progress.setVisibility(View.VISIBLE);
+                action.setEnabled(false);
+                startUpdateDownload(apkName, hash, versionName);
+            } else {
+                openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
+            }
+        });
+
+        gate.addView(title);
+        gate.addView(msg);
+        gate.addView(progress);
+        gate.addView(action);
+        root.addView(gate, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webView.setVisibility(View.GONE);
+        updateGateView = gate;
+        updateGateButton = action;
+        updateGateProgress = progress;
+    }
+
+    private void resetUpdateGate() {
+        if (updateGateButton != null) updateGateButton.setEnabled(true);
+        if (updateGateProgress != null) updateGateProgress.setVisibility(View.GONE);
     }
 
     // ------------------------------------------------------------------ views
