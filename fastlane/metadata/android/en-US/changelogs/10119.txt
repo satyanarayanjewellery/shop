@@ -1,0 +1,1 @@
+Update check now runs on every app open/resume, so a newly published version shows the "Update required" screen immediately instead of waiting up to 6 hours.

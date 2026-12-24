@@ -72,7 +72,7 @@ signing secrets are set. A **manual** run (Actions → *Android (F-Droid)* →
 ### In-app updates (customer v1.1.16+, admin v1.1.17+)
 
 Both APKs also update themselves without the F-Droid app: on launch they check
-`fdroid/repo/index-v1.json` (every 6 hours at most), and when they find a
+`fdroid/repo/index-v1.json` on every launch/resume, and when they find a
 higher `versionCode` signed with the **same certificate** as the installed app,
 they download their official APK in the background, verify its SHA-256 against
 the index, and open Android's installer. That is an **in-place update** — one

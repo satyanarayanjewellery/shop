@@ -96,7 +96,8 @@ public class MainActivity extends Activity {
     private static final String PREF_BLOCK_APK = "block_apk";
     private static final String PREF_BLOCK_HASH = "block_hash";
     private static final String PREF_BLOCK_SAME_SIGNER = "block_same_signer";
-    private static final long UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L;
+    // Check on every open; short guard only avoids duplicate fetches between onCreate/onResume.
+    private static final long UPDATE_CHECK_INTERVAL_MS = 30 * 1000L;
     private static final int HTTP_TIMEOUT_MS = 8000;
 
     private FrameLayout root;
@@ -147,7 +148,7 @@ public class MainActivity extends Activity {
 
         registerDownloadReceiver();
         boolean gateShown = restoreBlockingGate();
-        checkForUpdate(false);
+        checkForUpdate();
 
         if (gateShown) return;
         if (savedInstanceState != null) {
@@ -193,6 +194,7 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.onResume();
         }
+        checkForUpdate();
     }
 
     @Override
@@ -217,10 +219,10 @@ public class MainActivity extends Activity {
     // ----------------------------------------------------------- in-app updates
 
     /** Background check against the shop's signed F-Droid repository index. */
-    private void checkForUpdate(boolean force) {
+    private void checkForUpdate() {
         SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
         long now = System.currentTimeMillis();
-        if (!force && now - prefs.getLong(PREF_LAST_CHECK, 0L) < UPDATE_CHECK_INTERVAL_MS) {
+        if (now - prefs.getLong(PREF_LAST_CHECK, 0L) < UPDATE_CHECK_INTERVAL_MS) {
             return;
         }
         prefs.edit().putLong(PREF_LAST_CHECK, now).apply();
