@@ -318,6 +318,26 @@ jobs:
           fi
           mkdir -p "$GITHUB_WORKSPACE/fdroid/repo"
           cp -r repo/. "$GITHUB_WORKSPACE/fdroid/repo/"
+          # Prune superseded APKs: `cp -r repo/.` overwrites but never deletes, so
+          # without this the published repo accumulates every past APK forever.
+          # Keep only the files the freshly generated index actually references.
+          python3 - "$GITHUB_WORKSPACE/fdroid/repo" <<'PY'
+          import json, os, sys
+          repo = sys.argv[1]
+          referenced = set()
+          with open(os.path.join(repo, 'index-v1.json')) as fh:
+              index = json.load(fh)
+          for versions in (index.get('packages') or {}).values():
+              for apk in versions or []:
+                  name = apk.get('apkName')
+                  if name:
+                      referenced.add(os.path.basename(name))
+          for entry in sorted(os.listdir(repo)):
+              if entry.endswith('.apk') and entry not in referenced:
+                  os.remove(os.path.join(repo, entry))
+                  print('pruned superseded APK:', entry)
+          print('APKs kept:', sorted(referenced))
+          PY
           ls -lh "$GITHUB_WORKSPACE/fdroid/repo/"
 
       - name: Commit F-Droid repo files to branch (manual runs only)
