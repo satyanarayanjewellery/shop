@@ -5,3 +5,9 @@ node_modules/
 .claude/settings.local.json
 graphify-out/
 GRAPH_REPORT.md
+
+# Android signing keys — never commit (GitHub secrets hold the real ones)
+*.jks
+*.keystore
+*.p12
+keystore.properties

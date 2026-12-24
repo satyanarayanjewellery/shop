@@ -1,1 +1,0 @@
-First F-Droid build: the customer Price Desk as an offline-capable Android app with the live Cuttack gold & silver board, GST breakdowns, charts, calculator, exchange estimator and catalogue. No accounts, ads or tracking.

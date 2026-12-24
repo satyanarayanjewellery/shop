@@ -7,7 +7,15 @@ plugins {
 // versionName/versionCode are literal on purpose (F-Droid extracts them with a
 // regex, it never runs Gradle code to compute them) and are kept in lockstep
 // with package.json by `npm run version:bump` (see scripts/bump-version.mjs).
+//
+// Release signing is opt-in via environment (CI secrets, see
+// .github/workflows/android.yml): with no keystore configured the release APK
+// stays unsigned, which is what F-Droid's own builders expect to sign.
 // ---------------------------------------------------------------------------
+def releaseKeystorePath = System.getenv('ANDROID_RELEASE_KEYSTORE_FILE')
+def releaseKeystore = releaseKeystorePath ? file(releaseKeystorePath) : null
+def hasReleaseKeystore = releaseKeystore != null && releaseKeystore.exists()
+
 android {
     namespace 'io.github.satyanarayanjewellery.pricedesk'
     compileSdk 35
@@ -20,11 +28,26 @@ android {
         versionName "1.1.11"
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile releaseKeystore
+                storePassword System.getenv('ANDROID_RELEASE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Unsigned on purpose: F-Droid signs its own reproducible build (or
-            // verifies ours). Never commit a signing key to this repository.
+            // Signed only when a keystore is configured via the environment
+            // above; otherwise unsigned for F-Droid's own builders to sign.
+            // Never commit a signing key to this repository.
             minifyEnabled false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.getByName('release')
+            }
         }
     }
 
