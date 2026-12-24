@@ -77,6 +77,42 @@ so updates install cleanly. Until the secrets are set, each manual publish
 uses a new key: early users must remove/re-add the repo and reinstall the
 app once. **Never commit the keystore or passwords to this repository.**
 
+### Signing-key bootstrap — exact steps
+
+1. *Actions → Android (F-Droid)* → open the manual run whose artifacts contain
+   `fdroid-signing-backup` → download that artifact and unzip it. You now have
+   `release-keystore.p12` and `passwords.txt`.
+2. **Back both files up offline** (password manager + encrypted drive). This
+   key *is* your app's identity: lose it and you can never ship an in-place
+   update again.
+3. In this repository: *Settings → Secrets and variables → Actions → New
+   repository secret*, and create all four:
+
+   | Secret | Value |
+   | --- | --- |
+   | `ANDROID_RELEASE_KEYSTORE_BASE64` | `base64 -w0 release-keystore.p12` (one line, no wrapping) |
+   | `ANDROID_RELEASE_KEYSTORE_PASSWORD` | `ANDROID_RELEASE_KEYSTORE_PASSWORD=` line in `passwords.txt` |
+   | `ANDROID_RELEASE_KEY_ALIAS` | `ANDROID_RELEASE_KEY_ALIAS=` line in `passwords.txt` |
+   | `ANDROID_RELEASE_KEY_PASSWORD` | `ANDROID_RELEASE_KEY_PASSWORD=` line in `passwords.txt` |
+
+   On Windows use `certutil -encode` or `base64 -w0` under WSL/Git Bash; the
+   value must be a single unbroken line, because the workflow decodes it with
+   `base64 -d`.
+4. Re-run *Android (F-Droid)* manually. The run summary and the published
+   `index-v1.json` will show the same signer fingerprint as before, which is
+   how you confirm the key is now stable.
+
+The publish step **refuses to publish** when the secrets are missing, unless
+you deliberately tick *allow_ephemeral_signing_key* when starting the run.
+That tick exists only for the very first bootstrap publish; using it on a repo
+people already installed from changes the signing identity and forces every
+user to uninstall and reinstall.
+
+**If you ever need to start over** (artifact lost), generate a new keystore
+once and set the four secrets from it — but accept that everyone who installed
+from the old key must uninstall and reinstall one final time. Then never change
+it again.
+
 Local equivalent without CI: follow the official
 *“Setup an F-Droid App Repo”* guide (<https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/>)
 with the same keystore.
