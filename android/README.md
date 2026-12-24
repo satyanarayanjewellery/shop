@@ -32,15 +32,20 @@ wrapper on purpose — F-Droid invokes the system `gradle`).
 ```bash
 cd android
 gradle :app:assembleRelease --no-daemon
-# -> app/build/outputs/apk/release/app-release-unsigned.apk
+# -> app/build/outputs/apk/release/app-release.apk (signed) or app-release-unsigned.apk
 ```
 
-The release APK is unsigned: F-Droid signs its own builds. To install a test
-build on a phone, use the debug variant (`gradle :app:assembleDebug`) or sign
-a copy locally with your own key — never commit a keystore to this repo.
+By default the release APK is unsigned: F-Droid's own builders sign theirs.
+When the `ANDROID_RELEASE_KEYSTORE_FILE` / `ANDROID_RELEASE_KEYSTORE_PASSWORD` /
+`ANDROID_RELEASE_KEY_ALIAS` / `ANDROID_RELEASE_KEY_PASSWORD` environment
+variables point at a keystore, the release build is signed with it instead
+(this is how CI publishes the shop's own F-Droid repo — see
+[`../docs/FDROID.md`](../docs/FDROID.md); never commit a keystore to this repo).
+To install a test build on a phone, use the debug variant
+(`gradle :app:assembleDebug`).
 
 CI: `.github/workflows/android.yml` runs the same build on changes to this
-folder and uploads the unsigned APK as a workflow artifact.
+folder and uploads the release and debug APKs as workflow artifacts.
 
 Store listing text lives in `../fastlane/metadata/android/en-US/`; the draft
 F-Droid submission metadata is in `fdroid/`. Real phone screenshots still need
