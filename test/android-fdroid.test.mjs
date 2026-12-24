@@ -35,6 +35,22 @@ test('wrapper is dependency-free: no proprietary or AndroidX libraries', () => {
   assert.match(manifest, /android:allowBackup="false"/);
 });
 
+test('release signing is env-gated so F-Droid builders still get an unsigned APK', () => {
+  assert.match(gradle, /ANDROID_RELEASE_KEYSTORE_FILE/);
+  assert.match(gradle, /hasReleaseKeystore/);
+  assert.match(gradle, /signingConfig signingConfigs\.getByName\('release'\)/);
+  // No keystore material may ever be committed.
+  const workflows = read('.github/workflows/android.yml');
+  assert.match(workflows, /ANDROID_RELEASE_KEYSTORE_BASE64/);
+  assert.match(workflows, /fdroid-signing-backup/);
+  assert.match(workflows, /fdroidserver/);
+  assert.match(workflows, /fdroid\/repo/);
+  assert.match(workflows, /index-v1\.json/);
+  const docs = read('docs/FDROID.md');
+  assert.match(docs, /satyanarayanjewellery\.github\.io\/shop\/fdroid\/repo\//);
+  assert.match(docs, /Never commit the keystore/);
+});
+
 test('wrapper serves the bundled customer shell, keeps data live-first, blocks Admin', () => {
   // Bundled whitelist mirrors the customer shell and never includes admin/.
   for (const asset of ['index.html', 'legal.html', 'offline.html', 'shop-config.js', 'catalog/products.json']) {

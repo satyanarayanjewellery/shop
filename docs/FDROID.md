@@ -34,7 +34,7 @@ submit the same build to Route B (or to the curated IzzyOnDroid repo) when ready
 | Native features beyond a website wrapper | ✅ native dialer/mail/WhatsApp/maps hand-off, real downloads, fullscreen video, Admin Desk path blocked (`MainActivity.java`) |
 | Store listing text | ✅ `fastlane/metadata/android/en-US/` |
 | Unique application ID from a public domain | ✅ `io.github.satyanarayanjewellery.pricedesk` |
-| Version tags for auto-updates | ✅ the Release Bot tags every version (`v1.1.10`, …) on merge to `main` |
+| Version tags for auto-updates | ✅ the Release Bot tags every version (`v1.1.11`, …) on merge to `main` |
 | Phone screenshots | ❌ **still to do** — capture real ones on a device/emulator into `fastlane/metadata/android/en-US/images/phoneScreenshots/` |
 | Declared network dependence | ✅ `NonFreeNet` anti-feature declared in the draft metadata (live rates/catalogue come from GitHub Pages and public market APIs) |
 
@@ -43,24 +43,45 @@ WebView is **not** used, because F-Droid requires the shipped code to be the
 app. The Admin Desk (`admin/`) is intentionally excluded from the bundle and
 blocked at runtime — it is a private counter tool, not part of the customer app.
 
-## Route A — your own F-Droid repo (fastest)
+## Route A — your own F-Droid repo (fastest, automated)
 
-1. Build a **signed** APK (your own key; never commit it):
-   `cd android && gradle :app:assembleRelease`, then sign with `apksigner`
-   using a keystore kept outside this repository, or build the debug variant
-   for a quick internal test.
-2. Follow the official guide *“Setup an F-Droid App Repo”*
-   (<https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/>) with fdroidserver:
-   initialise a repo, place the APK in its `repo/` folder, run
-   `fdroid update` to generate the signed index, and serve the folder over
-   HTTPS (GitHub Pages works).
-3. In the F-Droid app: *Settings → Repositories → +* and add your repo URL.
-   Share that URL/QR code — only people who add it see the app.
+Implemented in `.github/workflows/android.yml`. A **manual** workflow run
+(Actions → *Android (F-Droid)* → *Run workflow*) does everything:
+
+1. Builds the release APK **signed** with the keystore from the
+   `ANDROID_RELEASE_KEYSTORE_*` repository secrets (see bootstrap below;
+   locally: set those env vars and run `gradle :app:assembleRelease`).
+2. Runs fdroidserver (`fdroid update`) over the signed APK to generate the
+   signed index, and commits the generated files to `fdroid/repo/` on the
+   workflow's branch. After merge to `main`, GitHub Pages serves them at
+   <https://satyanarayanjewellery.github.io/shop/fdroid/repo/>.
+3. Anyone with the F-Droid app adds that URL under
+   *Settings → Repositories → +*, verifies the signing fingerprint F-Droid
+   shows on first add, and can then install/update **SJ Price Desk** from
+   inside F-Droid like any other listing. Share the URL/QR code — only
+   people who add the repo see the app.
+
+**Signing-key bootstrap (one time):** if the secrets are not set, the manual
+run generates a fresh keystore for that run and uploads it as the
+`fdroid-signing-backup` artifact (`release-keystore.p12` + `passwords.txt`).
+Download that artifact, keep the files backed up offline, then set the four
+repository secrets from it (*Settings → Secrets and variables → Actions*):
+`ANDROID_RELEASE_KEYSTORE_BASE64` (the `.p12` base64-encoded — on a
+computer: `base64 -w0 release-keystore.p12`), `ANDROID_RELEASE_KEYSTORE_PASSWORD`,
+`ANDROID_RELEASE_KEY_ALIAS` and `ANDROID_RELEASE_KEY_PASSWORD` (the last
+three from `passwords.txt`). Every later run then signs with the same key,
+so updates install cleanly. Until the secrets are set, each manual publish
+uses a new key: early users must remove/re-add the repo and reinstall the
+app once. **Never commit the keystore or passwords to this repository.**
+
+Local equivalent without CI: follow the official
+*“Setup an F-Droid App Repo”* guide (<https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/>)
+with the same keystore.
 
 ## Route B — main F-Droid repo (the real listing)
 
 1. Merge the Android-wrapper change to `main`; the Release Bot will tag it
-   (`v1.1.10` for the first submission). F-Droid auto-updates from those tags
+   (`v1.1.11` for the first submission). F-Droid auto-updates from those tags
    afterwards (`AutoUpdateMode: Version`, `UpdateCheckMode: Tags`).
 2. Add real phone screenshots (see table above) and a changelog entry per
    release at `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
@@ -69,7 +90,7 @@ blocked at runtime — it is a private counter tool, not part of the customer ap
 3. Fork [`fdroid/fdroiddata`](https://gitlab.com/fdroid/fdroiddata), copy
    `android/fdroid/io.github.satyanarayanjewellery.pricedesk.yml` to
    `metadata/` there, and replace the `commit:` placeholder with the full
-   40-character hash of the tagged commit (`git rev-list -n 1 v1.1.10`).
+   40-character hash of the tagged commit (`git rev-list -n 1 v1.1.11`).
 4. Install fdroidserver and validate locally:
    `fdroid lint io.github.satyanarayanjewellery.pricedesk`, then a test build
    (`fdroid build …`). F-Droid rebuilds the app from source on their servers

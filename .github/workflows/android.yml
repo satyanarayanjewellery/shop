@@ -6,6 +6,10 @@ name: Android (F-Droid)
 # signing key must never be committed to this public repository.
 # A debug APK (signed with the throwaway debug key) is also built so the shop
 # can download and install a test copy on a phone; never ship it to customers.
+# Manual runs also publish the shop's own F-Droid repository (fdroid/repo/):
+# the release APK is signed with ANDROID_RELEASE_* secrets when configured,
+# otherwise with a fresh key generated for that run (backup artifact uploaded
+# so the owner can persist it as those secrets; see docs/FDROID.md).
 
 on:
   workflow_dispatch:
@@ -57,7 +61,45 @@ jobs:
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
           /tmp/gradle-8.9/bin/gradle --version
 
-      - name: Build unsigned release APK
+      - name: Prepare release signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="$RUNNER_TEMP/release-keystore.p12"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+            echo "::add-mask::$SECRET_STORE_PASSWORD"
+            echo "::add-mask::$SECRET_KEY_PASSWORD"
+            STORE_PASSWORD="$SECRET_STORE_PASSWORD"
+            KEY_ALIAS="$SECRET_KEY_ALIAS"
+            KEY_PASSWORD="$SECRET_KEY_PASSWORD"
+            echo "Release signing key: from GitHub secrets"
+          else
+            STORE_PASSWORD=$(openssl rand -hex 16)
+            KEY_PASSWORD="$STORE_PASSWORD"
+            KEY_ALIAS="sjpricedesk"
+            echo "::add-mask::$STORE_PASSWORD"
+            keytool -genkeypair -keystore "$KEYSTORE_FILE" -storetype PKCS12 -alias "$KEY_ALIAS" -keyalg RSA -keysize 4096 -validity 9125 -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=Satyanarayan Jewellers, O=Satyanarayan Jewellers, C=IN"
+            mkdir -p "$RUNNER_TEMP/signing-backup"
+            cp "$KEYSTORE_FILE" "$RUNNER_TEMP/signing-backup/release-keystore.p12"
+            {
+              echo "ANDROID_RELEASE_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+              echo "ANDROID_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+            } > "$RUNNER_TEMP/signing-backup/passwords.txt"
+            echo "Release signing key: generated this run; backup artifact uploaded (persist it as secrets)"
+          fi
+          {
+            echo "ANDROID_RELEASE_KEYSTORE_FILE=$KEYSTORE_FILE"
+            echo "ANDROID_RELEASE_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROID_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK (signed when a keystore is configured)
         working-directory: android
         run: |
           set +e
@@ -70,7 +112,7 @@ jobs:
             exit "$status"
           fi
           ls -lh app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-release-unsigned.apk sj-price-desk-unsigned.apk
+          cp app/build/outputs/apk/release/app-release*.apk sj-price-desk-release.apk
 
       - name: Build debug APK (installable test build)
         working-directory: android
@@ -84,8 +126,16 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sj-price-desk-android
-          path: android/sj-price-desk-unsigned.apk
+          path: android/sj-price-desk-release.apk
           if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload signing backup (only when a key was generated this run)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fdroid-signing-backup
+          path: ${{ runner.temp }}/signing-backup/
+          if-no-files-found: warn
           retention-days: 90
 
       - name: Upload debug APK artifact (installable)
@@ -106,4 +156,68 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
-          gh release upload "v${VERSION}" "sj-price-desk-${VERSION}-debug.apk" --clobber
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            gh release upload "v${VERSION}" "sj-price-desk-${VERSION}-debug.apk" --clobber
+          else
+            echo "::warning::Release v${VERSION} does not exist yet; debug APK is in the artifacts instead"
+          fi
+
+      # Own F-Droid repository: fdroidserver indexes the signed release APK,
+      # and the generated repo files are committed back to this branch so
+      # GitHub Pages serves them at /shop/fdroid/repo/ after merge.
+      - name: Build own F-Droid repository (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          python3 -m pip install --quiet fdroidserver
+          WORK="$RUNNER_TEMP/fdroid-work"
+          mkdir -p "$WORK/repo" "$WORK/metadata"
+          cp "android/sj-price-desk-release.apk" "$WORK/repo/sj-price-desk-${VERSION}.apk"
+          cp "$ANDROID_RELEASE_KEYSTORE_FILE" "$WORK/keystore.p12"
+          cat > "$WORK/metadata/io.github.satyanarayanjewellery.pricedesk.yml" <<EOF
+          Categories:
+            - Internet
+            - Money
+          License: Apache-2.0
+          AuthorName: Satyanarayan Jewellers
+          SourceCode: https://github.com/satyanarayanjewellery/shop
+          IssueTracker: https://github.com/satyanarayanjewellery/shop/issues
+          RepoType: git
+          Repo: https://github.com/satyanarayanjewellery/shop
+          EOF
+          python3 - <<'PY'
+          import os
+          cfg = {
+              'keystore': 'keystore.p12',
+              'repo_keyalias': os.environ['ANDROID_RELEASE_KEY_ALIAS'],
+              'keypass': os.environ['ANDROID_RELEASE_KEYSTORE_PASSWORD'],
+              'repo_keypass': os.environ['ANDROID_RELEASE_KEYSTORE_PASSWORD'],
+          }
+          workdir = os.path.join(os.environ['RUNNER_TEMP'], 'fdroid-work')
+          with open(os.path.join(workdir, 'config.py'), 'w') as fh:
+              for key, value in cfg.items():
+                  fh.write(f"{key} = {value!r}\n")
+          PY
+          cd "$WORK"
+          fdroid update 2>&1 | tee fdroid-update.log
+          test -f repo/index-v1.json
+          mkdir -p "$GITHUB_WORKSPACE/fdroid/repo"
+          cp -r repo/. "$GITHUB_WORKSPACE/fdroid/repo/"
+          ls -lh "$GITHUB_WORKSPACE/fdroid/repo/"
+
+      - name: Commit F-Droid repo files to branch (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -f fdroid/repo/index-v1.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fdroid/repo
+          if git diff --cached --quiet; then
+            echo "Own F-Droid repository unchanged"
+            exit 0
+          fi
+          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          git commit -m "Publish own F-Droid repository (v${VERSION})"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
