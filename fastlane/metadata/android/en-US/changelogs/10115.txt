@@ -1,1 +1,1 @@
-In-app updates: SJ Price Desk now checks for new releases, downloads the official signed APK and installs it in place — no uninstall and your saved preferences stay intact. Installs signed with a different key get clear one-time guidance instead.
+Deeper ruby masthead in light mode for better contrast with the cream type; dark mode unchanged.
