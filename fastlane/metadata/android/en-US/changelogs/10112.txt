@@ -1,0 +1,1 @@
+Faster, safer Price Desk. The app code and styles now ship as separate cached files, so the board opens instantly offline and updates cleanly. The hidden shop-admin studio is no longer sent to customers at all, and the page blocks inline scripts. Sharper tab icon, Odia and Hindi labels unchanged. No accounts, ads or tracking.
