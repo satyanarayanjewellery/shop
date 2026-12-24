@@ -11,10 +11,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+// The baseline code ships in app.js; the 30 s tick that notices a rollover is started there too.
+const html = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 
-const SESSION_HEADER = '    // ---------------------------------------------------------------------------\n    // SESSION BASELINE ("vs open")';
-const SESSION_END = '    // =========================================================================\n    // CORE UTILITY & PRICING HELPERS';
+const SESSION_HEADER = '// ---------------------------------------------------------------------------\n// SESSION BASELINE ("vs open")';
+const SESSION_END = '// =========================================================================\n// CORE UTILITY & PRICING HELPERS';
 
 function slice(startNeedle, endNeedle) {
   const start = html.indexOf(startNeedle);
@@ -26,7 +27,7 @@ function slice(startNeedle, endNeedle) {
 function loadBaseline() {
   const code = [
     slice(SESSION_HEADER, SESSION_END),
-    slice('    function todayIstIsoInline(', '    function nextInlineBillNo('),
+    slice('function todayIstIsoInline(', 'function nextInlineBillNo('),
     'return { setSessionBaseline, rollSessionBaseline, sessionBaselineInputsReady, todayIstIsoInline };'
   ].join('\n');
   const state = {
@@ -106,7 +107,7 @@ test('Bug Fix 6: every baseline capture goes through setSessionBaseline and the 
     /setSessionBaseline\(state\.live\.spotGold, state\.live\.spotSilver, state\.live\.usdInr, state\.live\.cachedTs\)/
   );
 
-  const schedule = slice('    function renderMarketHoursUI()', SESSION_HEADER);
+  const schedule = slice('function renderMarketHoursUI()', SESSION_HEADER);
   assert.match(schedule, /const baselineRolled = rollSessionBaseline\(\);/);
   assert.match(schedule, /if \(baselineRolled && state\.live\.connected\)/);
   assert.match(schedule, /if \(marketReopened && sessionBaselineInputsReady\(\)\)/, 'reopen starts a new session baseline');

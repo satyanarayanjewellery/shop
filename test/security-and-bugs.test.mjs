@@ -4,11 +4,17 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const indexHtmlUrl = new URL('../index.html', import.meta.url);
+const appJsUrl = new URL('../app.js', import.meta.url);
 const adminHtmlUrl = new URL('../admin/index.html', import.meta.url);
 const adminCssUrl = new URL('../admin/styles.css', import.meta.url);
 const adminJsUrl = new URL('../admin/app.js', import.meta.url);
 const customerSwUrl = new URL('../sw.js', import.meta.url);
 const adminSwUrl = new URL('../admin/sw.js', import.meta.url);
+
+// The storefront is split: index.html is the markup and app.js is the code that used to be inline in it.
+// `html` below is always the markup; `js` is app.js; `suite` is the Admin Studio markup app.js adds on first reveal.
+const loadCustomerCode = () => readFile(appJsUrl, 'utf8');
+const { customerAdminSuiteMarkup } = await import('../scripts/lib/app-source.mjs');
 
 function loadAdminApi(overrides = {}) {
   const ctx = vm.createContext({
@@ -40,15 +46,15 @@ function loadAdminApi(overrides = {}) {
 }
 
 test('Security 1: GitHub token verification strictly requires explicit push === true (no public-repo bypass)', async () => {
-  const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
   // Extract customer verifyGitHubToken
-  const verStart = html.indexOf('    async function verifyGitHubToken(');
-  const verEnd = html.indexOf('    function blobToBase64(', verStart);
+  const verStart = js.indexOf('async function verifyGitHubToken(');
+  const verEnd = js.indexOf('function blobToBase64(', verStart);
   assert.ok(verStart >= 0 && verEnd > verStart);
   const makeCustomerVerify = (mockFetch) => vm.runInNewContext(
-    `const CATALOG_REPO_ADMIN = 'satyanarayanjewellery'; const CATALOG_REPO_NAME = 'shop';\n${html.slice(verStart, verEnd)}\nverifyGitHubToken`,
+    `const CATALOG_REPO_ADMIN = 'satyanarayanjewellery'; const CATALOG_REPO_NAME = 'shop';\n${js.slice(verStart, verEnd)}\nverifyGitHubToken`,
     { fetch: mockFetch }
   );
 
@@ -94,22 +100,22 @@ test('Security 1: GitHub token verification strictly requires explicit push === 
 });
 
 test('Security 2: Saved GitHub PAT is never prefilled into visible inputs and is cleared on lock/revocation', async () => {
-  const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
   // Customer modal must not prefill stored PAT into #admin-gh-token
-  const openModalStart = html.indexOf('    function openAdminAuthModal()');
-  const openModalEnd = html.indexOf('    function closeAdminAuthModal()', openModalStart);
+  const openModalStart = js.indexOf('function openAdminAuthModal()');
+  const openModalEnd = js.indexOf('function closeAdminAuthModal()', openModalStart);
   assert.ok(openModalStart >= 0 && openModalEnd > openModalStart);
-  const openModalSrc = html.slice(openModalStart, openModalEnd);
+  const openModalSrc = js.slice(openModalStart, openModalEnd);
   assert.ok(!openModalSrc.includes('productAdmin.ghToken || getStoredGitHubToken()'), 'openAdminAuthModal must not prefill PAT');
   assert.ok(openModalSrc.includes("tokenInput.value = '';"), 'openAdminAuthModal must clear token input');
 
   // Customer lock must clear in-memory token and reset password input
-  const lockStart = html.indexOf("document.getElementById('btn-admin-lock')?.addEventListener");
-  const lockEnd = html.indexOf("const dropzone = document.getElementById('product-dropzone');", lockStart);
+  const lockStart = js.indexOf("document.getElementById('btn-admin-lock')?.addEventListener");
+  const lockEnd = js.indexOf("document.getElementById('btn-share-saved')", lockStart);
   assert.ok(lockStart >= 0 && lockEnd > lockStart);
-  const lockSrc = html.slice(lockStart, lockEnd);
+  const lockSrc = js.slice(lockStart, lockEnd);
   assert.ok(lockSrc.includes("productAdmin.ghToken = '';"), 'Customer lock must clear in-memory PAT');
   assert.ok(lockSrc.includes("tokenInput.type = 'password';"), 'Customer lock must reset input to password');
 
@@ -140,6 +146,8 @@ test('Security 2: Saved GitHub PAT is never prefilled into visible inputs and is
 
 test('Security 3: Zero inline event handlers, external URL sanitization, referrer policy, and strict remote catalog media', async () => {
   const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
+  const suite = customerAdminSuiteMarkup();
   const adminHtml = await readFile(adminHtmlUrl, 'utf8');
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
@@ -152,12 +160,14 @@ test('Security 3: Zero inline event handlers, external URL sanitization, referre
   assert.equal(inlineHandlerRe.test(html), false, 'index.html must not contain inline on*= event handlers');
   assert.equal(inlineHandlerRe.test(adminHtml), false, 'admin/index.html must not contain inline on*= event handlers');
   assert.equal(inlineHandlerRe.test(adminJs), false, 'admin/app.js must not contain inline on*= event handlers');
+  assert.equal(inlineHandlerRe.test(suite), false, 'the Admin Studio template app.js mounts must not contain inline on*= event handlers');
+  assert.equal(inlineHandlerRe.test(js), false, 'app.js must not contain inline on*= event handlers in its HTML templates');
 
-  // Test sanitizeExternalUrl from index.html
-  const sanStart = html.indexOf('    function sanitizeExternalUrl(');
-  const sanEnd = html.indexOf('    function sanitizeImgUrl(', sanStart);
+  // Test sanitizeExternalUrl from app.js
+  const sanStart = js.indexOf('function sanitizeExternalUrl(');
+  const sanEnd = js.indexOf('function sanitizeImgUrl(', sanStart);
   assert.ok(sanStart >= 0 && sanEnd > sanStart);
-  const sanitizeExternalUrl = vm.runInNewContext(`${html.slice(sanStart, sanEnd)}\nsanitizeExternalUrl`, { URL });
+  const sanitizeExternalUrl = vm.runInNewContext(`${js.slice(sanStart, sanEnd)}\nsanitizeExternalUrl`, { URL });
   assert.equal(sanitizeExternalUrl('https://economictimes.indiatimes.com/news'), 'https://economictimes.indiatimes.com/news');
   assert.equal(sanitizeExternalUrl('http://example.com/article'), 'http://example.com/article');
   assert.equal(sanitizeExternalUrl('javascript:alert(1)'), '#');
@@ -169,9 +179,10 @@ test('Security 3: Zero inline event handlers, external URL sanitization, referre
   assert.equal(sanitizeExternalUrl(null), '#');
 
   // Remote catalog manifest loaders must only accept CATALOG_MEDIA_PREFIX (no remote blob:/data:)
-  const custLoadStart = html.indexOf('    async function loadPublishedCatalog(');
-  const custLoadEnd = html.indexOf('    async function ensureProductsLoaded(', custLoadStart);
-  assert.ok(html.slice(custLoadStart, custLoadEnd).includes('clean.startsWith(CATALOG_MEDIA_PREFIX)'));
+  const custLoadStart = js.indexOf('async function loadPublishedCatalog(');
+  const custLoadEnd = js.indexOf('async function ensureProductsLoaded(', custLoadStart);
+  assert.ok(custLoadStart >= 0 && custLoadEnd > custLoadStart);
+  assert.ok(js.slice(custLoadStart, custLoadEnd).includes('clean.startsWith(CATALOG_MEDIA_PREFIX)'));
 
   const ownLoadStart = adminJs.indexOf('  async function loadPublishedCatalog()');
   const ownLoadEnd = adminJs.indexOf('  async function refreshAllCatalog()', ownLoadStart);
@@ -179,17 +190,17 @@ test('Security 3: Zero inline event handlers, external URL sanitization, referre
 });
 
 test('Bug Fix 1: Cold-load FX hedges in both PWAs always settle even when daily fails before live rejects', async () => {
-  // 1. Customer index.html fetchFxWithHedge
-  const html = await readFile(indexHtmlUrl, 'utf8');
-  const hedgeStart = html.indexOf('    function fetchFxWithHedge()');
-  const hedgeEnd = html.indexOf('    function refreshLiveFx(', hedgeStart);
+  // 1. Customer app.js fetchFxWithHedge
+  const js = await loadCustomerCode();
+  const hedgeStart = js.indexOf('function fetchFxWithHedge()');
+  const hedgeEnd = js.indexOf('function refreshLiveFx(', hedgeStart);
   assert.ok(hedgeStart >= 0 && hedgeEnd > hedgeStart);
 
   const runCustomerHedge = (fetchFromTiers) => vm.runInNewContext(
     `const FX_TIERS = [[{name:'live'}], [{name:'daily'}]];
      const FX_DAILY_HEDGE_MS = 20;
      function commitFxRate() {}
-     ${html.slice(hedgeStart, hedgeEnd)}
+     ${js.slice(hedgeStart, hedgeEnd)}
      fetchFxWithHedge()`,
     { fetchFromTiers, setTimeout, clearTimeout, Promise }
   );
@@ -225,7 +236,7 @@ test('Bug Fix 1: Cold-load FX hedges in both PWAs always settle even when daily 
 });
 
 test('Bug Fix 2: Admin silver accuracy unit, statutory preview city parity, IST date stamping, and h23 midnight clock', async () => {
-  const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
   // Silver indicative row in fetchMarketAccuracy uses /g (matching theirInr / 1000)
@@ -255,16 +266,16 @@ test('Bug Fix 2: Admin silver accuracy unit, statutory preview city parity, IST 
   // Midnight hour handling uses hourCycle: 'h23' and % 24
   assert.ok(adminJs.includes("hourCycle: 'h23'"));
   assert.ok(adminJs.includes('% 24'));
-  assert.ok(html.includes("hourCycle: 'h23'"));
+  assert.ok(js.includes("hourCycle: 'h23'"));
 });
 
 test('Bug Fix 3: Dynamic statutory GST in Calculator, Lightbox & Mintu; empty catalog count; lightbox ObjectURL isolation; HTTP 422 retry', async () => {
-  const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
   // Calculator uses statutoryRatesFor dynamically when available
-  const calcStart = html.indexOf('    function getPerGramPrice(');
-  const calcEnd = html.indexOf('    function switchToolTab(', calcStart);
+  const calcStart = js.indexOf('function getPerGramPrice(');
+  const calcEnd = js.indexOf('function switchToolTab(', calcStart);
   assert.ok(calcStart >= 0 && calcEnd > calcStart);
   const nodes = new Map();
   const fakeDoc = {
@@ -280,7 +291,7 @@ test('Bug Fix 3: Dynamic statutory GST in Calculator, Lightbox & Mintu; empty ca
   fakeDoc.getElementById('calc-making-type').value = 'pct';
   fakeDoc.getElementById('calc-gst-toggle').checked = true;
 
-  const qDynamic = vm.runInNewContext(`${html.slice(calcStart, calcEnd)}\ncomputeQuote()`, {
+  const qDynamic = vm.runInNewContext(`${js.slice(calcStart, calcEnd)}\ncomputeQuote()`, {
     state: { prices: { gold916ExGstGram: 10000 } },
     TROY_OZ_TO_GRAMS: 31.1034768,
     statutoryRatesFor: () => ({ importDutyPct: 15, gstPct: 5 }),
@@ -291,18 +302,18 @@ test('Bug Fix 3: Dynamic statutory GST in Calculator, Lightbox & Mintu; empty ca
   assert.equal(qDynamic.gstAmount, Math.round((100000 + 10000) * 0.05));
 
   // Empty catalog shows "0 pieces" once loaded instead of "Collection loading…" forever
-  assert.ok(html.includes("resultsEl.textContent = productAdmin.catalogLoaded ? '0 pieces' : 'Collection loading…';"));
+  assert.ok(js.includes("resultsEl.textContent = productAdmin.catalogLoaded ? '0 pieces' : 'Collection loading…';"));
 
   // Lightbox ObjectURL pools are isolated and revoked on close in both PWAs
-  assert.ok(html.includes('lightboxObjectUrls: []'));
-  assert.ok(html.includes('function revokeLightboxObjectUrls()'));
-  assert.ok(html.includes('resolveItemMediaList(item, productAdmin.lightboxObjectUrls)'));
+  assert.ok(js.includes('lightboxObjectUrls: []'));
+  assert.ok(js.includes('function revokeLightboxObjectUrls()'));
+  assert.ok(js.includes('resolveItemMediaList(item, productAdmin.lightboxObjectUrls)'));
   assert.ok(adminJs.includes('lightboxObjectUrls: []'));
   assert.ok(adminJs.includes('function revokeLightboxObjectUrls()'));
   assert.ok(adminJs.includes('resolveDisplayMedia(item, state.admin.lightboxObjectUrls)'));
 
   // Media PUT retries with existing sha on HTTP 422 in both PWAs
-  assert.ok(html.includes('/HTTP 422|"sha" wasn\'t supplied/i'));
+  assert.ok(js.includes('/HTTP 422|"sha" wasn\'t supplied/i'));
   assert.ok(adminJs.includes('/HTTP 422|"sha" wasn\'t supplied/i'));
 });
 
@@ -320,7 +331,9 @@ test('Bug Fix 4: Both Service Workers normalize ?t= cache keys and never return 
       URL,
       Response,
       self: {
-        location: { origin: 'https://example.com' },
+        // A real service worker always has location.href (https://example.com/shop/sw.js);
+        // both workers resolve relative paths such as './index.html' against it.
+        location: { origin: 'https://example.com', href: 'https://example.com/shop/' + (label.includes('admin') ? 'admin/' : '') + 'sw.js' },
         addEventListener: (t, fn) => { listeners[t] = fn; },
         skipWaiting: () => {},
         clients: { claim: () => {} }
@@ -400,7 +413,8 @@ test('Bug Fix 4: Both Service Workers normalize ?t= cache keys and never return 
     assert.ok(offlineNav && offlineNav.status === 503, `${label}: uncached offline navigate returns 503 Response`);
 
     listeners.fetch({
-      request: { method: 'GET', mode: 'cors', url: 'https://example.com/shop/missing-asset.png' },
+      // An uncached asset inside the worker's own scope (the admin worker lives in /shop/admin/).
+      request: { method: 'GET', mode: 'cors', url: label.includes('admin') ? 'https://example.com/shop/admin/missing-asset.png' : 'https://example.com/shop/missing-asset.png' },
       respondWith: (resP) => { p = resP; }
     });
     const offlineAsset = await p;
@@ -430,6 +444,8 @@ test('Bug Fix 5: Admin HTML/CSS have zero undefined CSS variables and all md-spa
 
 test('Security 4: CSP headers, path-traversal-safe media URLs, hardened CSV formula escaping & inline order sanitization', async () => {
   const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
+  const suite = customerAdminSuiteMarkup();
   const adminHtml = await readFile(adminHtmlUrl, 'utf8');
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
@@ -445,10 +461,10 @@ test('Security 4: CSP headers, path-traversal-safe media URLs, hardened CSV form
   }
 
   // 2. sanitizeCatalogMediaUrl rejects dot-segments (.. / .) in both PWAs
-  const custMediaStart = html.indexOf('    function sanitizeCatalogMediaUrl(');
-  const custMediaEnd = html.indexOf('    function mediaExtFromFile(', custMediaStart);
+  const custMediaStart = js.indexOf('function sanitizeCatalogMediaUrl(');
+  const custMediaEnd = js.indexOf('function mediaExtFromFile(', custMediaStart);
   assert.ok(custMediaStart >= 0 && custMediaEnd > custMediaStart);
-  const custSanitizeMedia = vm.runInNewContext(`${html.slice(custMediaStart, custMediaEnd)}\nsanitizeCatalogMediaUrl`);
+  const custSanitizeMedia = vm.runInNewContext(`${js.slice(custMediaStart, custMediaEnd)}\nsanitizeCatalogMediaUrl`);
 
   const { ctx } = loadAdminApi();
   vm.runInContext(adminJs, ctx);
@@ -471,14 +487,14 @@ test('Security 4: CSP headers, path-traversal-safe media URLs, hardened CSV form
   assert.match(csv, /' \+1\+1/);
   assert.match(csv, /'  @SUM\(A1\)/);
   assert.match(csv, /'-cmd/);
-  assert.ok(html.includes('/^[\\s\\t]*[=+\\-@]/.test(s)'), 'Customer inline CSV export must also guard whitespace/tab-prefixed formulas');
+  assert.ok(js.includes('/^[\\s\\t]*[=+\\-@]/.test(s)'), 'Customer inline CSV export must also guard whitespace/tab-prefixed formulas');
 
   // 4. Inline order book sanitization rejects malformed/tampered records
-  const ordStart = html.indexOf('    const INLINE_ORDER_STATUSES =');
-  const ordEnd = html.indexOf('    function saveInlineOrders(', ordStart);
+  const ordStart = js.indexOf('const INLINE_ORDER_STATUSES =');
+  const ordEnd = js.indexOf('function saveInlineOrders(', ordStart);
   assert.ok(ordStart >= 0 && ordEnd > ordStart);
   const sanitizeInlineOrder = vm.runInNewContext(
-    `${html.slice(ordStart, ordEnd)}\nsanitizeInlineOrderRecord`,
+    `${js.slice(ordStart, ordEnd)}\nsanitizeInlineOrderRecord`,
     { readShopStorage: () => [], renderInlineOrders: () => {}, ADMIN_ORDER_BOOK_KEY: 'k', productAdmin: { orders: [] } }
   );
   assert.equal(sanitizeInlineOrder(null), null);
@@ -502,19 +518,19 @@ test('Security 4: CSP headers, path-traversal-safe media URLs, hardened CSV form
 });
 
 test('Bug Fix 7: Late FX upgrade, Spot INR 999-fineness, dynamic bill GST & priceBasis parity, batch draft stop-on-error', async () => {
-  const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
   const adminJs = await readFile(adminJsUrl, 'utf8');
 
   // 1. Customer fetchFxWithHedge commits late live FX upgrade after daily hedge already painted
-  const hedgeStart = html.indexOf('    function fetchFxWithHedge()');
-  const hedgeEnd = html.indexOf('    function refreshLiveFx(', hedgeStart);
+  const hedgeStart = js.indexOf('function fetchFxWithHedge()');
+  const hedgeEnd = js.indexOf('function refreshLiveFx(', hedgeStart);
   assert.ok(hedgeStart >= 0 && hedgeEnd > hedgeStart);
   const committed = [];
   const res = await vm.runInNewContext(
     `const FX_TIERS = [[{name:'live'}], [{name:'daily'}]];
      const FX_DAILY_HEDGE_MS = 10;
      function commitFxRate(fx, isUpgrade) { committed.push({ fx, isUpgrade }); }
-     ${html.slice(hedgeStart, hedgeEnd)}
+     ${js.slice(hedgeStart, hedgeEnd)}
      fetchFxWithHedge()`,
     {
       committed,
@@ -534,13 +550,13 @@ test('Bug Fix 7: Late FX upgrade, Spot INR 999-fineness, dynamic bill GST & pric
   assert.equal(committed[0].isUpgrade, true);
 
   // 2. Customer International Spot INR uses 999 fineness for 916 & 750 across Gold and Silver
-  assert.ok(!html.includes('silverIntl1gInr * 0.916'));
-  assert.ok(!html.includes('silverIntl1gInr * 0.750'));
-  assert.ok(html.includes('silverIntl1gInr * (916 / 999)'));
-  assert.ok(html.includes('silverIntl1gInr * (750 / 999)'));
-  assert.ok(html.includes('goldIntl1gInr * GOLD_22K_FACTOR'));
-  assert.ok(html.includes('const GOLD_22K_FACTOR = 22 / 24'));
-  assert.ok(html.includes('goldIntl1gInr * GOLD_18K_FACTOR'));
+  assert.ok(!js.includes('silverIntl1gInr * 0.916'));
+  assert.ok(!js.includes('silverIntl1gInr * 0.750'));
+  assert.ok(js.includes('silverIntl1gInr * (916 / 999)'));
+  assert.ok(js.includes('silverIntl1gInr * (750 / 999)'));
+  assert.ok(js.includes('goldIntl1gInr * GOLD_22K_FACTOR'));
+  assert.ok(js.includes('const GOLD_22K_FACTOR = 22 / 24'));
+  assert.ok(js.includes('goldIntl1gInr * GOLD_18K_FACTOR'));
 
   // 3. Admin computeBillTotals allocates discount proportionally across mixed-metal GST lines & addCatalogItemToBill honours statutory GST + metal-only priceBasis
   const { ctx } = loadAdminApi();
@@ -562,26 +578,28 @@ test('Bug Fix 7: Late FX upgrade, Spot INR 999-fineness, dynamic bill GST & pric
 
   // Verify neither Admin nor Inline bill hardcodes `/ 1.03` for flat catalog prices
   assert.ok(!adminJs.includes('Number(item.price) / 1.03'), 'Admin addCatalogItemToBill must not hardcode / 1.03');
-  assert.ok(!html.includes('Number(item.price) / 1.03'), 'Inline addCatalogItemToInlineBill must not hardcode / 1.03');
+  assert.ok(!js.includes('Number(item.price) / 1.03'), 'Inline addCatalogItemToInlineBill must not hardcode / 1.03');
   assert.ok(adminJs.includes("item.priceBasis === 'metal'"), 'Admin addCatalogItemToBill must honour metal-only priceBasis');
-  assert.ok(html.includes("item.priceBasis === 'metal'"), 'Inline addCatalogItemToInlineBill must honour metal-only priceBasis');
+  assert.ok(js.includes("item.priceBasis === 'metal'"), 'Inline addCatalogItemToInlineBill must honour metal-only priceBasis');
 
   // 4. priceBasis parity across inline publish/reprice/edit and admin edit modal
-  assert.ok(html.includes("priceBasis: Number(item.price) > 0 ? (item.priceBasis || 'metal_making_gst') : ''"));
-  assert.ok(html.includes("priceBasis: 'metal_making_gst'"));
+  assert.ok(js.includes("priceBasis: Number(item.price) > 0 ? (item.priceBasis || 'metal_making_gst') : ''"));
+  assert.ok(js.includes("priceBasis: 'metal_making_gst'"));
   assert.ok(adminJs.includes("editPriceEl.dataset.basis = item.priceBasis || ''"));
   assert.ok(adminJs.includes("priceBasis: price > 0 ? (editPriceEl?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : ''"));
 
   // 5. Inline batch draft publish stops cleanly on error instead of masking failures
-  const batchStart = html.indexOf("document.getElementById('btn-publish-all-drafts')?.addEventListener('click'");
-  const batchEnd = html.indexOf('// Inline Admin Suite: Tabs', batchStart);
+  const batchStart = js.indexOf("document.getElementById('btn-publish-all-drafts')?.addEventListener('click'");
+  const batchEnd = js.indexOf('// Inline Admin Suite: Tabs', batchStart);
   assert.ok(batchStart >= 0 && batchEnd > batchStart);
-  const batchSrc = html.slice(batchStart, batchEnd);
+  const batchSrc = js.slice(batchStart, batchEnd);
   assert.ok(batchSrc.includes('manageBatch: true') && batchSrc.includes('if (!ok) break;'));
 });
 
 test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, IST timestamps, static-page hardening & SW shop-config freshness', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const js = await loadCustomerCode();
+  const suite = customerAdminSuiteMarkup();
   const adminJs = await readFile(new URL('../admin/app.js', import.meta.url), 'utf8');
   const adminHtml = await readFile(new URL('../admin/index.html', import.meta.url), 'utf8');
   const adminCss = await readFile(new URL('../admin/styles.css', import.meta.url), 'utf8');
@@ -645,11 +663,11 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
   assert.ok(discIdx > 0 && taxIdx > discIdx, 'Discount must appear before post-discount Taxable Subtotal in Admin bill share text');
 
   // Slice from the address helper so the bill header's profile-driven showroom line is included.
-  const inlineBillStart = html.indexOf('    function shopAddressLine()');
-  const inlineBillEnd = html.indexOf('    function populateInlineBillPicker()', inlineBillStart);
+  const inlineBillStart = js.indexOf('function shopAddressLine()');
+  const inlineBillEnd = js.indexOf('function populateInlineBillPicker()', inlineBillStart);
   assert.ok(inlineBillStart >= 0 && inlineBillEnd > inlineBillStart);
   const { buildInlineBillHtml, buildInlineBillShareText } = vm.runInNewContext(
-    `${html.slice(inlineBillStart, inlineBillEnd)}\n({ buildInlineBillHtml, buildInlineBillShareText })`,
+    `${js.slice(inlineBillStart, inlineBillEnd)}\n({ buildInlineBillHtml, buildInlineBillShareText })`,
     {
       SHOP_GSTIN: '21AFNPP7926E1ZC',
       escapeHtml: (s) => String(s ?? ''),
@@ -675,8 +693,8 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
 
   // 7. Order-to-bill never silently invents 10g when order weight is 0, and backups include drafts
   assert.ok(!adminJs.includes('weight: Number(ord.weight) || 10'), 'Admin order-to-bill must not invent 10g weight');
-  assert.ok(!html.includes('weight: Number(ord.weight) || 10'), 'Inline order-to-bill must not invent 10g weight');
-  assert.ok(html.includes('drafts,') && adminJs.includes('const base = buildBackupPayload();'), 'JSON backups in both apps must include local drafts');
+  assert.ok(!js.includes('weight: Number(ord.weight) || 10'), 'Inline order-to-bill must not invent 10g weight');
+  assert.ok(js.includes('drafts,') && adminJs.includes('const base = buildBackupPayload();'), 'JSON backups in both apps must include local drafts');
 
   // 8. Backup card renders exportedAt timestamps on devices that exported a backup
   storeMap.set('satyanarayan_admin_backup_meta_v1', JSON.stringify({
@@ -688,32 +706,42 @@ test('Security 5 & Bug Fix 8: GSTIN backup isolation, discount bill math order, 
   assert.match(domNodes.get('backup-last-export').textContent, /^Exported .* \(4 orders, 2 drafts\)$/);
 
   // 9. publishItemToGitHub strips leading non-alphanumerics so media paths always pass sanitizeCatalogMediaUrl
-  assert.ok(html.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
+  assert.ok(js.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
   assert.ok(adminJs.includes(".replace(/^[^a-zA-Z0-9]+/, '')"));
 
   // 10. Static pages & storefront security: sendBeacon checks HTTPS/same-origin, legal.html avoids innerHTML, 404.html has CSP & valid #tools deep link
-  assert.ok(html.includes("parsed.origin !== window.location.origin && parsed.protocol !== 'https:'"));
+  assert.ok(js.includes("parsed.origin !== window.location.origin && parsed.protocol !== 'https:'"));
   assert.ok(!legalHtml.includes('links.innerHTML ='), 'legal.html must construct contact links via safe DOM nodes instead of innerHTML');
+  // The contact links are built by legal.js, the classic script legal.html now loads (script-src 'self' only).
+  const legalJs = await readFile(new URL('../legal.js', import.meta.url), 'utf8');
+  assert.ok(!legalJs.includes('innerHTML'), 'legal.js must construct contact links via safe DOM nodes instead of innerHTML');
+  assert.ok(!/\son(?:error|click|load|mouseover|focus|blur|submit|change|input)\s*=/i.test(legalJs), 'legal.js must not use inline on*= handlers');
+  assert.ok(legalHtml.includes('<script src="legal.js" defer></script>'), 'legal.html must load legal.js');
+  assert.match(legalHtml, /script-src 'self';/, 'legal.html must keep script-src free of unsafe-inline');
   assert.ok(notFoundHtml.includes('http-equiv="Content-Security-Policy"'));
   assert.ok(notFoundHtml.includes('name="referrer" content="strict-origin-when-cross-origin"'));
   assert.ok(notFoundHtml.includes('href="/shop/#tools"'), '404.html tools button must deep-link to #tools');
   assert.ok(!notFoundHtml.includes('#6E5B60'), '404.html footer text must meet WCAG AA contrast');
 
-  // 11. Both Service Workers fetch shop-config.js network-first with precache offline fallback
-  assert.match(rootSw, /url\.pathname\.endsWith\('\/shop-config\.js'\)/);
-  assert.match(adminSw, /url\.pathname\.endsWith\('\/shop-config\.js'\)/);
+  // 11. Both Service Workers fetch shop-config.js network-first with precache offline fallback.
+  // The customer worker now matches its own code/style files by exact in-scope path (shellAssetKey)
+  // rather than any path that merely ends in /shop-config.js, so a look-alike is never cached.
+  for (const [label, sw] of [['sw.js', rootSw], ['admin/sw.js', adminSw]]) {
+    assert.ok(sw.includes('shop-config.js'), label + ': shop-config.js is part of the worker');
+    assert.ok(sw.includes('fetch(req, { cache:' + " 'no-cache'" + ' })'), label + ': shop-config.js is fetched network-first with cache no-cache');
+  }
 });
 
 
 test('Security 5: CodeQL clean-ups stay fixed (single-pass unescape, anchored hosts, session-only AI key)', async () => {
-  const html = await readFile(indexHtmlUrl, 'utf8');
+  const js = await loadCustomerCode();
   const legalHtml = await readFile(new URL('../legal.html', import.meta.url), 'utf8');
 
   // --- stripHtmlText must unescape entities exactly once ----------------------------------
-  const stripStart = html.indexOf('    // Single-source entity table for one-pass unescaping of feed text.');
-  const stripEnd = html.indexOf('    function cleanNewsTitle(', stripStart);
+  const stripStart = js.indexOf('// Single-source entity table for one-pass unescaping of feed text.');
+  const stripEnd = js.indexOf('function cleanNewsTitle(', stripStart);
   assert.ok(stripStart >= 0 && stripEnd > stripStart, 'stripHtmlText + entity table must exist');
-  const stripHtmlText = vm.runInNewContext(`${html.slice(stripStart, stripEnd)}\nstripHtmlText`, { String });
+  const stripHtmlText = vm.runInNewContext(`${js.slice(stripStart, stripEnd)}\nstripHtmlText`, { String });
   // Chained replaces used to decode "&amp;lt;" into "<"; escaping must survive one pass only.
   assert.equal(stripHtmlText('Tom &amp;lt; Jerry'), 'Tom &lt; Jerry');
   assert.equal(stripHtmlText('&amp;amp;'), '&amp;');
@@ -721,23 +749,23 @@ test('Security 5: CodeQL clean-ups stay fixed (single-pass unescape, anchored ho
   assert.equal(stripHtmlText('<b>Rate</b>&nbsp;today'), 'Rate today');
   assert.equal(stripHtmlText('&quot;Gold&quot;'), '"Gold"');
   // The chained pattern must not return.
-  assert.ok(!html.includes(".replace(/&amp;/g, '&')\n" + "        .replace(/&quot;/g"), 'chained entity replaces must not return');
+  assert.ok(!js.includes(".replace(/&amp;/g, '&')\n" + "        .replace(/&quot;/g"), 'chained entity replaces must not return');
 
   // --- sanitizeImgUrl decodes the ampersand entity in one pass ----------------------------
-  const imgStart = html.indexOf('    function sanitizeImgUrl(url) {');
-  const imgEnd = html.indexOf('    function extractImgFromHtml(', imgStart);
+  const imgStart = js.indexOf('function sanitizeImgUrl(url) {');
+  const imgEnd = js.indexOf('function extractImgFromHtml(', imgStart);
   assert.ok(imgStart >= 0 && imgEnd > imgStart);
-  const sanitizeImgUrl = vm.runInNewContext(`${html.slice(imgStart, imgEnd)}\nsanitizeImgUrl`, { String });
+  const sanitizeImgUrl = vm.runInNewContext(`${js.slice(imgStart, imgEnd)}\nsanitizeImgUrl`, { String });
   assert.equal(sanitizeImgUrl('https://cdn.example/a.jpg?x=1&amp;y=2'), 'https://cdn.example/a.jpg?x=1&y=2');
   assert.equal(sanitizeImgUrl('https://cdn.example/a.jpg?x=1&#038;y=2'), 'https://cdn.example/a.jpg?x=1&y=2');
   assert.equal(sanitizeImgUrl('//cdn.example/a.jpg'), 'https://cdn.example/a.jpg', 'protocol-relative image URLs must normalize without throwing');
-  assert.ok(!html.includes(".replace(/&amp;/g, '&').replace(/&#038;/g, '&')"), 'chained ampersand decode must not return');
+  assert.ok(!js.includes(".replace(/&amp;/g, '&').replace(/&#038;/g, '&')"), 'chained ampersand decode must not return');
 
   // --- Google News host test is host-anchored, not a substring match ---------------------
-  const hostStart = html.indexOf('    // Host-anchored check: only the real news.google.com origin');
-  const hostEnd = html.indexOf('    function sanitizeImgUrl(', hostStart);
+  const hostStart = js.indexOf('// Host-anchored check: only the real news.google.com origin');
+  const hostEnd = js.indexOf('function sanitizeImgUrl(', hostStart);
   assert.ok(hostStart >= 0 && hostEnd > hostStart, 'isGoogleNewsUrl must exist');
-  const isGoogleNewsUrl = vm.runInNewContext(`${html.slice(hostStart, hostEnd)}\nisGoogleNewsUrl`, {
+  const isGoogleNewsUrl = vm.runInNewContext(`${js.slice(hostStart, hostEnd)}\nisGoogleNewsUrl`, {
     URL,
     window: { location: { href: 'https://satyanarayanjewellery.github.io/shop/' } }
   });
@@ -747,20 +775,21 @@ test('Security 5: CodeQL clean-ups stay fixed (single-pass unescape, anchored ho
   assert.equal(isGoogleNewsUrl('https://evil.example/?u=news.google.com'), false);
   assert.equal(isGoogleNewsUrl('https://evilnews.google.com.example/x'), false);
   assert.equal(isGoogleNewsUrl('javascript:alert(1)'), false);
-  assert.ok(!html.includes("!/news\\.google\\.com/i.test(it.url)"), 'unanchored google-news regex must not return');
+  assert.ok(!js.includes("!/news\\.google\\.com/i.test(it.url)"), 'unanchored google-news regex must not return');
 
   // --- The optional Gemini key stays in memory; storage copies are scrubbed --------------
-  assert.ok(html.includes('function scrubStoredGeminiKey()'), 'scrubStoredGeminiKey helper must exist');
-  assert.ok(!html.includes('lsSet(STORAGE_KEYS.geminiKey'), 'AI key must not be written through lsSet');
-  assert.ok(!html.includes('lsGet(STORAGE_KEYS.geminiKey'), 'AI key must not be read from storage');
-  assert.ok(!html.includes('sessionStorage.setItem(STORAGE_KEYS.geminiKey'), 'AI key must not be persisted to sessionStorage');
-  assert.ok(html.includes('apiKey: \'\','), 'the key must start empty rather than being rehydrated from storage');
-  const scrubStart = html.indexOf('    function scrubStoredGeminiKey() {');
-  const scrubEnd = html.indexOf('    const state = {', scrubStart);
-  const scrubSrc = html.slice(scrubStart, scrubEnd);
+  assert.ok(js.includes('function scrubStoredGeminiKey()'), 'scrubStoredGeminiKey helper must exist');
+  assert.ok(!js.includes('lsSet(STORAGE_KEYS.geminiKey'), 'AI key must not be written through lsSet');
+  assert.ok(!js.includes('lsGet(STORAGE_KEYS.geminiKey'), 'AI key must not be read from storage');
+  assert.ok(!js.includes('sessionStorage.setItem(STORAGE_KEYS.geminiKey'), 'AI key must not be persisted to sessionStorage');
+  assert.ok(js.includes('apiKey: \'\','), 'the key must start empty rather than being rehydrated from storage');
+  const scrubStart = js.indexOf('function scrubStoredGeminiKey() {');
+  const scrubEnd = js.indexOf('const state = {', scrubStart);
+  assert.ok(scrubStart >= 0 && scrubEnd > scrubStart, 'scrubStoredGeminiKey must be locatable');
+  const scrubSrc = js.slice(scrubStart, scrubEnd);
   assert.ok(scrubSrc.includes('localStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'legacy clear-text copy must be scrubbed');
   assert.ok(scrubSrc.includes('sessionStorage.removeItem(STORAGE_KEYS.geminiKey)'), 'session slot must be scrubbed too');
-  assert.ok(html.includes('scrubStoredGeminiKey();\n      const keyDrawer'), 'the scrub must run at boot');
+  assert.ok(js.includes('scrubStoredGeminiKey();\n  const keyDrawer'), 'the scrub must run at boot');
   // And the privacy page has to describe what actually happens now.
   assert.match(legalHtml, /aurumai_gemini_api_key<\/code> \(in memory\)/);
   assert.ok(legalHtml.includes('never written to storage'));

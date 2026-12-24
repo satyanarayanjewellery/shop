@@ -163,7 +163,7 @@ const DIGEST_MARKER = '<!-- shop-app-check:digest -->';
 const HEALTH_MARKER = '<!-- shop-app-check:health -->';
 const MAIN_FAILURE_MARKER = '<!-- shop-app-check:main-failure -->';
 
-// Ladder mirrors the rate board's feed tiers in index.html: the board only goes
+// Ladder mirrors the rate board's feed tiers in app.js: the board only goes
 // stale when EVERY rung of a feed ladder dies, so alert wording must match (a
 // single dead feed is "serving", not "down"). Sites have no ladder — any
 // failure means customers see a dead page. HTTP 403 or 451 is a third state:

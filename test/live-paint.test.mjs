@@ -9,16 +9,17 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const htmlUrl = new URL('../index.html', import.meta.url);
+// The paint path and the card renderer ship in app.js, not in the page's markup.
+const appUrl = new URL('../app.js', import.meta.url);
 
 async function loadHtml() {
-  return readFile(htmlUrl, 'utf8');
+  return readFile(appUrl, 'utf8');
 }
 
 async function loadPaintPath() {
   const html = await loadHtml();
-  const start = html.indexOf('    function livePaintState() {');
-  const end = html.indexOf('    async function syncLiveAPIs(', start);
+  const start = html.indexOf('function livePaintState() {');
+  const end = html.indexOf('async function syncLiveAPIs(', start);
   assert.ok(start >= 0 && end > start, 'paint path must exist between livePaintState and syncLiveAPIs');
   return html.slice(start, end);
 }
@@ -136,8 +137,8 @@ test('an unchanged snapshot does not repaint', async () => {
 
 test('the board renders a neutral dash instead of a NaN percentage', async () => {
   const html = await loadHtml();
-  const start = html.indexOf('    function updateDeltaBadge(');
-  const end = html.indexOf('    // =========================================================================\n    // ALL-TIME HISTORICAL', start);
+  const start = html.indexOf('function updateDeltaBadge(');
+  const end = html.indexOf('// =========================================================================\n// ALL-TIME HISTORICAL', start);
   assert.ok(start >= 0 && end > start);
   const badge = { dataset: {}, className: '', textContent: '' };
   const context = vm.createContext({ state: { marketActiveOpen: true } });
@@ -149,9 +150,9 @@ test('the board renders a neutral dash instead of a NaN percentage', async () =>
 
 test('the render path no longer gates on a session baseline', async () => {
   const html = await loadHtml();
-  const cards = html.slice(html.indexOf('    function renderPriceCards('), html.indexOf('    // Paint on the next frame'));
+  const cards = html.slice(html.indexOf('function renderPriceCards('), html.indexOf('// Paint on the next frame'));
   assert.ok(!/if \(!state\.prices \|\| !state\.sessionOpen\) return;/.test(cards), 'a half-painted board must still be paintable');
-  const paint = html.slice(html.indexOf('    function renderPriceCardsNow('), html.indexOf('    // =========================================================================\n    // ALL-TIME HISTORICAL'));
+  const paint = html.slice(html.indexOf('function renderPriceCardsNow('), html.indexOf('// =========================================================================\n// ALL-TIME HISTORICAL'));
   assert.ok(!/if \(!p \|\| !state\.sessionOpen\) return;/.test(paint), 'renderPriceCardsNow must tolerate a missing baseline');
   assert.ok(paint.includes('Number.isFinite(p.gold999)'), 'the gold delta must be NaN-guarded');
 });

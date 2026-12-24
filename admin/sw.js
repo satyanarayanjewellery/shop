@@ -1,7 +1,7 @@
 // Offline-ready Service Worker for the Satyanarayan Jewellers Admin PWA (/admin/).
 // Scoped independently to ./ so the Admin PWA installs side-by-side with the customer
 // Price Desk PWA without interfering with customer caching or live GitHub API calls.
-const CACHE = 'sj-admin-desk-v124';
+const CACHE = 'sj-admin-desk-v125';
 const SHELL = [
   './index.html',
   './styles.css',
@@ -19,11 +19,15 @@ function isCacheable(res) {
   return Boolean(res && res.ok && res.type === 'basic');
 }
 
-function isCoreShellAsset(pathname) {
-  return pathname.endsWith('/admin/styles.css')
-    || pathname.endsWith('/admin/app.js')
-    || pathname.endsWith('/styles.css')
-    || pathname.endsWith('/app.js');
+// Which precache entry an admin code/style request is for, or null. The path is compared with
+// the worker's own scope, so a look-alike such as /shop/admin/evil/app.js is never treated as
+// the shell.
+function coreShellAssetKey(pathname) {
+  const scopePath = new URL('./', self.location.href).pathname;
+  const path = new URL(pathname, self.location.href).pathname;
+  if (!path.startsWith(scopePath)) return null;
+  const name = path.slice(scopePath.length);
+  return name === 'styles.css' || name === 'app.js' ? `./${name}` : null;
 }
 
 // Only a canonical, non-redirected HTML shell may replace the offline entry point.
@@ -175,19 +179,19 @@ self.addEventListener('fetch', (event) => {
 
   // Core JS & CSS shell files: network-first with cache: 'no-cache' so admin app.js and styles.css
   // always stay in sync with network-first index.html navigations, falling back to cache offline.
-  if (isCoreShellAsset(url.pathname)) {
-    const cacheKey = url.pathname.endsWith('styles.css') ? './styles.css' : './app.js';
+  const coreAsset = coreShellAssetKey(url.pathname);
+  if (coreAsset) {
     event.respondWith(
       fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (isCacheable(res)) {
             const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(cacheKey, copy));
+            caches.open(CACHE).then((cache) => cache.put(coreAsset, copy)).catch(() => {});
             return res;
           }
-          return caches.match(cacheKey).then((cached) => cached || caches.match(req)).then((cached) => cached || res);
+          return caches.match(coreAsset).then((cached) => cached || caches.match(req)).then((cached) => cached || res);
         })
-        .catch(() => caches.match(cacheKey).then((cached) => cached || caches.match(req)).then((cached) => cached || new Response('Offline', { status: 503 })))
+        .catch(() => caches.match(coreAsset).then((cached) => cached || caches.match(req)).then((cached) => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }

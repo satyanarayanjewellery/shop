@@ -3,10 +3,39 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
+// The storefront ships as separate classic files: markup in index.html, styles in styles.css,
+// code in app.js (theme toggle in customer-theme.js), and the Admin Studio is added by app.js on
+// first reveal. The helpers below hand each part out under the name the suite has always used.
 const htmlUrl = new URL('../index.html', import.meta.url);
+const appUrl = new URL('../app.js', import.meta.url);
+const stylesUrl = new URL('../styles.css', import.meta.url);
+const themeUrl = new URL('../customer-theme.js', import.meta.url);
+const { customerAdminSuiteMarkup, customerEverything } = await import('../scripts/lib/app-source.mjs');
 
+// The page's markup, and only that.
 async function loadHtml() {
   return readFile(htmlUrl, 'utf8');
+}
+
+// The storefront's code (app.js).
+async function loadJs() {
+  return readFile(appUrl, 'utf8');
+}
+
+// The storefront's code as one classic-script scope: app.js followed by customer-theme.js, in
+// document order — where `sj-customer-theme`, the theme toggle and the app constants now live.
+async function loadCode() {
+  return `${await readFile(appUrl, 'utf8')}\n${await readFile(themeUrl, 'utf8')}`;
+}
+
+// The storefront stylesheet (styles.css).
+async function loadCss() {
+  return readFile(stylesUrl, 'utf8');
+}
+
+// Markup + styles + code + the Admin Studio markup: every shipped byte of the storefront.
+async function loadEverything() {
+  return customerEverything();
 }
 
 function makeFakeDom(values = {}) {
@@ -58,7 +87,7 @@ const samplePrices = {
 };
 
 test('catalogue prices are clearly marked indicative and WhatsApp enquiries ask customers to confirm', async () => {
-  const html = await loadHtml();
+  const html = await loadJs();
   assert.match(html, /'catalog-price-note': 'ଆନୁମାନିକ ଦର/);
   assert.match(html, /'catalog-price-note': 'संकेतात्मक कीमत/);
   assert.match(html, /priceNum > 0 \? `<span class="shop-price-note">\$\{t\('catalog-price-note'\) \|\| 'Indicative price · confirm today'\}<\/span>` : ''/);
@@ -82,6 +111,8 @@ test('head has SEO, social and PWA hooks', async () => {
 
 test('share and freshness controls live in the tools view, not on the rates board', async () => {
   const html = await loadHtml();
+  const js = await loadJs();
+  const css = await loadCss();
   const toolsStart = html.indexOf('<div id="view-tools"');
   const toolsEnd = html.indexOf('<!-- Mobile Bottom Navigation', toolsStart);
   assert.ok(toolsStart >= 0 && toolsEnd > toolsStart);
@@ -92,7 +123,7 @@ test('share and freshness controls live in the tools view, not on the rates boar
     'rates-updated-label', 'rates-stale-badge', 'panel-share'
   ]) assert.ok(toolsView.includes(`id="${id}"`), `tools view: ${id}`);
   assert.ok(toolsView.includes('data-tool-tab="share"'));
-  assert.match(html, /const tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/);
+  assert.match(js, /const tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/);
 
   const ratesView = html.slice(html.indexOf('<div id="view-rates"'), html.indexOf('<div id="view-products"'));
   for (const id of ['btn-share-rates', 'btn-share-whatsapp', 'btn-copy-rates', 'btn-print-rates', 'rates-updated-label', 'rates-stale-badge']) {
@@ -101,12 +132,12 @@ test('share and freshness controls live in the tools view, not on the rates boar
   assert.ok(html.includes('id="rates-live-region"'));
   assert.ok(html.includes('class="skip-link"'));
   assert.ok(html.includes('href="#main-content"'), 'skip link must land on the main landmark, not one tab');
-  assert.ok(html.includes('@media print'));
-  assert.ok(html.includes('prefers-reduced-motion'));
+  assert.ok(css.includes('@media print'));
+  assert.ok(css.includes('prefers-reduced-motion'));
 });
 
 test('tola units and price alerts ship deliberately', async () => {
-  const html = await loadHtml();
+  const html = await loadEverything();
   // Tola/bhori is a first-class calculator/exchange unit (one exact shared
   // constant). Price alerts — once removed entirely — ship again as an
   // on-device-only feature under a NEW storage key, while the boot cleanup
@@ -126,25 +157,26 @@ test('tola units and price alerts ship deliberately', async () => {
 
 test('header date/time is rendered at boot and ticks every second', async () => {
   const html = await loadHtml();
+  const js = await loadJs();
   assert.ok(html.includes('id="header-live-datetime"'));
 
-  const bootStart = html.indexOf('(function bootApp() {');
-  const bootEnd = html.indexOf('    })();', bootStart);
+  const bootStart = js.indexOf('(function bootApp() {');
+  const bootEnd = js.indexOf('})();', bootStart);
   assert.ok(bootStart >= 0 && bootEnd > bootStart);
-  const boot = html.slice(bootStart, bootEnd);
-  assert.match(boot, /^ {6}renderHeaderDateTime\(\);$/m);
+  const boot = js.slice(bootStart, bootEnd);
+  assert.match(boot, /^ {2}renderHeaderDateTime\(\);$/m);
   assert.match(boot, /setInterval\(renderHeaderDateTime, 1000\)/);
-  assert.ok(!html.slice(0, bootStart).includes('setInterval(renderHeaderDateTime, 1000)'), 'clock interval is only started once');
+  assert.ok(!js.slice(0, bootStart).includes('setInterval(renderHeaderDateTime, 1000)'), 'clock interval is only started once');
 
-  const start = html.indexOf('    const HEADER_DT_FORMATTER =');
-  const end = html.indexOf('    function renderMarketHoursUI()', start);
+  const start = js.indexOf('const HEADER_DT_FORMATTER =');
+  const end = js.indexOf('function renderMarketHoursUI()', start);
   assert.ok(start >= 0 && end > start);
   const el = { id: 'header-live-datetime', textContent: '--' };
   const context = {
     getEl: (id) => (id === el.id ? el : null),
     setText: (node, value) => { node.textContent = value; }
   };
-  const render = vm.runInNewContext(`${html.slice(start, end)}\nrenderHeaderDateTime`, context);
+  const render = vm.runInNewContext(`${js.slice(start, end)}\nrenderHeaderDateTime`, context);
   render();
   assert.match(el.textContent, /IST$/);
   assert.match(el.textContent, /\d{2}:\d{2}:\d{2}/);
@@ -152,19 +184,22 @@ test('header date/time is rendered at boot and ticks every second', async () => 
 
 test('WhatsApp channel link and its styling are preserved', async () => {
   const html = await loadHtml();
+  const css = await loadCss();
   assert.match(html, /id="whatsapp-channel-link" href="https:\/\/whatsapp\.com\/channel\/0029Vb9XXVnKgsNmtesNKy1A"/);
-  assert.ok(html.includes('.bg-emerald-500\\/20{background-color:rgba(16,185,129,0.2)}'));
+  assert.ok(css.includes('.bg-emerald-500\\/20{background-color:rgba(16,185,129,0.2)}'));
   assert.ok(html.includes('S.browser_fallback_url='));
 });
 
 test('customer theme toggle supports persistent light and dark modes', async () => {
   const html = await loadHtml();
+  const themeJs = await readFile(themeUrl, 'utf8');
+  const css = await loadCss();
   assert.match(html, /id="customer-theme-toggle"[^>]*aria-label="Switch to light theme"/);
   assert.match(html, /sj-customer-theme/);
-  assert.match(html, /root\.classList\.toggle\('theme-dark'\)/);
-  assert.match(html, /setAttribute\('content', isDark \? '#070506' : '#F7F6F2'\)/);
-  assert.match(html, /html\.theme-dark \.shop-hero/);
-  assert.match(html, /html\.theme-dark \.glass-card/);
+  assert.match(themeJs, /root\.classList\.toggle\('theme-dark'\)/);
+  assert.match(themeJs, /setAttribute\('content', isDark \? '#070506' : '#F7F6F2'\)/);
+  assert.match(css, /html\.theme-dark \.shop-hero/);
+  assert.match(css, /html\.theme-dark \.glass-card/);
 });
 
 test('manifest and service worker are valid, referenced, and prevent cache poisoning', async () => {
@@ -183,7 +218,7 @@ test('manifest and service worker are valid, referenced, and prevent cache poiso
     'a worker update must refresh already-open customer apps, including legacy shells without update listeners');
   assert.match(sw, /!url\.pathname\.includes\('\/admin\/'\)/,
     'customer worker updates must not navigate the separately-scoped Admin PWA');
-  const html = await loadHtml();
+  const html = await loadJs();
   assert.ok(html.includes("navigator.serviceWorker.register('sw.js')"));
 
   // Execute sw.js in a mock ServiceWorkerGlobalScope to verify non-OK responses are not cached
@@ -260,9 +295,9 @@ test('manifest and service worker are valid, referenced, and prevent cache poiso
 });
 
 test('relative-age helper formats ages correctly', async () => {
-  const html = await loadHtml();
-  const start = html.indexOf('    function formatRelativeAge(');
-  const end = html.indexOf('    function updateRatesUpdatedLabel()', start);
+  const html = await loadJs();
+  const start = html.indexOf('function formatRelativeAge(');
+  const end = html.indexOf('function updateRatesUpdatedLabel()', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   const fn = vm.runInNewContext(`${source}\nformatRelativeAge`, {});
@@ -275,9 +310,9 @@ test('relative-age helper formats ages correctly', async () => {
 });
 
 test('share-text builder includes GST and spot lines without tola', async () => {
-  const html = await loadHtml();
-  const start = html.indexOf('    function buildRatesShareText()');
-  const end = html.indexOf('    function announceRates()', start);
+  const html = await loadJs();
+  const start = html.indexOf('function buildRatesShareText()');
+  const end = html.indexOf('function announceRates()', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   const context = {
@@ -327,7 +362,7 @@ test('share-text builder includes GST and spot lines without tola', async () => 
 });
 
 test('admin tools and two-factor authentication are removed', async () => {
-  const html = await loadHtml();
+  const html = await loadCode();
   for (const absent of [
     'id="admin-login-modal"', 'id="panel-admin"', 'data-tool-tab="admin"',
     'id="twofa-setup"', 'id="twofa-login-wrap"', 'state.admin', 'adminMult',
@@ -336,17 +371,18 @@ test('admin tools and two-factor authentication are removed', async () => {
   for (const key of ['satyanarayan_admin_pass_v1', 'satyanarayan_admin_offset_v1', 'sj_admin_totp_secret_v1', 'sj_totp_pending']) {
     assert.ok(html.includes(key), `cleanup for ${key}`);
   }
+  const markup = await loadHtml();
   for (const tab of ['calculator', 'old-gold', 'old-silver', 'mintu', 'share']) {
-    assert.ok(html.includes(`data-tool-tab="${tab}"`));
-    assert.ok(html.includes(`id="panel-${tab}"`));
+    assert.ok(markup.includes(`data-tool-tab="${tab}"`));
+    assert.ok(markup.includes(`id="panel-${tab}"`));
   }
 });
 
 test('price calculator handles percentage, per-gram, and flat making charges without double percent sign', async () => {
-  const html = await loadHtml();
-  assert.ok(html.includes('<span id="quote-making-pct">8%</span>'), 'markup does not hardcode trailing %');
-  const start = html.indexOf('    function getPerGramPrice(');
-  const end = html.indexOf('    function switchToolTab(', start);
+  const html = await loadJs();
+  assert.ok((await loadHtml()).includes('<span id="quote-making-pct">8%</span>'), 'markup does not hardcode trailing %');
+  const start = html.indexOf('function getPerGramPrice(');
+  const end = html.indexOf('function switchToolTab(', start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   const fmtINR = (n, d = 0) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -391,11 +427,11 @@ test('price calculator handles percentage, per-gram, and flat making charges wit
 });
 
 test('old gold exchange applies stone deduction and hallmark vs non-hallmark policy', async () => {
-  const html = await loadHtml();
-  const unitStart = html.indexOf('    function unitToGrams(');
-  const unitEnd = html.indexOf('    function computeQuote(', unitStart);
-  const ogStart = html.indexOf('    function computeOldGoldExchange()');
-  const ogEnd = html.indexOf('    function computeOldSilverExchange()', ogStart);
+  const html = await loadJs();
+  const unitStart = html.indexOf('function unitToGrams(');
+  const unitEnd = html.indexOf('function computeQuote(', unitStart);
+  const ogStart = html.indexOf('function computeOldGoldExchange()');
+  const ogEnd = html.indexOf('function computeOldSilverExchange()', ogStart);
   assert.ok(ogStart >= 0 && ogEnd > ogStart);
   const source = html.slice(unitStart, unitEnd) + '\n' + html.slice(ogStart, ogEnd);
   const fmtINR = (n, d = 0) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -417,9 +453,9 @@ test('old gold exchange applies stone deduction and hallmark vs non-hallmark pol
 });
 
 test('market schedule accurately distinguishes weekday open, daily break, and weekend close', async () => {
-  const html = await loadHtml();
-  const start = html.indexOf('    const DAY_MAP =');
-  const end = html.indexOf('    const HEADER_DT_FORMATTER =', start);
+  const html = await loadJs();
+  const start = html.indexOf('const DAY_MAP =');
+  const end = html.indexOf('const HEADER_DT_FORMATTER =', start);
   assert.ok(start >= 0 && end > start);
   const getMarketSchedule = vm.runInNewContext(`${html.slice(start, end)}\ngetMarketSchedule`, {
     state: { marketMode: 'INR' }
@@ -444,11 +480,11 @@ test('market schedule accurately distinguishes weekday open, daily break, and we
 });
 
 test('markdown renderer and avatar sanitizer defend against XSS and placeholder injection', async () => {
-  const html = await loadHtml();
-  const escStart = html.indexOf('    function escapeHtml(');
-  const escEnd = html.indexOf('\n    }', escStart) + 6;
-  const mdStart = html.indexOf('    function renderMarkdown(');
-  const mdEnd = html.indexOf('    // =========================================================================\n    // MINTU AVATAR', mdStart);
+  const html = await loadJs();
+  const escStart = html.indexOf('function escapeHtml(');
+  const escEnd = html.indexOf('\n}', escStart) + 2;
+  const mdStart = html.indexOf('function renderMarkdown(');
+  const mdEnd = html.indexOf('// =========================================================================\n// MINTU AVATAR', mdStart);
   assert.ok(escStart >= 0 && mdStart >= 0 && mdEnd > mdStart);
 
   const renderMarkdown = vm.runInNewContext(`${html.slice(escStart, escEnd)}\n${html.slice(mdStart, mdEnd)}\nrenderMarkdown`, {});
@@ -458,8 +494,8 @@ test('markdown renderer and avatar sanitizer defend against XSS and placeholder 
   assert.ok(!xssHtml.includes('undefined'));
   assert.ok(xssHtml.includes('@@CODEBLOCK_99@@'));
 
-  const avStart = html.indexOf('    function safeAvatarSrc(');
-  const avEnd = html.indexOf('    function applyMintuAvatar(', avStart);
+  const avStart = html.indexOf('function safeAvatarSrc(');
+  const avEnd = html.indexOf('function applyMintuAvatar(', avStart);
   assert.ok(avStart >= 0 && avEnd > avStart);
   const safeAvatarSrc = vm.runInNewContext(`const MINTU_DEFAULT_AVATAR = 'data:image/jpeg;base64,DEFAULT';\n${html.slice(avStart, avEnd)}\nsafeAvatarSrc`, {});
   assert.equal(safeAvatarSrc('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
@@ -470,37 +506,39 @@ test('markdown renderer and avatar sanitizer defend against XSS and placeholder 
 
 test('security, performance, CSS utility, and cleanup regressions stay fixed', async () => {
   const html = await loadHtml();
+  const js = await loadJs();
+  const css = await loadCss();
   // Chart.js pinned to valid UMD bundle with SRI + CORS
-  assert.ok(html.includes("const CHART_JS_SRC = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js'"));
-  assert.match(html, /const CHART_JS_INTEGRITY = 'sha384-[A-Za-z0-9+/=]+'/);
-  assert.ok(html.includes("s.crossOrigin = 'anonymous'"));
+  assert.ok(js.includes("const CHART_JS_SRC = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js'"));
+  assert.match(js, /const CHART_JS_INTEGRITY = 'sha384-[A-Za-z0-9+/=]+'/);
+  assert.ok(js.includes("s.crossOrigin = 'anonymous'"));
   // An eager remote <script> would run without the SRI check above and bypass the lazy loader
   assert.doesNotMatch(html, /<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\//i);
   // Gemini API key sent in header, never query string
-  assert.ok(html.includes("'x-goog-api-key': apiKey"));
-  assert.ok(!html.includes(':generateContent?key='));
+  assert.ok(js.includes("'x-goog-api-key': apiKey"));
+  assert.ok(!js.includes(':generateContent?key='));
   // REST fallback uses a 1s cadence with backoff
-  assert.ok(html.includes('const REST_FALLBACK_MS = 1'));
+  assert.ok(js.includes('const REST_FALLBACK_MS = 1'));
   // No missing CSS utility classes, mobile nav hidden in print, no dead elements/probes
-  assert.ok(html.includes('.bg-slate-950\\/50{'));
-  assert.ok(html.includes('.hover\\:bg-emerald-500\\/25:hover{'));
-  const printIdx = html.indexOf('@media print{');
+  assert.ok(css.includes('.bg-slate-950\\/50{'));
+  assert.ok(css.includes('.hover\\:bg-emerald-500\\/25:hover{'));
+  const printIdx = css.indexOf('@media print{');
   assert.ok(printIdx >= 0);
-  assert.ok(html.slice(printIdx, printIdx + 350).includes('#mobile-nav-bar'));
-  assert.ok(!html.includes('mintu-agent.gif'));
+  assert.ok(css.slice(printIdx, printIdx + 350).includes('#mobile-nav-bar'));
+  assert.ok(!`${html}\n${js}\n${css}`.includes('mintu-agent.gif'));
   assert.ok(!html.includes('id="os-balance-box"'));
   assert.ok(html.includes('alt="Satyanarayan Jewellers Logo"'));
   assert.ok(!html.includes('alt="DK Logo"'));
 });
 
 test('computeCityPrices computes Cuttack and city-adjusted gold & silver rates accurately', async () => {
-  const html = await loadHtml();
-  const constantsStart = html.indexOf('    const TROY_OZ_TO_GRAMS =');
-  const constantsEnd = html.indexOf('    const FX_REFRESH_MS =', constantsStart);
-  const citiesStart = html.indexOf('    const CITIES = {');
-  const citiesEnd = html.indexOf('    };', citiesStart) + '    };'.length;
-  const fnStart = html.indexOf('    function computeCityPrices(');
-  const fnEnd = html.indexOf('    function formatIndianInt(', fnStart);
+  const html = await loadJs();
+  const constantsStart = html.indexOf('const TROY_OZ_TO_GRAMS =');
+  const constantsEnd = html.indexOf('const FX_REFRESH_MS =', constantsStart);
+  const citiesStart = html.indexOf('const CITIES = {');
+  const citiesEnd = html.indexOf('\n};', citiesStart) + '\n};'.length;
+  const fnStart = html.indexOf('function computeCityPrices(');
+  const fnEnd = html.indexOf('function formatIndianInt(', fnStart);
   assert.ok(constantsStart >= 0 && constantsEnd > constantsStart);
   assert.ok(citiesStart >= 0 && citiesEnd > citiesStart);
   assert.ok(fnStart >= 0 && fnEnd > fnStart);
@@ -528,29 +566,35 @@ test('computeCityPrices computes Cuttack and city-adjusted gold & silver rates a
 });
 
 test('jewellery collection supports image/video uploads with admin-only access and safe media URLs', async () => {
-  const html = await loadHtml();
+  const html = await loadHtml();            // the page's markup
+  const js = await loadJs();                // the storefront code
+  const css = await loadCss();              // the storefront styles
+  const suite = customerAdminSuiteMarkup(); // the Admin Studio markup app.js adds on first reveal
+  const everything = await loadEverything();
   const catalogJson = JSON.parse(await readFile(new URL('../catalog/products.json', import.meta.url), 'utf8'));
   assert.ok(Array.isArray(catalogJson), 'catalog/products.json must be a JSON array');
 
   // Upload studio and admin modal stay hidden by default for regular visitors,
   // admin login is strictly GitHub token only (no device PIN bypass), and
   // fixed modals live outside </main> so .app-view transforms never trap/clip them.
-  assert.match(html, /<section id="admin-studio" class="hidden /);
+  // The studio itself is not in the page: app.js adds it, hidden, when Admin Mode is revealed.
+  assert.ok(!html.includes('id="admin-studio"'), 'the studio must not ship in the page markup');
+  assert.match(suite, /<section id="admin-studio" class="hidden /);
   assert.match(html, /<div id="admin-auth-modal" class="jewel-modal-backdrop hidden"/);
   assert.match(html, /<div id="product-lightbox" class="jewel-modal-backdrop hidden"/);
-  assert.ok(!html.includes('admin-panel-pin'), 'PIN login panel should be removed (token-only admin access)');
-  assert.ok(!html.includes('admin-tab-pin'), 'PIN login tab should be removed (token-only admin access)');
+  assert.ok(!everything.includes('admin-panel-pin'), 'PIN login panel should be removed (token-only admin access)');
+  assert.ok(!everything.includes('admin-tab-pin'), 'PIN login tab should be removed (token-only admin access)');
   const mainEndIdx = html.indexOf('</main>');
   assert.ok(mainEndIdx > 0);
   assert.ok(html.indexOf('id="admin-auth-modal"') > mainEndIdx, 'admin-auth-modal must be outside <main>/.app-view');
   assert.ok(html.indexOf('id="product-lightbox"') > mainEndIdx, 'product-lightbox must be outside <main>/.app-view');
-  assert.ok(html.includes('accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"'));
+  assert.ok(suite.includes('accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"'));
 
   // Test sanitizeCatalogMediaUrl()
-  const sanStart = html.indexOf('    function sanitizeCatalogMediaUrl(');
-  const sanEnd = html.indexOf('    function mediaExtFromFile(', sanStart);
+  const sanStart = js.indexOf('function sanitizeCatalogMediaUrl(');
+  const sanEnd = js.indexOf('function mediaExtFromFile(', sanStart);
   assert.ok(sanStart >= 0 && sanEnd > sanStart);
-  const sanitizeCatalogMediaUrl = vm.runInNewContext(`${html.slice(sanStart, sanEnd)}\nsanitizeCatalogMediaUrl`, {});
+  const sanitizeCatalogMediaUrl = vm.runInNewContext(`${js.slice(sanStart, sanEnd)}\nsanitizeCatalogMediaUrl`, {});
   assert.equal(sanitizeCatalogMediaUrl('catalog/media/prod-123-0.webp'), 'catalog/media/prod-123-0.webp');
   assert.equal(sanitizeCatalogMediaUrl('catalog/media/prod-123-1.mp4'), 'catalog/media/prod-123-1.mp4');
   assert.equal(sanitizeCatalogMediaUrl('blob:https://example.com/abc-123'), 'blob:https://example.com/abc-123');
@@ -560,11 +604,11 @@ test('jewellery collection supports image/video uploads with admin-only access a
   assert.equal(sanitizeCatalogMediaUrl('https://evil.example/a.jpg'), '');
 
   // Test verifyGitHubToken() requires repository push permission
-  const verStart = html.indexOf('    async function verifyGitHubToken(');
-  const verEnd = html.indexOf('    function blobToBase64(', verStart);
+  const verStart = js.indexOf('async function verifyGitHubToken(');
+  const verEnd = js.indexOf('function blobToBase64(', verStart);
   assert.ok(verStart >= 0 && verEnd > verStart);
   const makeVerify = (mockFetch) => vm.runInNewContext(
-    `const CATALOG_REPO_ADMIN = 'satyanarayanjewellery'; const CATALOG_REPO_NAME = 'shop';\n${html.slice(verStart, verEnd)}\nverifyGitHubToken`,
+    `const CATALOG_REPO_ADMIN = 'satyanarayanjewellery'; const CATALOG_REPO_NAME = 'shop';\n${js.slice(verStart, verEnd)}\nverifyGitHubToken`,
     { fetch: mockFetch }
   );
   const verifyPush = makeVerify(async (url) => {
@@ -582,40 +626,44 @@ test('jewellery collection supports image/video uploads with admin-only access a
   await assert.rejects(verifyBad('github_pat_bad'), (e) => e.authError === true && /invalid or expired/i.test(e.message));
 
   // Test getVisibleCatalogItems() hides local drafts when locked
-  const visStart = html.indexOf('    function getVisibleCatalogItems()');
-  const visEnd = html.indexOf('    function renderProducts()', visStart);
+  const visStart = js.indexOf('function getVisibleCatalogItems()');
+  const visEnd = js.indexOf('function renderProducts()', visStart);
   assert.ok(visStart >= 0 && visEnd > visStart);
-  const lockedItems = vm.runInNewContext(`${html.slice(visStart, visEnd)}\ngetVisibleCatalogItems()`, {
+  const lockedItems = vm.runInNewContext(`${js.slice(visStart, visEnd)}\ngetVisibleCatalogItems()`, {
     productAdmin: { unlocked: false, publishedItems: [{ id: 'pub-1' }], localItems: [{ id: 'loc-1' }] }
   });
   assert.deepEqual(Array.from(lockedItems, (x) => x.id), ['pub-1']);
-  const unlockedItems = vm.runInNewContext(`${html.slice(visStart, visEnd)}\ngetVisibleCatalogItems()`, {
+  const unlockedItems = vm.runInNewContext(`${js.slice(visStart, visEnd)}\ngetVisibleCatalogItems()`, {
     productAdmin: { unlocked: true, publishedItems: [{ id: 'pub-1' }], localItems: [{ id: 'loc-1' }] }
   });
   assert.deepEqual(Array.from(unlockedItems, (x) => x.id), ['loc-1', 'pub-1']);
 
   // Admin entry button stays hidden for customers until a secret reveal
   assert.match(html, /<button id="btn-admin-access" type="button" class="shop-admin-btn hidden"/);
-  assert.ok(html.includes('.shop-admin-btn.hidden{display:none}'),
+  assert.ok(css.includes('.shop-admin-btn.hidden{display:none}'),
     'hidden rule must beat .shop-admin-btn display:inline-flex');
-  assert.ok(html.includes('ADMIN_ACCESS_REVEAL_KEY'), 'reveal state must persist per tab');
-  assert.ok(html.includes("'#admin'"), 'secret #admin URL hash must reveal admin access');
-  assert.ok(html.includes('ADMIN_ACCESS_SECRET'), 'secret "admin" key sequence must reveal admin access');
-  const lockIdx = html.indexOf("document.getElementById('btn-admin-lock')");
-  assert.ok(lockIdx > 0 && html.slice(lockIdx, lockIdx + 400).includes('concealAdminAccess()'),
+  assert.ok(js.includes('ADMIN_ACCESS_REVEAL_KEY'), 'reveal state must persist per tab');
+  assert.ok(js.includes("'#admin'"), 'secret #admin URL hash must reveal admin access');
+  assert.ok(js.includes('ADMIN_ACCESS_SECRET'), 'secret "admin" key sequence must reveal admin access');
+  const lockIdx = js.indexOf("document.getElementById('btn-admin-lock')");
+  assert.ok(lockIdx > 0 && js.slice(lockIdx, lockIdx + 400).includes('concealAdminAccess()'),
     'Lock must re-hide admin access');
 
   // updateAdminStudioUI() drives the admin button visibility
-  const uiStart = html.indexOf('    function updateAdminStudioUI()');
-  const uiEnd = html.indexOf('    function revealAdminAccess()', uiStart);
+  const uiStart = js.indexOf('function updateAdminStudioUI()');
+  const uiEnd = js.indexOf('function adminSuiteMarkup()', uiStart);
   assert.ok(uiStart >= 0 && uiEnd > uiStart);
-  const runAdminUi = (adminState) => {
+  const runAdminUi = (adminState, { suiteMounted = false } = {}) => {
     const dom = makeFakeDom();
-    const run = vm.runInNewContext(`${html.slice(uiStart, uiEnd)}\nupdateAdminStudioUI`, {
+    let mounts = 0;
+    const run = vm.runInNewContext(`${js.slice(uiStart, uiEnd)}\nupdateAdminStudioUI`, {
       document: dom.document,
-      productAdmin: adminState
+      productAdmin: adminState,
+      // The studio is added to the page by mountAdminSuite(); only a mounted studio can be shown.
+      mountAdminSuite: () => { mounts += 1; return suiteMounted; }
     });
     run();
+    dom.mounts = mounts;
     return dom;
   };
   const baseAdminState = () => ({
@@ -633,22 +681,31 @@ test('jewellery collection supports image/video uploads with admin-only access a
   assert.equal(lockedDom.getNode('admin-studio').classList.hidden, true);
   assert.equal(lockedDom.getNode('admin-mode-pill').classList.hidden, true);
   assert.equal(lockedDom.getNode('btn-admin-access-label').textContent, 'Admin');
+  assert.equal(lockedDom.mounts, 0, 'a regular visitor never gets the studio mounted');
 
   const revealedDom = runAdminUi({ ...baseAdminState(), accessRevealed: true });
   assert.equal(revealedDom.getNode('btn-admin-access').classList.hidden, false,
     'admin button must appear after the secret reveal');
   assert.equal(revealedDom.getNode('admin-studio').classList.hidden, true,
     'upload studio must stay hidden until admin mode is unlocked');
+  assert.equal(revealedDom.mounts, 0, 'a bare reveal leaves the studio closed');
+  assert.ok(!js.includes('accessRevealed ? studio : null'), 'a bare reveal must not open the studio either');
 
-  const activeDom = runAdminUi({ ...baseAdminState(), unlocked: true, ghConnected: true });
+  const activeState = { ...baseAdminState(), unlocked: true, ghConnected: true };
+  // Without the studio on the page there is nothing to show: the UI asks for it to be mounted.
+  assert.equal(runAdminUi(activeState, { suiteMounted: false }).mounts, 1,
+    'a remembered, verified session mounts the studio before showing it');
+  const activeDom = runAdminUi(activeState, { suiteMounted: true });
   assert.equal(activeDom.getNode('btn-admin-access').classList.hidden, false,
     'admin button must stay visible while admin mode is active');
   assert.equal(activeDom.getNode('admin-mode-pill').classList.hidden, false);
+  assert.equal(activeDom.getNode('admin-studio').classList.hidden, false,
+    'the mounted studio is shown once admin mode is unlocked');
   assert.equal(activeDom.getNode('btn-admin-access-label').textContent, 'Token Settings');
 
   // revealAdminAccess()/concealAdminAccess() flip the flag and persist it per tab
-  const recStart = html.indexOf('    function revealAdminAccess()');
-  const recEnd = html.indexOf('    function renderPendingMediaPreviews(', recStart);
+  const recStart = js.indexOf('function revealAdminAccess()');
+  const recEnd = js.indexOf('function renderPendingMediaPreviews(', recStart);
   assert.ok(recStart >= 0 && recEnd > recStart);
   const recStore = new Map();
   const recProductAdmin = { accessRevealed: false };
@@ -658,25 +715,29 @@ test('jewellery collection supports image/video uploads with admin-only access a
     removeItem: (k) => { recStore.delete(k); }
   };
   const { revealAdminAccess, concealAdminAccess } = vm.runInNewContext(
-    `${html.slice(recStart, recEnd)}\n({ revealAdminAccess, concealAdminAccess })`,
+    `${js.slice(recStart, recEnd)}\n({ revealAdminAccess, concealAdminAccess })`,
     {
       productAdmin: recProductAdmin,
       sessionStorage: recSessionStorage,
       ADMIN_ACCESS_REVEAL_KEY: 'sj_admin_access_revealed_v1',
       document: makeFakeDom().document,
-      updateAdminStudioUI: () => {}
+      updateAdminStudioUI: () => {},
+      // A first reveal is what puts the studio on the page.
+      mountAdminSuite: () => { revealMounts.push(1); return true; }
     }
   );
+  const revealMounts = [];
   revealAdminAccess();
   assert.equal(recProductAdmin.accessRevealed, true);
   assert.equal(recSessionStorage.getItem('sj_admin_access_revealed_v1'), '1');
+  assert.ok(revealMounts.length >= 1, 'revealing admin access mounts the studio');
   concealAdminAccess();
   assert.equal(recProductAdmin.accessRevealed, false);
   assert.equal(recSessionStorage.getItem('sj_admin_access_revealed_v1'), null);
 });
 
 test('shop drops the shopping bag and Gemstone/Platinum/Diamond', async () => {
-  const html = await loadHtml();
+  const html = await loadEverything();
 
   // Shopping bag/cart fully removed — Saved/wishlist stays
   assert.ok(!html.includes('id="shop-cart"'), 'cart drawer must be removed');
@@ -695,13 +756,14 @@ test('shop drops the shopping bag and Gemstone/Platinum/Diamond', async () => {
     assert.ok(!html.includes(`data-prod-cat="${cat}"`), `${cat} filter pill must be removed`);
     assert.ok(!html.includes(`<option>${cat}</option>`), `${cat} upload option must be removed`);
   }
-  assert.ok(html.includes('data-prod-cat="Gold"') && html.includes('data-prod-cat="Silver"'),
+  const markup = await loadHtml();
+  assert.ok(markup.includes('data-prod-cat="Gold"') && markup.includes('data-prod-cat="Silver"'),
     'Gold and Silver pills must stay');
 
 });
 
 test('Mintu flows open the chat panel and no dead view alias remains', async () => {
-  const html = await loadHtml();
+  const html = await loadEverything();
   // Ask Mintu buttons/tiles must land on the Tools view with the Mintu sub-tab active.
   assert.ok(!html.includes("switchAppView('agent')"), 'dead agent alias must not be used');
   const occurrences = html.match(/switchToolTab\('mintu'\)/g) || [];
@@ -729,28 +791,28 @@ function definedCssNames(css) {
   return names;
 }
 
-function usedClassTokens(html) {
-  const styleMatch = /<style[^>]*>([\s\S]*?)<\/style>/.exec(html);
-  const css = styleMatch ? styleMatch[1] : '';
-  const withoutCss = html.replace(css, '');
+function usedClassTokens(sources) {
   const tokens = new Set();
   const add = (value) => {
     for (const token of value.split(/\s+/)) {
       if (token && !token.includes('$') && !token.includes('{') && !token.includes('}')) tokens.add(token);
     }
   };
-  for (const match of withoutCss.matchAll(/\bclass="([^"]*)"/g)) add(match[1]);
-  for (const match of withoutCss.matchAll(/className = '([^']*)'/g)) add(match[1]);
+  for (const source of sources) {
+    for (const match of source.matchAll(/\bclass="([^"]*)"/g)) add(match[1]);
+    for (const match of source.matchAll(/className = '([^']*)'/g)) add(match[1]);
+  }
   return tokens;
 }
 
-test('every Tailwind utility used by markup is defined in the inline stylesheet', async () => {
-  const html = await loadHtml();
-  const styleMatch = /<style[^>]*>([\s\S]*?)<\/style>/.exec(html);
-  assert.ok(styleMatch, 'inline stylesheet must exist');
-  const defined = definedCssNames(styleMatch[1]);
+test('every Tailwind utility used by markup is defined in the storefront stylesheet', async () => {
+  const css = await loadCss();
+  assert.ok(css.includes('{'), 'storefront stylesheet must exist');
+  const defined = definedCssNames(css);
   const knownUtility = /^(?:sm:|md:|lg:|hover:|focus:|active:|group-hover:|selection:|placeholder:|disabled:)?(?:text|bg|border|grid-cols|col-span|gap|space-y|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|w|h|min-w|min-h|max-w|max-h|rounded|shadow|ring|z|inset|top|bottom|left|right|flex|grid|items|justify|self|font|leading|tracking|opacity|overflow|place|line-clamp|list|object|whitespace|uppercase|tabular-nums|truncate|pointer-events|select|transition|duration|animate|antialiased|sr-only|accent|fill|stroke|no-underline|italic|break|skeleton)(?:-|$)/;
-  const missing = [...usedClassTokens(html)]
+  const markup = await loadHtml();
+  const js = await loadJs();
+  const missing = [...usedClassTokens([markup, js, customerAdminSuiteMarkup()])]
     .filter((token) => knownUtility.test(token) && !defined.has(token))
     .sort();
   assert.deepEqual(missing, [], `stylesheet is missing: ${missing.join(', ')}`);
@@ -771,19 +833,24 @@ test('mobile bottom nav is a single 5-tab row that replaces the desktop tabs', a
   assert.ok(!html.includes('id="view-exchanges"') && !html.includes('id="view-accuracy"'),
     'exchanges and accuracy views must not ship in the customer app');
   // The bar must be hidden from md upward, otherwise it duplicates the desktop tabs.
-  assert.ok(/@media \(min-width:768px\)\{#mobile-nav-bar\{display:none\}\}/.test(html),
+  assert.ok(/@media \(min-width:768px\)\{#mobile-nav-bar\{display:none\}\}/.test(await loadCss()),
     'mobile nav must be hidden at md and up');
   // Active-tab styling must not rewrite label sizes (it used to inflate them to 10px).
-  const switchStart = html.indexOf('function switchAppView(');
-  const switchView = html.slice(switchStart, switchStart + 9000);
+  const js = await loadJs();
+  const switchStart = js.indexOf('function switchAppView(');
+  assert.ok(switchStart >= 0, 'switchAppView must exist in app.js');
+  const switchEnd = js.indexOf('\n}\n', switchStart);
+  assert.ok(switchEnd > switchStart, 'switchAppView must be a closed top-level function');
+  const switchView = js.slice(switchStart, switchEnd + 2);
   assert.ok(!/lbl\.className\s*=/.test(switchView), 'label sizing must be left to the markup');
   assert.ok(switchView.includes("lbl.classList.toggle('font-semibold', active)"));
 });
 
 test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', async () => {
-  const html = await loadHtml();
-  const fxStart = html.indexOf('    // USD/INR plausibility band');
-  const fxEnd = html.indexOf('    const CITIES = {', fxStart);
+  const html = await loadJs();
+  const markup = await loadHtml();
+  const fxStart = html.indexOf('// USD/INR plausibility band');
+  const fxEnd = html.indexOf('const CITIES = {', fxStart);
   assert.ok(fxStart >= 0 && fxEnd > fxStart, 'FX feed block must be locatable');
 
   const { FX_TIERS, extractFxAsOf, validateUsdInr } = vm.runInNewContext(
@@ -858,17 +925,17 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
   assert.ok(html.includes('validateUsdInr(res.val, state.live.usdInr)'), 'syncLiveAPIs must validate via validateUsdInr');
   assert.ok(html.includes('state.live.usdInrAsOf = res.asOf || null'), 'sync must store the payload as-of timestamp');
   assert.ok(html.includes('usdInrAsOf: state.live.usdInrAsOf || null'), 'cached rates must persist the as-of timestamp');
-  assert.ok(html.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
+  assert.ok(markup.includes('id="news-ticker-inr-label"'), 'the news ticker must carry an FX as-of label');
 });
 
 test('the rates screen applies translucent blur to the top and bottom chrome', async () => {
-  const html = await loadHtml();
+  const html = await loadCss();
   assert.ok(html.includes('html:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);'));
   assert.ok(html.includes('#mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important;background:rgba(48,16,32,.82)!important;backdrop-filter:blur(14px);'));
 });
 
 test('the rates screen removes the gold divider above mobile navigation', async () => {
-  const html = await loadHtml();
+  const html = await loadCss();
   assert.ok(html.includes('#mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important;background:rgba(48,16,32,.82)!important;'));
 });
 
@@ -878,22 +945,23 @@ test('India rates show a standalone USD/INR and metal spot panel above Gold and 
   const goldCard = html.indexOf('<!-- GOLD CARD -->', panel);
   assert.ok(panel >= 0 && goldCard > panel, 'global USD panel must appear above the India metal cards');
   for (const id of ['inr-board-gold-usd', 'inr-board-silver-usd']) assert.ok(html.includes(`id="${id}"`), `missing global spot display: ${id}`);
-  assert.match(html, /inr-board-gold-usd['\"\)]?[^\n]*fmtUSD\(p\.spotGold\)/);
-  assert.match(html, /inr-board-silver-usd['\"\)]?[^\n]*fmtUSD\(p\.spotSilver\)/);
-  assert.match(html, /inr-board-usd-inr['\"\)]?[^\n]*fmtINR\(p\.usdInr, 2\)/);
+  const js = await loadJs();
+  assert.match(js, /inr-board-gold-usd['\"\)]?[^\n]*fmtUSD\(p\.spotGold\)/);
+  assert.match(js, /inr-board-silver-usd['\"\)]?[^\n]*fmtUSD\(p\.spotSilver\)/);
+  assert.match(js, /inr-board-usd-inr['\"\)]?[^\n]*fmtINR\(p\.usdInr, 2\)/);
 });
 
 test('News refresh is throttled, cache-invalidated, and paints one stable batch', async () => {
-  const html = await loadHtml();
+  const html = await loadJs();
   assert.match(html, /const NEWS_CACHE_TTL_MS = 15 \* 60 \* 1000/);
   assert.match(html, /const NEWS_CACHE_VERSION = 'v7'/);
 
-  const loadStart = html.indexOf('    async function loadLiveNews(isManual = false)');
-  const loadEnd = html.indexOf('    function scheduleNewsRefresh()', loadStart);
+  const loadStart = html.indexOf('async function loadLiveNews(isManual = false)');
+  const loadEnd = html.indexOf('function scheduleNewsRefresh()', loadStart);
   assert.ok(loadStart >= 0 && loadEnd > loadStart, 'loadLiveNews must exist');
   const loadBody = html.slice(loadStart, loadEnd);
   const batchStart = loadBody.indexOf('const handleBatch = (res) => {');
-  const batchEnd = loadBody.indexOf('\n      };', batchStart);
+  const batchEnd = loadBody.indexOf('\n  };', batchStart);
   assert.ok(batchStart >= 0 && batchEnd > batchStart, 'provider batch handler must exist');
   assert.ok(!loadBody.slice(batchStart, batchEnd).includes('renderNewsList()'), 'provider responses must not repaint the entire card list individually');
   assert.match(loadBody, /finally\s*\{[\s\S]*?renderNewsList\(\)/, 'the complete feed should repaint once after providers settle');
@@ -904,18 +972,18 @@ test('News refresh is throttled, cache-invalidated, and paints one stable batch'
 // the freshest live mid-market rupee rate, with daily feeds only as a backstop.
 // ---------------------------------------------------------------------------
 async function loadFxEngine({ fetchFromTiers, state, now = () => 1_000_000 }) {
-  const html = await loadHtml();
-  const engineStart = html.indexOf('    // LIVE USD/INR ENGINE');
-  const engineEnd = html.indexOf('    async function syncLiveAPIs(', engineStart);
+  const html = await loadJs();
+  const engineStart = html.indexOf('// LIVE USD/INR ENGINE');
+  const engineEnd = html.indexOf('async function syncLiveAPIs(', engineStart);
   assert.ok(engineStart >= 0 && engineEnd > engineStart, 'live FX engine block must be locatable');
-  const constantsStart = html.indexOf('    const TROY_OZ_TO_GRAMS =');
-  const constantsEnd = html.indexOf('    const WS_PROVIDERS =', constantsStart);
-  const citiesStart = html.indexOf('    const CITIES = {');
-  const citiesEnd = html.indexOf('    };', citiesStart) + '    };'.length;
-  const computeStart = html.indexOf('    function computeCityPrices(');
-  const computeEnd = html.indexOf('    function formatIndianInt(', computeStart);
-  const fxStart = html.indexOf('    // USD/INR plausibility band');
-  const fxEnd = html.indexOf('    const CITIES = {', fxStart);
+  const constantsStart = html.indexOf('const TROY_OZ_TO_GRAMS =');
+  const constantsEnd = html.indexOf('const WS_PROVIDERS =', constantsStart);
+  const citiesStart = html.indexOf('const CITIES = {');
+  const citiesEnd = html.indexOf('\n};', citiesStart) + '\n};'.length;
+  const computeStart = html.indexOf('function computeCityPrices(');
+  const computeEnd = html.indexOf('function formatIndianInt(', computeStart);
+  const fxStart = html.indexOf('// USD/INR plausibility band');
+  const fxEnd = html.indexOf('const CITIES = {', fxStart);
   assert.ok(constantsStart >= 0 && constantsEnd > constantsStart);
   assert.ok(citiesStart >= 0 && citiesEnd > citiesStart);
   assert.ok(computeStart >= 0 && computeEnd > computeStart);
@@ -1117,20 +1185,21 @@ test('live FX heartbeat targets 1 ms independent of metal syncs and pauses when 
 });
 
 test('live FX engine is wired into boot, sync, visibility and the global spot board', async () => {
-  const html = await loadHtml();
+  const html = await loadHtml(); // the boards' markup
+  const js = await loadJs();     // the code that drives them
   // The metal sync delegates FX to the engine and never clobbers the engine-owned rate.
-  assert.ok(html.includes('const fxPromise = refreshLiveFx(isInitialConnect || isManual);'), 'syncLiveAPIs must delegate to refreshLiveFx');
-  assert.ok(!html.includes('state.live.usdInr = fxRes.value;'), 'syncLiveAPIs must not overwrite the engine-owned rate');
-  assert.ok(!html.includes('const needFx ='), 'the old 15-minute FX gate must be gone');
+  assert.ok(js.includes('const fxPromise = refreshLiveFx(isInitialConnect || isManual);'), 'syncLiveAPIs must delegate to refreshLiveFx');
+  assert.ok(!js.includes('state.live.usdInr = fxRes.value;'), 'syncLiveAPIs must not overwrite the engine-owned rate');
+  assert.ok(!js.includes('const needFx ='), 'the old 15-minute FX gate must be gone');
   // Boot starts the dedicated heartbeat.
-  const bootStart = html.indexOf('(function bootApp() {');
-  const bootEnd = html.indexOf('    })();', bootStart);
-  const boot = html.slice(bootStart, bootEnd);
+  const bootStart = js.indexOf('(function bootApp() {');
+  const bootEnd = js.indexOf('})();', bootStart);
+  const boot = js.slice(bootStart, bootEnd);
   assert.ok(boot.includes('scheduleFxSync();'), 'boot must start the FX heartbeat');
   // Visibility change pauses and resumes the heartbeat.
-  const visStart = html.indexOf("document.addEventListener('visibilitychange'");
-  const visEnd = html.indexOf('});', visStart);
-  const vis = html.slice(visStart, visEnd);
+  const visStart = js.indexOf("document.addEventListener('visibilitychange'");
+  const visEnd = js.indexOf('});', visStart);
+  const vis = js.slice(visStart, visEnd);
   assert.ok(vis.includes('state.live.fxTimerId'), 'visibility handler must manage the FX timer');
   assert.ok(vis.includes('scheduleFxSync();'), 'visibility handler must resume the heartbeat');
   // The FX strip appears only on the global spot board and reports the rate used for India prices.
@@ -1146,15 +1215,15 @@ test('live FX engine is wired into boot, sync, visibility and the global spot bo
   }
   assert.ok(usdBoard.includes('rate used for India ₹ prices'));
   assert.ok(!html.includes('id="inr-fx-strip"'));
-  assert.ok(html.includes('function renderGlobalFxStrip('));
-  const paintStart = html.indexOf('function renderPriceCardsNow(');
-  const paintEnd = html.indexOf('function renderNewsTicker(', paintStart);
-  const paint = html.slice(paintStart, paintEnd);
+  assert.ok(js.includes('function renderGlobalFxStrip('));
+  const paintStart = js.indexOf('function renderPriceCardsNow(');
+  const paintEnd = js.indexOf('function renderNewsTicker(', paintStart);
+  const paint = js.slice(paintStart, paintEnd);
   assert.ok(paint.includes('renderGlobalFxStrip();'), 'the global spot paint path must render the FX strip');
   // The engine reprices the whole board (history, flash, cache) when the rupee moves.
-  const applyStart = html.indexOf('function applyLiveFxToPrices(');
-  const applyEnd = html.indexOf('function scheduleFxSync(', applyStart);
-  const apply = html.slice(applyStart, applyEnd);
+  const applyStart = js.indexOf('function applyLiveFxToPrices(');
+  const applyEnd = js.indexOf('function scheduleFxSync(', applyStart);
+  const apply = js.slice(applyStart, applyEnd);
   assert.ok(apply.includes('computeCityPrices(state.cityId, state.live.spotGold, state.live.spotSilver, state.live.usdInr)'), 'FX moves must recompute gold & silver');
   assert.ok(apply.includes('persistCachedRates('), 'FX reprices must persist the cached rates');
 });
@@ -1164,9 +1233,9 @@ test('live FX engine is wired into boot, sync, visibility and the global spot bo
 // hosts (or for a blocked tier to time out) before showing a price.
 // ---------------------------------------------------------------------------
 async function loadTierEngine({ fetchImpl, state }) {
-  const html = await loadHtml();
-  const start = html.indexOf('    function parseSwissquoteMid(');
-  const end = html.indexOf('    // =========================================================================\n    // LIVE USD/INR ENGINE');
+  const html = await loadJs();
+  const start = html.indexOf('function parseSwissquoteMid(');
+  const end = html.indexOf('// =========================================================================\n// LIVE USD/INR ENGINE');
   assert.ok(start >= 0 && end > start, 'tier engine must be locatable');
   const sandbox = {
     Number, Date, Math, JSON, Infinity, Promise, Error, console, AbortController,
@@ -1259,7 +1328,7 @@ test('tier-1 exchange backups decode the providers\u2019 real ticker payloads', 
 });
 
 test('each metal paints on its own feed and FX hedges instead of blocking the board', async () => {
-  const html = await loadHtml();
+  const html = await loadJs();
   // Gold and silver must not be gated behind a single all-three-feeds Promise.allSettled paint.
   const syncStart = html.indexOf('async function syncLiveAPIs(');
   const syncEnd = html.indexOf('function scheduleRetrySync(', syncStart);
@@ -1291,12 +1360,12 @@ test('each metal paints on its own feed and FX hedges instead of blocking the bo
 // guarantees that make the board's numbers exact rather than merely plausible.
 // ---------------------------------------------------------------------------
 async function loadStatutoryEngine({ statutory = null } = {}) {
-  const html = await loadHtml();
-  const start = html.indexOf('    const TROY_OZ_TO_GRAMS =');
-  const end = html.indexOf('    const GOLD_RETAIL_PREMIUM =');
+  const html = await loadJs();
+  const start = html.indexOf('const TROY_OZ_TO_GRAMS =');
+  const end = html.indexOf('const GOLD_RETAIL_PREMIUM =');
   assert.ok(start >= 0 && end > start, 'statutory block must be locatable');
-  const helpersStart = html.indexOf('    function spotInBand(');
-  const helpersEnd = html.indexOf('    // Effective statutory rates', helpersStart);
+  const helpersStart = html.indexOf('function spotInBand(');
+  const helpersEnd = html.indexOf('// Effective statutory rates', helpersStart);
   assert.ok(helpersStart > start && helpersEnd > helpersStart, 'statutory helpers must be locatable');
   const sandbox = { Number, Math, Date, JSON, Infinity, state: { statutory } };
   vm.runInNewContext([
@@ -1408,7 +1477,7 @@ test('an FX quote is only labelled live while the provider\'s own as-of is recen
   assert.equal(api.fxFreshness(now + 60_000, true, now).live, true);
 
   // Both desks must judge freshness the same way — one shared rule, not a per-screen label.
-  const html = await loadHtml();
+  const html = await loadJs();
   const adminJs = await readFile(new URL('../admin/app.js', import.meta.url), 'utf8');
   assert.ok(html.includes('function fxFreshness('), 'Customer Desk must expose fxFreshness');
   assert.ok(adminJs.includes('function fxFreshness('), 'Admin Desk must expose fxFreshness');
@@ -1416,15 +1485,17 @@ test('an FX quote is only labelled live while the provider\'s own as-of is recen
 });
 
 test('price math applies duty then retail board spread then GST on top', async () => {
-  const html = await loadHtml();
-  const constStart = html.indexOf('    const TROY_OZ_TO_GRAMS =');
-  const constEnd = html.indexOf('    const CITIES = {');
-  const citiesStart = html.indexOf('    const CITIES = {');
-  const citiesEnd = html.indexOf('    };', citiesStart) + '    };'.length;
-  const helpersStart = html.indexOf('    function spotInBand(');
-  const helpersEnd = html.indexOf('    function statutoryLabel(', helpersStart);
-  const fnStart = html.indexOf('    function computeCityPrices(');
-  const fnEnd = html.indexOf('    function formatIndianInt(', fnStart);
+  const html = await loadJs();
+  const constStart = html.indexOf('const TROY_OZ_TO_GRAMS =');
+  const constEnd = html.indexOf('const CITIES = {');
+  const citiesStart = html.indexOf('const CITIES = {');
+  const citiesClose = html.indexOf('\n};', citiesStart);
+  assert.ok(citiesStart >= 0 && citiesClose > citiesStart, 'CITIES table must be locatable');
+  const citiesEnd = citiesClose + '\n};'.length;
+  const helpersStart = html.indexOf('function spotInBand(');
+  const helpersEnd = html.indexOf('function statutoryLabel(', helpersStart);
+  const fnStart = html.indexOf('function computeCityPrices(');
+  const fnEnd = html.indexOf('function formatIndianInt(', fnStart);
   const computeCityPrices = vm.runInNewContext([
     html.slice(constStart, constEnd),
     html.slice(citiesStart, citiesEnd),
@@ -1478,7 +1549,7 @@ test('out-of-domain and wild-jump quotes are rejected instead of repricing the b
   assert.equal(api.roundSpot(4100.1) + 0, 4100.1);
   assert.equal(api.roundFxRate(92.1234567891), 92.123457);
 
-  const html = await loadHtml();
+  const html = await loadJs();
   // Spot REST guards must remain independent for the concurrent metal ladders.
   // Derivatives are never used to update the board, calibrated or otherwise.
   assert.ok(html.includes("const goldGuard = (val) => acceptSpot(val, 'gold'"), 'REST gold must be guarded');
@@ -1487,17 +1558,19 @@ test('out-of-domain and wild-jump quotes are rejected instead of repricing the b
   assert.match(html, /function raceTier\(tier, timeoutMs, guard = null\)/);
   assert.match(html, /function fetchFromTiers\(tiers, forceAll = false, onUpgrade = null, guard = null\)/);
   // The cached snapshot is validated before it can paint.
-  const readStart = html.indexOf('    function readCachedRates(');
-  const readEnd = html.indexOf('    function hydrateCachedRates(', readStart);
+  const readStart = html.indexOf('\nfunction readCachedRates(');
+  const readEnd = html.indexOf('\nfunction hydrateCachedRates(', readStart);
+  assert.ok(readStart >= 0 && readEnd > readStart, 'readCachedRates must be locatable');
   const read = html.slice(readStart, readEnd);
   assert.ok(read.includes("spotInBand(cached.spotGold, 'gold')"), 'cached gold must be domain-checked');
   assert.ok(read.includes("validateUsdInr(cached.usdInr, null).ok"), 'cached FX must be validated');
 });
 
 test('a restored snapshot is never presented as a live price', async () => {
-  const html = await loadHtml();
-  const start = html.indexOf('    function hydrateCachedRates(');
-  const end = html.indexOf('    async function fetchWithTimeout(', start);
+  const html = await loadJs();
+  const markup = await loadHtml();
+  const start = html.indexOf('function hydrateCachedRates(');
+  const end = html.indexOf('async function fetchWithTimeout(', start);
   assert.ok(start >= 0 && end > start);
   const hydrate = html.slice(start, end);
   // Hydration restores the snapshot's OWN timestamp and provenance…
@@ -1508,8 +1581,8 @@ test('a restored snapshot is never presented as a live price', async () => {
   assert.ok(!/lastSync\s*=\s*new Date\(\)/.test(hydrate), 'hydration must not stamp "now" on old data');
 
   // …and the freshness label reports the age of the DATA, with a "not live" badge.
-  const labelStart = html.indexOf('    function updateRatesUpdatedLabel()');
-  const labelEnd = html.indexOf('    function buildRatesShareText(', labelStart);
+  const labelStart = html.indexOf('function updateRatesUpdatedLabel()');
+  const labelEnd = html.indexOf('function buildRatesShareText(', labelStart);
   const label = html.slice(labelStart, labelEnd);
   assert.ok(label.includes('const liveTs = state.live && state.live.lastSync'), 'live time must be tracked separately');
   assert.ok(label.includes('const cacheTs = Number(state.live && state.live.cachedTs) || 0'), 'cache time must be used');
@@ -1519,8 +1592,8 @@ test('a restored snapshot is never presented as a live price', async () => {
   assert.match(html, /const LIVE_TICK_FRESH_MS = \d+ \* 1000;/);
 
   // Persisted snapshots are normalized and carry FX provenance + as-of.
-  const persistStart = html.indexOf('    function persistCachedRates(');
-  const persistEnd = html.indexOf('    // A restored snapshot is authoritative', persistStart);
+  const persistStart = html.indexOf('function persistCachedRates(');
+  const persistEnd = html.indexOf('// A restored snapshot is authoritative', persistStart);
   const persist = html.slice(persistStart, persistEnd);
   assert.ok(persist.includes('spotGold: roundSpot(spotGold)'), 'persist must normalize spot');
   assert.ok(persist.includes('usdInr: roundFxRate(usdInr)'), 'persist must normalize FX');
@@ -1528,7 +1601,7 @@ test('a restored snapshot is never presented as a live price', async () => {
   assert.ok(persist.includes('usdInrAsOf: state.live.usdInrAsOf'), 'persist must keep the FX as-of');
 
   // A restored snapshot is also surfaced in the UI, not just internally.
-  for (const id of ['cache-notice', 'cache-notice-text']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['cache-notice', 'cache-notice-text']) assert.ok(markup.includes(`id="${id}"`), id);
 });
 
 test('the statutory duty/GST model flags a stale regime and refuses corrupt data', async () => {
@@ -1538,14 +1611,14 @@ test('the statutory duty/GST model flags a stale regime and refuses corrupt data
   // …but a year on it must ask for re-verification instead of trusting it silently.
   assert.equal(api.statutoryIsStale(Date.parse('2027-06-01T00:00:00Z')), true);
 
-  const html = await loadHtml();
+  const html = await loadJs();
   // Loaded at boot and revalidated on a slow cadence.
   assert.ok(html.includes('loadStatutoryRates();'), 'boot must load the statutory data');
   assert.ok(html.includes('STATUTORY_MIN_REFRESH_MS'), 'statutory data must be revalidated');
   assert.ok(html.includes('STATUTORY_RATES_PATH = \'catalog/statutory-rates.json\''));
   // The loader refuses a corrupt/out-of-range policy file rather than pricing off it.
-  const sanitizeStart = html.indexOf('    function sanitizeStatutoryPayload(');
-  const sanitizeEnd = html.indexOf('    async function loadStatutoryRates(', sanitizeStart);
+  const sanitizeStart = html.indexOf('function sanitizeStatutoryPayload(');
+  const sanitizeEnd = html.indexOf('async function loadStatutoryRates(', sanitizeStart);
   const sanitize = html.slice(sanitizeStart, sanitizeEnd);
   assert.ok(sanitize.includes('duty > 60'), 'duty must be range-checked');
   assert.ok(sanitize.includes('gst > 30'), 'GST must be range-checked');
@@ -1553,8 +1626,8 @@ test('the statutory duty/GST model flags a stale regime and refuses corrupt data
   assert.ok(sanitize.includes('return null'), 'an invalid payload must be rejected wholesale');
 
   // Execute sanitizeStatutoryPayload & readCachedStatutory directly for spread validation and legacy cache migration.
-  const defaultsStart = html.indexOf('    const DEFAULT_STATUTORY_RATES =');
-  const defaultsEnd = html.indexOf('    const STATUTORY_REVIEW_DAYS =', defaultsStart);
+  const defaultsStart = html.indexOf('const DEFAULT_STATUTORY_RATES =');
+  const defaultsEnd = html.indexOf('const STATUTORY_REVIEW_DAYS =', defaultsStart);
   let stored = '';
   const box = {
     Number, JSON,
@@ -1601,9 +1674,9 @@ test('the statutory duty/GST model flags a stale regime and refuses corrupt data
 });
 
 test('the price board cannot sit on stale numbers when the frame clock stalls', async () => {
-  const html = await loadHtml();
-  const start = html.indexOf('    function renderPriceCards(');
-  const end = html.indexOf('    function renderGlobalFxStrip()', start);
+  const html = await loadJs();
+  const start = html.indexOf('function renderPriceCards(');
+  const end = html.indexOf('function renderGlobalFxStrip()', start);
   assert.ok(start >= 0 && end > start);
   const paint = html.slice(start, end);
   // A queued frame must always have a timer backstop, otherwise a backgrounded tab / powersave
@@ -1613,8 +1686,8 @@ test('the price board cannot sit on stale numbers when the frame clock stalls', 
   assert.ok(paint.includes('PRICE_PAINT_STALL_MS'), 'the stall fallback must be a named constant');
   assert.match(paint, /if \(priceRenderRaf\) flushPriceRender\(\)/, 'a stalled frame must fall back to a timer paint');
 
-  const flushStart = html.indexOf('    function flushPriceRender()');
-  const flushEnd = html.indexOf('    function renderPriceCards(flashDirs', flushStart);
+  const flushStart = html.indexOf('function flushPriceRender()');
+  const flushEnd = html.indexOf('function renderPriceCards(flashDirs', flushStart);
   const flush = html.slice(flushStart, flushEnd);
   // Flushing must clear the backstop timer so ordinary paints do not double-render.
   assert.ok(flush.includes('clearTimeout(priceThrottleTimer)'), 'flush must clear the stall timer');
@@ -1622,7 +1695,7 @@ test('the price board cannot sit on stale numbers when the frame clock stalls', 
 });
 
 test('exchange comparison and accuracy checker live only in the admin desk', async () => {
-  const html = await loadHtml();
+  const html = await loadEverything();
   // The customer storefront must not ship the admin views or their machinery at all.
   for (const marker of [
     'id="view-exchanges"', 'id="view-accuracy"', 'data-app-view="exchanges"', 'data-app-view="accuracy"',
@@ -1645,7 +1718,7 @@ test('exchange comparison and accuracy checker live only in the admin desk', asy
 
 test('rates footer and shop introduction omit the removed copy', async () => {
   const html = await loadHtml();
-  const footer = html.slice(html.indexOf('      <footer class="text-[11px]'), html.indexOf('      </footer>') + '      </footer>'.length);
+  const footer = html.slice(html.indexOf('  <footer class="text-[11px]'), html.indexOf('  </footer>') + '      </footer>'.length);
   assert.ok(footer.includes('GSTIN: 21AFNPP7926E1ZC'));
   assert.ok(!footer.includes('footer-sources'));
   assert.ok(!footer.includes('Informational only'));
@@ -1671,6 +1744,7 @@ test('collection omits the removed certification and pricing statements', async 
 
 test('the bullion chart ships a text equivalent for screen readers and offline fallback', async () => {
   const html = await loadHtml();
+  const js = await loadJs();
   // A canvas is opaque to assistive tech and stays blank when Chart.js cannot load, so the
   // series must also exist as readable text, wired to the chart's own labels.
   assert.ok(html.includes('role="img" aria-labelledby="chart-title" aria-describedby="chart-caption"'),
@@ -1680,17 +1754,17 @@ test('the bullion chart ships a text equivalent for screen readers and offline f
   assert.ok(html.slice(summaryIdx, summaryIdx + 200).includes('class="sr-only"'), 'the summary must be screen-reader only');
 
   // The renderer must fill it from the same series it plots.
-  const renderStart = html.indexOf('    function renderChart() {');
-  const renderEnd = html.indexOf('    // Canvas colours do not follow CSS', renderStart);
+  const renderStart = js.indexOf('function renderChart() {');
+  const renderEnd = js.indexOf('// Canvas colours do not follow CSS', renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
-  const renderer = html.slice(renderStart, renderEnd);
+  const renderer = js.slice(renderStart, renderEnd);
   assert.ok(renderer.includes("document.getElementById('chart-sr-summary')"));
   assert.match(renderer, /srSummary\.textContent = `\$\{startItem\.year\} to \$\{endItem\.year\}/,
     'the summary must state the plotted range and figures');
 });
 
 test('copy regressions stay fixed', async () => {
-  const html = await loadHtml();
+  const html = await loadJs();
   const legal = await readFile(new URL('../legal.html', import.meta.url), 'utf8');
   const catalog = JSON.parse(await readFile(new URL('../catalog/products.json', import.meta.url), 'utf8'));
   assert.ok(!legal.includes('IGI/IGI-style'), 'the doubled certification acronym must not return');
@@ -1704,17 +1778,21 @@ test('copy regressions stay fixed', async () => {
 });
 
 test('rates footer shows sync time, fetch duration and ticks/s alongside GSTIN', async () => {
-  const html = await loadHtml();
-  const footer = html.slice(html.indexOf('      <footer class="text-[11px]'), html.indexOf('      </footer>') + '      </footer>'.length);
+  const html = await loadHtml();   // the rates footer is page markup
+  const js = await loadJs();       // its sync readout is painted by app.js
+  const footerStart = html.indexOf('      <footer class="text-[11px]');
+  const footerEnd = html.indexOf('      </footer>', footerStart);
+  assert.ok(footerStart >= 0 && footerEnd > footerStart, 'rates footer must exist');
+  const footer = html.slice(footerStart, footerEnd + '      </footer>'.length);
   assert.ok(footer.includes('id="footer-sync-meta"'));
   assert.ok(footer.includes('GSTIN: 21AFNPP7926E1ZC'));
   assert.ok(!footer.includes('Live WS'));
   assert.ok(!footer.includes('Live Feed'));
 
-  const fmtStart = html.indexOf('    function fmtTimeMs(');
-  const fmtEnd = html.indexOf('    function escapeHtml(', fmtStart);
-  const metaStart = html.indexOf('    function formatFooterSyncMeta(');
-  const metaEnd = html.indexOf('    function renderPriceCardsNow(', metaStart);
+  const fmtStart = js.indexOf('function fmtTimeMs(');
+  const fmtEnd = js.indexOf('function escapeHtml(', fmtStart);
+  const metaStart = js.indexOf('function formatFooterSyncMeta(');
+  const metaEnd = js.indexOf('function renderPriceCardsNow(', metaStart);
   assert.ok(fmtStart >= 0 && fmtEnd > fmtStart && metaStart >= 0 && metaEnd > metaStart);
 
   let rendered = null;
@@ -1729,7 +1807,7 @@ test('rates footer shows sync time, fetch duration and ticks/s alongside GSTIN',
     getEl: (id) => (id === 'footer-sync-meta' ? el : null),
     setText: (node, val) => { node.textContent = val; rendered = val; }
   });
-  vm.runInContext(html.slice(fmtStart, fmtEnd) + '\n' + html.slice(metaStart, metaEnd), ctx);
+  vm.runInContext(js.slice(fmtStart, fmtEnd) + '\n' + js.slice(metaStart, metaEnd), ctx);
 
   assert.equal(ctx.formatFooterSyncMeta(null, 0), '--:--:--.---');
   assert.equal(ctx.formatFooterSyncMeta(new Date('invalid'), 5), '--:--:--.---');
@@ -1760,18 +1838,20 @@ test('rates footer shows sync time, fetch duration and ticks/s alongside GSTIN',
   assert.equal(rendered, '18:45:12.034 · 412 ms · 9 ticks/s');
 
   // Wiring checks: REST sync, price render, WS close, and WS disconnect all refresh the footer readout.
-  const syncBody = html.slice(html.indexOf('async function syncLiveAPIs('), html.indexOf('function scheduleRetrySync('));
+  const syncBody = js.slice(js.indexOf('async function syncLiveAPIs('), js.indexOf('function scheduleRetrySync('));
   assert.ok(syncBody.includes('renderFooterSyncMeta();'));
-  const paintBody = html.slice(html.indexOf('function renderPriceCardsNow('), html.indexOf('function updateDeltaBadge('));
+  const paintBody = js.slice(js.indexOf('function renderPriceCardsNow('), js.indexOf('function updateDeltaBadge('));
   assert.ok(paintBody.includes('renderFooterSyncMeta();'));
-  const wsCloseBody = html.slice(html.indexOf('ws.onclose = () => {'), html.indexOf('function disconnectLiveWebSocket('));
+  const wsCloseBody = js.slice(js.indexOf('ws.onclose = () => {'), js.indexOf('function disconnectLiveWebSocket('));
   assert.ok(wsCloseBody.includes('renderFooterSyncMeta();'));
-  const disconnectBody = html.slice(html.indexOf('function disconnectLiveWebSocket('), html.indexOf('function sanitizeStatutoryPayload('));
+  const disconnectBody = js.slice(js.indexOf('function disconnectLiveWebSocket('), js.indexOf('function sanitizeStatutoryPayload('));
   assert.ok(disconnectBody.includes('renderFooterSyncMeta();'));
 });
 
 test('the gold room is the default room, and the cream room is one tap away', async () => {
   const html = await loadHtml();
+  const css = await loadCss();
+  const themeJs = await readFile(themeUrl, 'utf8');
 
   // --- boot: the gold room is applied unless the visitor explicitly chose the cream room -----
   const boot = html.match(/<script>try\{if\(localStorage\.getItem\('sj-customer-theme'\)(.*?)\)document\.documentElement\.classList\.add\('theme-dark'\)\}catch\{\}<\/script>/);
@@ -1779,10 +1859,10 @@ test('the gold room is the default room, and the cream room is one tap away', as
   assert.equal(boot[1], "!=='light'", 'the gold room must be the default, not the opt-in');
 
   // --- the dark room must actually be a full treatment, not a stub ---------------------------
-  const darkRules = (html.match(/html\.theme-dark/g) || []).length;
+  const darkRules = (css.match(/html\.theme-dark/g) || []).length;
   assert.ok(darkRules > 90, `the gold room needs its full rule set (found ${darkRules})`);
-  assert.ok(!html.includes('--ruby-page:'), 'route-specific Ruby page colors must not override the shared theme surface');
-  assert.ok(!html.includes('body:has(#view-rates:not(.hidden))'), 'the active view must not swap the page background to an unrelated color');
+  assert.ok(!css.includes('--ruby-page:'), 'route-specific Ruby page colors must not override the shared theme surface');
+  assert.ok(!css.includes('body:has(#view-rates:not(.hidden))'), 'the active view must not swap the page background to an unrelated color');
 
   // --- first paint must not flash cream: the meta and the manifest claim the gold room -------
   assert.ok(html.includes('<meta name="theme-color" content="#070506" id="theme-color-meta" />'), 'theme-color must match the dark surface at load');
@@ -1791,9 +1871,9 @@ test('the gold room is the default room, and the cream room is one tap away', as
   assert.equal(manifest.background_color, '#070506');
 
   // --- the toggle opens the cream room and describes the room you are NOT in -----------------
-  assert.ok(html.includes('const dark = () => root.classList.contains(\'theme-dark\');'), 'the toggle must key off the dark room');
-  assert.ok(html.includes("button.querySelector('.theme-toggle-label').textContent = isDark ? 'Light' : 'Dark';"), 'the toggle label must name the room it switches to');
-  assert.ok(html.includes("button.setAttribute('aria-label', `Switch to ${target} theme`);"), 'the toggle must announce the target room');
+  assert.ok(themeJs.includes("const dark = () => root.classList.contains('theme-dark');"), 'the toggle must key off the dark room');
+  assert.ok(themeJs.includes("button.querySelector('.theme-toggle-label').textContent = isDark ? 'Light' : 'Dark';"), 'the toggle label must name the room it switches to');
+  assert.ok(themeJs.includes("button.setAttribute('aria-label', `Switch to ${target} theme`);"), 'the toggle must announce the target room');
 
   // Its resting markup must match the gold room, or a keyboard user hears the wrong state.
   assert.match(html, /id="customer-theme-toggle"[^>]*aria-pressed="true"/);
@@ -1802,9 +1882,10 @@ test('the gold room is the default room, and the cream room is one tap away', as
 
 test('saved jewellery can be shared as WhatsApp links without exposing drafts', async () => {
   const html = await loadHtml();
+  const js = await loadJs();
   assert.match(html, /id="btn-share-saved"[^>]*Share saved/);
-  assert.match(html, /productAdmin\.publishedItems\.filter\(\(item\) => productAdmin\.savedIds\.has\(item\.id\)\)/);
-  assert.match(html, /https:\/\/wa\.me\/\?text=\$\{encodeURIComponent\(message\)\}/);
-  assert.match(html, /encodeURIComponent\(sku\)/);
-  assert.match(html, /addEventListener\('click', shareSavedProducts\)/);
+  assert.match(js, /productAdmin\.publishedItems\.filter\(\(item\) => productAdmin\.savedIds\.has\(item\.id\)\)/);
+  assert.match(js, /https:\/\/wa\.me\/\?text=\$\{encodeURIComponent\(message\)\}/);
+  assert.match(js, /encodeURIComponent\(sku\)/);
+  assert.match(js, /addEventListener\('click', shareSavedProducts\)/);
 });

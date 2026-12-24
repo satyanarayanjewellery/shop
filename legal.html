@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="description" content="Privacy policy, terms of use, returns & exchange and shipping policy for Satyanarayan Jewellers, Cuttack — including exactly what this app stores on your device." />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#090607" />
@@ -164,46 +164,7 @@
     <span><a href="index.html">Price desk</a> &middot; <a href="legal.html#data">What this app stores</a> &middot; <a href=".well-known/security.txt">Security contact</a></span>
   </footer>
 
-  <script src="shop-config.js"></script>
-  <script>
-    (function () {
-      'use strict';
-      var shop = window.SJShop;
-      if (!shop) return;
-      var profile = shop.profile;
-      var shopLine = document.getElementById('legal-shop-line');
-      if (shopLine) shopLine.textContent = profile.name + ' \u00b7 ' + profile.address.locality + ', ' + profile.address.region + ' \u00b7 GSTIN ' + profile.gstin;
-      var addressLine = document.getElementById('legal-contact-line');
-      if (addressLine) addressLine.textContent = shop.addressLines().join(', ');
-      var links = document.getElementById('legal-contact-links');
-      if (links) {
-        links.textContent = '';
-        var items = [];
-        var addSafeLink = function (href, label, external, allowedPrefix) {
-          var cleanHref = String(href || '').trim();
-          var cleanLabel = String(label || '').trim();
-          if (!cleanHref || !cleanLabel || cleanHref.indexOf(allowedPrefix) !== 0) return;
-          var a = document.createElement('a');
-          a.setAttribute('href', cleanHref);
-          if (external) {
-            a.setAttribute('target', '_blank');
-            a.setAttribute('rel', 'noopener noreferrer');
-          }
-          a.textContent = cleanLabel;
-          items.push(a);
-        };
-        addSafeLink(shop.telHref(), profile.phone, false, 'tel:');
-        addSafeLink(shop.mailtoHref('Grievance \u2014 Satyanarayan Jewellers'), profile.email, false, 'mailto:');
-        if (shop.whatsappNumber()) {
-          addSafeLink(shop.whatsappHref('Hello Satyanarayan Jewellers, I have a question about your policy.'), 'WhatsApp enquiry', true, 'https://');
-        }
-        addSafeLink(shop.mapsHref(), 'Directions', true, 'https://');
-        for (var i = 0; i < items.length; i += 1) {
-          if (i > 0) links.appendChild(document.createTextNode(' \u00b7 '));
-          links.appendChild(items[i]);
-        }
-      }
-    })();
-  </script>
+  <script src="shop-config.js" defer></script>
+  <script src="legal.js" defer></script>
 </body>
 </html>

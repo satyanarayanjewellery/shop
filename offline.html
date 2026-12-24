@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#090607" />
   <title>Offline — Satyanarayan Jewellers</title>
@@ -40,18 +40,6 @@
     </div>
     <p class="hint" id="offline-status">Waiting for a network connection…</p>
   </main>
-  <script>
-    (function () {
-      'use strict';
-      var status = document.getElementById('offline-status');
-      function paint() {
-        if (!status) return;
-        status.textContent = navigator.onLine ? 'Connection restored — tap retry.' : 'Waiting for a network connection…';
-      }
-      window.addEventListener('online', paint);
-      window.addEventListener('offline', paint);
-      paint();
-    })();
-  </script>
+  <script src="offline.js" defer></script>
 </body>
 </html>

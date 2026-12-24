@@ -3,21 +3,26 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
+// Markup lives in index.html, colour rules in styles.css, and the chart painter in app.js
+// (the theme toggle that tells it to repaint is customer-theme.js).
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+const appJs = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+const themeJs = await readFile(new URL('../customer-theme.js', import.meta.url), 'utf8');
 
 test('news cards, metadata and actions have explicit colours in both rooms', () => {
   for (const selector of ['news-card', 'news-title', 'news-meta', 'news-snippet', 'news-read', 'news-ask-mintu', 'news-media']) {
-    assert.ok(html.includes(`.${selector}{`) || html.includes(`.${selector}:hover{`), `${selector} needs light styling`);
-    assert.ok(html.includes(`html.theme-dark .news-card .${selector}`) || html.includes(`html.theme-dark .${selector}{`), `${selector} needs dark styling`);
+    assert.ok(css.includes(`.${selector}{`) || css.includes(`.${selector}:hover{`), `${selector} needs light styling`);
+    assert.ok(css.includes(`html.theme-dark .news-card .${selector}`) || css.includes(`html.theme-dark .${selector}{`), `${selector} needs dark styling`);
   }
   // Selection utilities on the body must not be mistaken for a background or text utility.
-  assert.match(html, /:not\(body\)\[class\*="bg-amber-"\]/);
-  assert.match(html, /html\.theme-dark :not\(body\)\[class\*="bg-amber-"\]/);
+  assert.match(css, /:not\(body\)\[class\*="bg-amber-"\]/);
+  assert.match(css, /html\.theme-dark :not\(body\)\[class\*="bg-amber-"\]/);
 });
 
 test('charts use the current room for axes, legend, silver series and radial borders', () => {
-  const start = html.indexOf('    function renderChart() {');
-  const end = html.indexOf('    // Canvas colours do not follow CSS', start);
+  const start = appJs.indexOf('function renderChart() {');
+  const end = appJs.indexOf('// Canvas colours do not follow CSS', start);
   assert.ok(start > 0 && end > start);
   let dark = false;
   const elements = new Map();
@@ -35,7 +40,7 @@ test('charts use the current room for axes, legend, silver series and radial bor
   }
   const state = { activeView: 'charts', chartView: 'growthPct', chartStyle: 'area', chartRange: 'ALL', prices: { gold999: 100, gold995: 99, gold916: 92, gold18: 75, silver999: 50 }, history: [] };
   const ctx = vm.createContext({ document: doc, Chart, state, priceChart: null, getHistoricalSeries: () => [{ year: '2000', gold24: 10, silver999: 5 }, { year: '2026', gold24: 100, silver999: 50 }], fmtINR: String, getCurrentCity: () => ({ name: 'Cuttack' }) });
-  vm.runInContext(`${html.slice(start, end)}\nthis.render = renderChart; this.chart = () => priceChart;`, ctx);
+  vm.runInContext(`${appJs.slice(start, end)}\nthis.render = renderChart; this.chart = () => priceChart;`, ctx);
   ctx.render();
   assert.equal(ctx.chart().options.plugins.legend.labels.color, '#55544E');
   assert.equal(ctx.chart().options.scales.x.ticks.color, '#6E6C63');
@@ -54,16 +59,17 @@ test('charts use the current room for axes, legend, silver series and radial bor
     ctx.render();
     assert.equal(ctx.chart().data.datasets[0].borderColor, '#130B0E');
   }
-  assert.match(html, /addEventListener\('customer-theme-change', \(\) => \{ if \(state\.activeView === 'charts'\) renderChart\(\); \}\)/);
-  assert.match(html, /dispatchEvent\(new Event\('customer-theme-change'\)\)/);
+  assert.match(appJs, /addEventListener\('customer-theme-change', \(\) => \{ if \(state\.activeView === 'charts'\) renderChart\(\); \}\)/);
+  assert.match(themeJs, /dispatchEvent\(new Event\('customer-theme-change'\)\)/);
 });
 
 test('every purity tile wears the same colour — no featured 999 plate', () => {
   // No highlighted variant may return in markup, theme layers, or Ruby tokens.
-  assert.ok(!html.includes('rate-tile-gold-hi'), 'gold 999 must not use a highlighted tile class');
-  assert.ok(!html.includes('rate-tile-silver-hi'), 'silver 999 must not use a highlighted tile class');
-  assert.ok(!html.includes('--ruby-feature'), 'Ruby feature tokens must stay removed');
-  assert.ok(!html.includes('var(--ruby-feature'), 'Ruby feature rule must stay removed');
+  const everything = `${html}\n${css}\n${appJs}`;
+  assert.ok(!everything.includes('rate-tile-gold-hi'), 'gold 999 must not use a highlighted tile class');
+  assert.ok(!everything.includes('rate-tile-silver-hi'), 'silver 999 must not use a highlighted tile class');
+  assert.ok(!everything.includes('--ruby-feature'), 'Ruby feature tokens must stay removed');
+  assert.ok(!everything.includes('var(--ruby-feature'), 'Ruby feature rule must stay removed');
 
   // All purity pills in the INR + USD boards share one class per metal:
   // exactly two pill styles total (gold + silver), and 999 uses them too.

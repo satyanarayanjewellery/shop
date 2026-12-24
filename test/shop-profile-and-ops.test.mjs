@@ -41,7 +41,9 @@ function loadAdminApi(adminJs) {
 }
 
 const configSource = await read('shop-config.js');
-const customerHtml = await read('index.html');
+const customerHtml = await read('index.html');   // the storefront's markup
+const customerJs = await read('app.js');         // the storefront's code (was inline in index.html)
+const customerCode = customerHtml + "\n" + customerJs; // "the customer app ships this": either file
 const adminHtml = await read('admin/index.html');
 const adminJs = await read('admin/app.js');
 
@@ -142,13 +144,17 @@ test('customer app keeps the shared profile wired without the removed showroom c
   for (const retired of ['shop-contact', 'shop-contact-address', 'shop-hours-list', 'shop-open-pill',
     'shop-contact-whatsapp', 'rates-showroom-strip', 'shop-privacy-note', 'renderShopContact',
     'refreshShopOpenState', 'data-shop-contact-jump']) {
-    assert.ok(!customerHtml.includes(retired), `${retired} was removed and must not return`);
+    assert.ok(!customerCode.includes(retired), `${retired} was removed and must not return`);
   }
   assert.ok(customerHtml.includes('<script src="shop-config.js"></script>'), 'profile must load before the app');
-  assert.ok(customerHtml.includes("const SHOP_WHATSAPP_NUMBER = SJ_SHOP ? SJ_SHOP.whatsappNumber() : ''"),
+  assert.ok(customerHtml.includes('<script src="app.js" defer></script>'), 'the storefront code must load after the markup');
+  // The page keeps exactly two tiny inline bootstraps (theme class, WhatsApp channel link) and nothing else.
+  const inlineBootstraps = [...customerHtml.matchAll(/<script(?![^>]*src=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script[^>]*>/g)].map((m) => m[1]);
+  assert.ok(inlineBootstraps.length === 2 && inlineBootstraps.every((code) => code.length < 1000), 'no storefront code may return inline to index.html');
+  assert.ok(customerJs.includes("const SHOP_WHATSAPP_NUMBER = SJ_SHOP ? SJ_SHOP.whatsappNumber() : ''"),
     'enquiry links must read the profile, never a hardcoded number');
-  assert.ok(!/const SHOP_WHATSAPP_NUMBER = '\d/.test(customerHtml), 'no hardcoded WhatsApp number may return');
-  assert.ok(customerHtml.includes('renderStoreStructuredData();'), 'JSON-LD must still paint from the profile');
+  assert.ok(!/const SHOP_WHATSAPP_NUMBER = '\d/.test(customerCode), 'no hardcoded WhatsApp number may return');
+  assert.ok(customerJs.includes('renderStoreStructuredData();'), 'JSON-LD must still paint from the profile');
   assert.ok(customerHtml.includes('role="status" aria-live="polite"'), 'live regions must stay announced');
 });
 
@@ -166,20 +172,20 @@ test('customer showroom strip renders address, IST open state and call/WhatsApp/
   assert.match(customerHtml, /<section class="showroom-strip no-print"/, 'strip must stay off the printed rate board');
 
   // Every value is derived from shop-config.js — no invented address, phone or map link.
-  assert.ok(customerHtml.includes('function renderShowroomStrip()'));
-  assert.ok(customerHtml.includes('renderShowroomStrip();'), 'the strip must paint on boot');
-  assert.ok(customerHtml.includes('function refreshShowroomOpenState()'));
+  assert.ok(customerJs.includes('function renderShowroomStrip()'));
+  assert.ok(customerJs.includes('renderShowroomStrip();'), 'the strip must paint on boot');
+  assert.ok(customerJs.includes('function refreshShowroomOpenState()'));
   for (const fn of ['addressLines()', 'telHref()', 'whatsappHref(', 'mapsHref()', 'openState()']) {
-    assert.ok(customerHtml.includes(`SJ_SHOP.${fn}`), `showroom strip must read SJ_SHOP.${fn}`);
+    assert.ok(customerJs.includes(`SJ_SHOP.${fn}`), `showroom strip must read SJ_SHOP.${fn}`);
   }
   // Unpublished fields hide their control instead of rendering a dead link.
-  assert.ok(customerHtml.includes("callEl.hidden = true"), 'a blank phone must hide the call action');
+  assert.ok(customerJs.includes("callEl.hidden = true"), 'a blank phone must hide the call action');
 
   // Execute the shipped renderer against a stub DOM to prove the live values resolve.
-  const start = customerHtml.indexOf('    function renderShowroomStrip()');
-  const end = customerHtml.indexOf('    function renderShowroomStructuredData', start) > 0
-    ? customerHtml.indexOf('    function renderShowroomStructuredData', start)
-    : customerHtml.indexOf('    function renderCatalogStructuredData()', start);
+  const start = customerJs.indexOf('function renderShowroomStrip()');
+  const end = customerJs.indexOf('function renderShowroomStructuredData', start) > 0
+    ? customerJs.indexOf('function renderShowroomStructuredData', start)
+    : customerJs.indexOf('function renderCatalogStructuredData()', start);
   assert.ok(start >= 0 && end > start, 'showroom renderer must be locatable');
   const nodes = new Map();
   const makeNode = (id) => {
@@ -199,7 +205,7 @@ test('customer showroom strip renders address, IST open state and call/WhatsApp/
     SHOP_PROFILE: shopCtx.SJShop.profile,
     document: { hidden: false, getElementById: (id) => nodes.get(id) || null }
   });
-  vm.runInContext(`${customerHtml.slice(start, end)}\nthis.render = renderShowroomStrip;`, ctx, { filename: 'showroom-strip.js' });
+  vm.runInContext(`${customerJs.slice(start, end)}\nthis.render = renderShowroomStrip;`, ctx, { filename: 'showroom-strip.js' });
   ctx.render();
 
   const address = nodes.get('showroom-strip-address');
@@ -230,17 +236,20 @@ test('printed slips and the storefront strip carry the published Markat Nagar ad
   assert.equal(lines[lines.length - 1], 'India');
 
   // A counter slip must never print a street the shop has left behind.
-  for (const [label, source] of [['customer', customerHtml], ['admin', adminJs]]) {
+  for (const [label, source] of [['customer', customerCode], ['admin', adminJs]]) {
     assert.ok(!/Naya Sarak/i.test(source), `${label} slips must not hardcode an old street`);
+  }
+  // Each app must build its address line from the profile (the customer one lives in app.js).
+  for (const [label, source] of [['customer', customerJs], ['admin', adminJs]]) {
     assert.ok(source.includes('function ' + (label === 'customer' ? 'shopAddressLine' : 'billShopLine') + '()'),
       `${label} slips need a profile-driven address line`);
   }
   // Both slip headers must render that helper instead of a literal city string.
-  assert.match(customerHtml, /\$\{escapeHtml\(shopAddressLine\(\)\)\} · GSTIN:/);
+  assert.match(customerJs, /\$\{escapeHtml\(shopAddressLine\(\)\)\} · GSTIN:/);
   assert.match(adminJs, /\$\{escapeHtml\(billShopLine\(\)\)\} · BIS Hallmarked/);
 
   // The storefront strip shows the full street + PIN, not just the city.
-  assert.ok(customerHtml.includes('const lines = SJ_SHOP.addressLines()'), 'strip reads the shared address');
+  assert.ok(customerJs.includes('const lines = SJ_SHOP.addressLines()'), 'strip reads the shared address');
   assert.match(decodeURIComponent(shop.mapsHref()), /20\.4851,85\.8653/, 'directions target the published geo coordinates');
 });
 
@@ -248,14 +257,15 @@ test('customer footer links to the legal pages and privacy disclosure', () => {
   for (const href of ['legal.html#privacy', 'legal.html#terms', 'legal.html#returns', '.well-known/security.txt']) {
     assert.ok(customerHtml.includes(`href="${href}"`), `footer must link ${href}`);
   }
-  assert.ok(customerHtml.includes('satyanarayan_client_errors_v1'), 'local crash log key must be documented in code');
+  assert.ok(customerCode.includes('satyanarayan_client_errors_v1'), 'local crash log key must be documented in code');
 });
 
 test('language switch ships Odia and Hindi for every tagged string', () => {
   assert.ok(customerHtml.includes('id="app-language"'), 'language selector must exist');
   const tagged = new Set([...customerHtml.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]));
   assert.ok(tagged.size >= 5, `expected the curated strings to be tagged, got ${tagged.size}`);
-  const dicts = customerHtml.slice(customerHtml.indexOf('const I18N = {'), customerHtml.indexOf('const FALLBACK_DAYS'));
+  const dicts = customerJs.slice(customerJs.indexOf('const I18N = {'), customerJs.indexOf('const FALLBACK_DAYS'));
+  assert.ok(dicts.length > 0, 'the I18N dictionary must be locatable in app.js');
   for (const lang of ['or', 'hi']) {
     assert.ok(dicts.includes(`${lang}: {`), `${lang} dictionary must exist`);
     const dict = dicts.slice(dicts.indexOf(`${lang}: {`));
@@ -264,9 +274,9 @@ test('language switch ships Odia and Hindi for every tagged string', () => {
     }
   }
   // Devanagari and Odia script must actually be present (not transliterated).
-  assert.match(customerHtml, /[\u0B00-\u0B7F]/, 'Odia script missing');
-  assert.match(customerHtml, /[\u0900-\u097F]/, 'Devanagari script missing');
-  assert.ok(customerHtml.includes("document.documentElement.lang = active === 'en' ? 'en-IN' : `${active}-IN`"),
+  assert.match(customerCode, /[\u0B00-\u0B7F]/, 'Odia script missing');
+  assert.match(customerCode, /[\u0900-\u097F]/, 'Devanagari script missing');
+  assert.ok(customerJs.includes("document.documentElement.lang = active === 'en' ? 'en-IN' : `${active}-IN`"),
     'the document language must follow the switch');
 });
 
@@ -274,22 +284,22 @@ test('structured data covers the store, its hours and the live catalogue', () =>
   assert.ok(customerHtml.includes('id="store-structured-data"'), 'store JSON-LD must be addressable');
   assert.ok(customerHtml.includes('"openingHoursSpecification"'), 'opening hours must ship in JSON-LD');
   assert.ok(customerHtml.includes('"identifier":{"@type":"PropertyValue","name":"GSTIN"'), 'GSTIN belongs in JSON-LD');
-  assert.ok(customerHtml.includes('function renderStoreStructuredData()'));
-  assert.ok(customerHtml.includes('function renderCatalogStructuredData()'));
-  assert.ok(customerHtml.includes("'@type': 'ItemList'"));
+  assert.ok(customerJs.includes('function renderStoreStructuredData()'));
+  assert.ok(customerJs.includes('function renderCatalogStructuredData()'));
+  assert.ok(customerJs.includes("'@type': 'ItemList'"));
   // Availability URLs are matched by schema path/suffix: checking a whole URL inside a
   // bundled document is exactly what CodeQL flags as incomplete URL sanitization.
   for (const availability of ['InStock', 'PreOrder', 'OutOfStock']) {
-    assert.ok(customerHtml.includes(`schema.org/${availability}`), `missing ${availability} availability mapping`);
+    assert.ok(customerJs.includes('schema.org/' + availability) || customerHtml.includes('schema.org/' + availability), `missing ${availability} availability mapping`);
   }
-  assert.ok(customerHtml.includes('renderCatalogStructuredData();'), 'catalogue JSON-LD must refresh with the grid');
+  assert.ok(customerJs.includes('renderCatalogStructuredData();'), 'catalogue JSON-LD must refresh with the grid');
 });
 
 test('customer app keeps a local-only analytics and crash ledger', () => {
-  assert.ok(customerHtml.includes('function initClientDiagnostics()'));
-  assert.ok(customerHtml.includes("window.addEventListener('unhandledrejection'"));
-  assert.ok(customerHtml.includes("PerformanceObserver"));
-  assert.ok(customerHtml.includes('analyticsEndpoint'), 'opt-in endpoint must exist but stay blank by default');
+  assert.ok(customerJs.includes('function initClientDiagnostics()'));
+  assert.ok(customerJs.includes("window.addEventListener('unhandledrejection'"));
+  assert.ok(customerJs.includes("PerformanceObserver"));
+  assert.ok(customerCode.includes('analyticsEndpoint'), 'opt-in endpoint must exist but stay blank by default');
   const shop = loadShopConfig(configSource);
   assert.equal(shop.profile.analyticsEndpoint, '', 'no third-party analytics is called out of the box');
   assert.equal(shop.profile.analytics.enabled, true);
@@ -340,7 +350,7 @@ test('published catalogue ships pieces with real, on-disk media', async () => {
 });
 
 test('every publish path stamps an explicit sample marker on new catalogue records', () => {
-  for (const [label, source] of [['Customer desk', customerHtml], ['Admin desk', adminJs]]) {
+  for (const [label, source] of [['Customer desk', customerJs], ['Admin desk', adminJs]]) {
     assert.match(
       source,
       /sample: item\.sample === true/,
@@ -350,10 +360,10 @@ test('every publish path stamps an explicit sample marker on new catalogue recor
 });
 
 test('storefront accepts the published media shape without loosening URL safety', () => {
-  const start = customerHtml.indexOf('    function sanitizeCatalogMediaUrl(');
-  const end = customerHtml.indexOf('    function mediaExtFromFile(', start);
+  const start = customerJs.indexOf('function sanitizeCatalogMediaUrl(');
+  const end = customerJs.indexOf('function mediaExtFromFile(', start);
   assert.ok(start >= 0 && end > start);
-  const sanitize = vm.runInNewContext(`${customerHtml.slice(start, end)}\nsanitizeCatalogMediaUrl`, {});
+  const sanitize = vm.runInNewContext(`${customerJs.slice(start, end)}\nsanitizeCatalogMediaUrl`, {});
   for (const name of ['sj-temple-necklace.jpg', 'sj-gold-coin-5g.jpg']) {
     assert.equal(sanitize(`catalog/media/${name}`), `catalog/media/${name}`);
   }
@@ -413,11 +423,14 @@ test('sitemap and robots expose the new legal page and security contact', async 
 test('customer manifest shortcuts land on real, deep-linkable views', async () => {
   const manifest = await loadJson('manifest.webmanifest');
   assert.ok(Array.isArray(manifest.shortcuts) && manifest.shortcuts.length >= 4);
-  const html = await read('index.html');
+  // The view hash router is storefront code: app.js owns VIEW_HASHES, not the page markup.
+  const js = await read('app.js');
+  assert.ok(js.includes('VIEW_HASHES = {'), 'app.js must route view hashes');
   for (const shortcut of manifest.shortcuts) {
     const hash = shortcut.url.split('#')[1];
     assert.ok(hash, `${shortcut.name}: shortcut must deep link`);
-    assert.ok(html.includes(`VIEW_HASHES = {`) && html.includes(`#${hash}`), `${shortcut.name}: #${hash} is not routed`);
+    const routes = js.slice(js.indexOf('VIEW_HASHES = {'), js.indexOf('VIEW_HASHES = {') + 200);
+    assert.ok(routes.includes(`#${hash}`), `${shortcut.name}: #${hash} is not routed`);
     for (const icon of shortcut.icons) await stat(file(icon.src));
   }
   assert.deepEqual(manifest.display_override, ['standalone', 'minimal-ui']);
@@ -427,10 +440,14 @@ test('customer manifest shortcuts land on real, deep-linkable views', async () =
 test('service worker shell precaches the new pages and config', async () => {
   const sw = await read('sw.js');
   assert.match(sw, /const CACHE = 'sj-price-desk-v\d+';/);
-  for (const asset of ['./shop-config.js', './legal.html', './offline.html']) {
+  for (const asset of ['./legal.html', './offline.html', './styles.css', './app.js', './customer-theme.js']) {
     assert.ok(sw.includes(`'${asset}'`), `${asset} must be precached`);
     await stat(file(asset.replace('./', '')));
   }
+  // shop-config.js is precached through the exact-name shell asset list (it is network-first at runtime).
+  assert.ok(sw.includes("'shop-config.js', 'app.js', 'customer-theme.js', 'styles.css', 'legal.js', 'offline.js'"), 'shop-config.js must be a precached shell asset');
+  assert.ok(sw.includes("`./${name}`"), 'each shell asset is precached under its ./ path');
+  await stat(file('shop-config.js'));
   const adminSw = await read('admin/sw.js');
   assert.ok(adminSw.includes("'../shop-config.js'"), 'admin shell needs the shared profile offline');
 });
@@ -570,10 +587,12 @@ test('low stock quantity survives the publish payload and the CSV export', () =>
 test('version metadata stays in lockstep after this change', async () => {
   const pkg = await loadJson('package.json');
   const customer = await read('index.html');
+  const customerJsSource = await read('app.js');
   const admin = await read('admin/index.html');
   const adminJsSource = await read('admin/app.js');
-  assert.ok(customer.includes(`const APP_VERSION = 'v${pkg.version}'`));
-  assert.ok(customer.includes(`const ADMIN_APP_VERSION = 'v${pkg.version} Beta'`));
+  assert.ok(customerJsSource.includes(`const APP_VERSION = 'v${pkg.version}'`));
+  assert.ok(customerJsSource.includes(`const ADMIN_APP_VERSION = 'v${pkg.version} Beta'`));
+  assert.ok(!customer.includes('const APP_VERSION'), 'index.html must not carry its own copy of the version');
   assert.ok(adminJsSource.includes(`const ADMIN_APP_VERSION = 'v${pkg.version} Beta'`));
   assert.ok(admin.includes(`>v${pkg.version} Beta<`), 'every admin badge must show the bumped Beta version');
   const sw = await read('sw.js');
