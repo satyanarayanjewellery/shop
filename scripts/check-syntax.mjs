@@ -17,7 +17,7 @@ export function checkHtml(html, filename) {
     const start = match.index + match[0].indexOf('>') + 1;
     const lineOffset = html.slice(0, start).split('\n').length - 1;
     if (!closingTag) throw new SyntaxError(`${filename}:${lineOffset + 1}: missing </script>`);
-    if (/\ssrc\s*=/i.test(attributes)) continue; // admin/app.js is checked separately.
+    if (/\ssrc\s*=/i.test(attributes)) continue; // classic script files are checked below, one by one.
     if (/\bapplication\/(?:ld\+)?json\b/i.test(attributes)) {
       parseJson(source, `${filename}:${lineOffset + 1} (JSON script)`);
     } else {
@@ -29,7 +29,7 @@ export function checkHtml(html, filename) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   for (const file of ['index.html', 'admin/index.html', 'legal.html', 'offline.html', '404.html']) checkHtml(read(file), file);
-  for (const file of ['shop-config.js', 'sw.js', 'admin/app.js', 'admin/sw.js']) new Script(read(file), { filename: file });
+  for (const file of ['shop-config.js', 'app.js', 'customer-theme.js', 'legal.js', 'offline.js', 'sw.js', 'admin/app.js', 'admin/boot.js', 'admin/sw.js']) new Script(read(file), { filename: file });
   for (const file of ['manifest.webmanifest', 'admin/manifest.webmanifest', 'catalog/products.json', 'catalog/statutory-rates.json', 'data/chart-history-2000.json', 'data/chart-history-hourly.json']) {
     parseJson(read(file), file);
   }

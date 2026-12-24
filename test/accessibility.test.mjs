@@ -12,6 +12,11 @@ import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const read = (rel) => readFile(new URL(rel, root), 'utf8');
+// The storefront ships as three files: markup in index.html, colour rules in styles.css, code in
+// app.js. The Admin Studio and its two dialogs are added by app.js on first reveal, so their
+// markup is read from there (customerAdminSuiteMarkup) rather than from the page.
+const { customerAdminSuiteMarkup } = await import('../scripts/lib/app-source.mjs');
+const suiteMarkup = customerAdminSuiteMarkup();
 
 // ---------- colour helpers ----------
 
@@ -36,7 +41,7 @@ const SURFACES = ['#070506', '#130B0E', '#24151A'];
 // ---------- customer desk ----------
 
 test('customer muted text tokens clear WCAG AA (4.5:1) on every surface they sit on', async () => {
-  const html = await read('index.html');
+  const html = await read('styles.css');
   const tokens = {
     'slate-500 utility': /\.text-slate-500\{color:(#[0-9A-Fa-f]{6})\}/,
     'slate-600 utility': /\.text-slate-600\{color:(#[0-9A-Fa-f]{6})\}/,
@@ -57,7 +62,7 @@ test('customer muted text tokens clear WCAG AA (4.5:1) on every surface they sit
 });
 
 test('both rooms keep their small text above WCAG AA after the luxury rework', async () => {
-  const html = await read('index.html');
+  const html = await read('styles.css');
 
   // Light (cream) room sits on white cards and the cream page; dark room sits on near-black plates.
   const LIGHT_SURFACES = ['#FFFFFF', '#F7F6F2'];
@@ -98,7 +103,7 @@ test('both rooms keep their small text above WCAG AA after the luxury rework', a
 });
 
 test('dark-room active segments keep their solid gold fill and inked label', async () => {
-  const html = await read('index.html');
+  const html = await read('styles.css');
   // The dark theme floods every element whose class list *contains* bg-amber- with a 15% gold
   // wash. That rule carries an extra type selector from :not(body), so it outranked the
   // `[class~="bg-amber-500"]` fill and turned every active segment (Area, All-Time, Growth %,
@@ -122,7 +127,7 @@ test('dark-room active segments keep their solid gold fill and inked label', asy
 });
 
 test('showroom strip keeps AA contrast and honours [hidden] in both rooms', async () => {
-  const html = await read('index.html');
+  const html = await read('styles.css');
   // Each surface the strip paints on: the light cream card and the dark card plate.
   const LIGHT = '#FFFFFF';
   const DARK = '#130B0E';
@@ -183,10 +188,16 @@ test('skip link targets the main landmark, which is focusable', async () => {
 });
 
 test('every dialog is announced as a modal dialog with a label', async () => {
-  for (const rel of ['index.html', 'admin/index.html']) {
-    const html = await read(rel);
+  // The customer app's dialogs span two sources: the page (lightbox, token sign-in) and the Admin
+  // Studio that app.js adds on reveal (item editor, QR tag).
+  const sources = [
+    ['index.html', await read('index.html')],
+    ['Admin Studio in app.js', suiteMarkup],
+    ['admin/index.html', await read('admin/index.html')]
+  ];
+  for (const [rel, html] of sources) {
     const dialogs = [...html.matchAll(/<div id="([^"]+)"[^>]*role="dialog"[^>]*>/g)];
-    assert.ok(dialogs.length >= 3, `${rel} should ship its dialogs`);
+    assert.ok(dialogs.length >= 2, `${rel} should ship its dialogs`);
     for (const [tag, id] of dialogs) {
       assert.match(tag, /aria-modal="true"/, `${id} must be aria-modal`);
       assert.match(tag, /aria-labelledby="[^"]+"/, `${id} must reference a label`);
@@ -196,8 +207,9 @@ test('every dialog is announced as a modal dialog with a label', async () => {
 
 test('toasts are announced through a live region', async () => {
   const customer = await read('index.html');
+  const customerJs = await read('app.js');
   assert.ok(/id="toast-container"[^>]*aria-live="polite"/.test(customer), 'customer toast container must be a live region');
-  assert.ok(/toast\.setAttribute\('role', 'status'\)/.test(customer), 'each customer toast must be a status message');
+  assert.ok(/toast\.setAttribute\('role', 'status'\)/.test(customerJs), 'each customer toast must be a status message');
   const admin = await read('admin/index.html');
   assert.ok(/id="toast-stack"[^>]*aria-live="polite"/.test(admin), 'admin toast stack must be a live region');
 });
@@ -219,7 +231,9 @@ test('tool tabs control real panels and keep exactly one in the tab order', asyn
 });
 
 test('admin suite tabs in the customer app control real panels', async () => {
-  const html = await read('index.html');
+  // The suite's markup lives in app.js and is added to the page when Admin Mode is revealed.
+  const html = suiteMarkup;
+  assert.ok(!(await read('index.html')).includes('id="admin-tab-upload"'), 'the studio must not ship in the page markup');
   for (const key of ['upload', 'bill', 'orders']) {
     const tab = html.match(new RegExp(`<button[^>]*data-admin-tab="${key}"[^>]*>`));
     assert.ok(tab, `${key} tab must exist`);
@@ -246,7 +260,7 @@ test('admin settings tabs control real panels', async () => {
 });
 
 test('switchToolTab keeps panel aria state and roving tabindex in sync', async () => {
-  const html = await read('index.html');
+  const html = await read('app.js');
   const start = html.indexOf('function switchToolTab(');
   const end = html.indexOf('function setOldGoldHallmark(', start);
   assert.ok(start >= 0 && end > start);
@@ -312,7 +326,7 @@ function makeDialogDom() {
 }
 
 async function loadDialogEngine() {
-  const html = await read('index.html');
+  const html = await read('app.js');
   const start = html.indexOf('const FOCUSABLE_SELECTOR');
   const end = html.indexOf('function setInlineError(');
   assert.ok(start >= 0 && end > start, 'dialog engine must be locatable');
@@ -379,7 +393,8 @@ test('Tab wraps inside the dialog and can never reach the page behind it', async
 });
 
 test('Escape and Tab handlers exist in both apps and unwind one dialog at a time', async () => {
-  for (const rel of ['index.html', 'admin/app.js']) {
+  // The customer app's keyboard handlers ship in app.js, the admin desk's in admin/app.js.
+  for (const rel of ['app.js', 'admin/app.js']) {
     const src = await read(rel);
     assert.ok(src.includes("if (e.key === 'Escape')"), `${rel} must handle Escape`);
     assert.ok(src.includes("if (e.key === 'Tab') trapDialogFocus(e)"), `${rel} must trap Tab inside dialogs`);

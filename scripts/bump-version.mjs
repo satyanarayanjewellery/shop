@@ -64,12 +64,27 @@ function readVersionsAt(rootDir, ref) {
 }
 
 /**
+ * The version constants live in app.js (the storefront's code) and admin/app.js; the visible
+ * badges live in the two pages' markup, plus the Admin Studio that app.js adds on first reveal.
+ * A repo that still keeps the constants inline in index.html is read too, so older fixtures
+ * and pre-split branches keep verifying.
+ */
+function hasFile(rootDir, rel) {
+  return fs.existsSync(path.join(rootDir, rel));
+}
+
+function versionSpanCount(source, attribute) {
+  return [...source.matchAll(new RegExp(`<span\\b[^>]*\\b${attribute}\\b[^>]*>([^<]*)<\\/span>`, 'g'))].map((m) => m[1]);
+}
+
+/**
  * Verifies that package.json, Customer app (vX.Y.Z), and Admin apps (vX.Y.Z Beta)
  * all share the exact same version in lockstep.
  */
 export function verifyRepoVersions(rootDir = DEFAULT_ROOT) {
   const pkgPath = path.join(rootDir, 'package.json');
   const customerHtmlPath = path.join(rootDir, 'index.html');
+  const customerJsPath = path.join(rootDir, 'app.js');
   const adminHtmlPath = path.join(rootDir, 'admin', 'index.html');
   const adminJsPath = path.join(rootDir, 'admin', 'app.js');
   const customerSwPath = path.join(rootDir, 'sw.js');
@@ -85,16 +100,20 @@ export function verifyRepoVersions(rootDir = DEFAULT_ROOT) {
   const betaLabel = `v${version} Beta`;
 
   const customerHtml = fs.readFileSync(customerHtmlPath, 'utf8');
+  // Storefront code: app.js once it ships as a file, else the inline script in index.html.
+  const customerJsIsFile = hasFile(rootDir, 'app.js');
+  const customerJs = customerJsIsFile ? fs.readFileSync(customerJsPath, 'utf8') : customerHtml;
+  const customerJsLabel = customerJsIsFile ? 'app.js' : 'index.html';
   const adminHtml = fs.readFileSync(adminHtmlPath, 'utf8');
   const adminJs = fs.readFileSync(adminJsPath, 'utf8');
   const customerSw = fs.readFileSync(customerSwPath, 'utf8');
   const adminSw = fs.readFileSync(adminSwPath, 'utf8');
 
-  if (!customerHtml.includes(`const APP_VERSION = '${normalLabel}';`)) {
-    throw new Error(`index.html APP_VERSION does not match expected '${normalLabel}'`);
+  if (!customerJs.includes(`const APP_VERSION = '${normalLabel}';`)) {
+    throw new Error(`${customerJsLabel} APP_VERSION does not match expected '${normalLabel}'`);
   }
-  if (!customerHtml.includes(`const ADMIN_APP_VERSION = '${betaLabel}';`)) {
-    throw new Error(`index.html ADMIN_APP_VERSION does not match expected '${betaLabel}'`);
+  if (!customerJs.includes(`const ADMIN_APP_VERSION = '${betaLabel}';`)) {
+    throw new Error(`${customerJsLabel} ADMIN_APP_VERSION does not match expected '${betaLabel}'`);
   }
   if (!adminJs.includes(`const ADMIN_APP_VERSION = '${betaLabel}';`)) {
     throw new Error(`admin/app.js ADMIN_APP_VERSION does not match expected '${betaLabel}'`);
@@ -110,13 +129,21 @@ export function verifyRepoVersions(rootDir = DEFAULT_ROOT) {
     }
   }
 
-  const inlineAdminSpans = [...customerHtml.matchAll(/<span\b[^>]*\bdata-admin-version\b[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
+  // Admin-version badges on the customer side: those in the page, plus the Admin Studio's own
+  // badges, which app.js adds to the page only when the owner reveals Admin Mode. When the
+  // storefront code is inline (pre-split fixture) every badge is in the page itself.
+  const pageAdminSpans = versionSpanCount(customerHtml, 'data-admin-version');
+  const suiteAdminSpans = customerJsIsFile ? versionSpanCount(customerJs, 'data-admin-version') : [];
+  const inlineAdminSpans = [...pageAdminSpans, ...suiteAdminSpans];
   if (inlineAdminSpans.length < 5) {
-    throw new Error(`Expected at least 5 [data-admin-version] badges in index.html, found ${inlineAdminSpans.length}`);
+    throw new Error(
+      `Expected at least 5 [data-admin-version] badges on the customer side ` +
+        `(index.html + the Admin Studio in ${customerJsLabel}), found ${inlineAdminSpans.length}`
+    );
   }
   for (const val of inlineAdminSpans) {
     if (val !== betaLabel) {
-      throw new Error(`index.html [data-admin-version] badge has "${val}", expected "${betaLabel}"`);
+      throw new Error(`[data-admin-version] badge on the customer side has "${val}", expected "${betaLabel}"`);
     }
   }
 
@@ -163,15 +190,27 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
   pkg.version = cleanVersion;
   fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
 
-  // 2. index.html (Customer normal version + Inline Admin Beta version)
+  // 2. index.html (version badges) and the storefront code (version constants). The Admin Studio's
+  //    own Beta badge lives in app.js, so every [data-admin-version] badge there moves too.
   const customerHtmlPath = path.join(rootDir, 'index.html');
   let customerHtml = fs.readFileSync(customerHtmlPath, 'utf8');
   customerHtml = customerHtml
-    .replace(/const APP_VERSION = 'v[^']+';/, `const APP_VERSION = '${normalLabel}';`)
-    .replace(/const ADMIN_APP_VERSION = 'v[^']+ Beta';/, `const ADMIN_APP_VERSION = '${betaLabel}';`)
     .replace(/(<span\b[^>]*\bdata-customer-version\b[^>]*>)[^<]*(<\/span>)/g, `$1${normalLabel}$2`)
     .replace(/(<span\b[^>]*\bdata-admin-version\b[^>]*>)[^<]*(<\/span>)/g, `$1${betaLabel}$2`);
-  fs.writeFileSync(customerHtmlPath, customerHtml, 'utf8');
+  if (hasFile(rootDir, 'app.js')) {
+    fs.writeFileSync(customerHtmlPath, customerHtml, 'utf8');
+    const customerJsPath = path.join(rootDir, 'app.js');
+    const customerJs = fs.readFileSync(customerJsPath, 'utf8')
+      .replace(/const APP_VERSION = 'v[^']+';/, `const APP_VERSION = '${normalLabel}';`)
+      .replace(/const ADMIN_APP_VERSION = 'v[^']+ Beta';/, `const ADMIN_APP_VERSION = '${betaLabel}';`)
+      .replace(/(<span\b[^>]*\bdata-admin-version\b[^>]*>)[^<]*(<\/span>)/g, `$1${betaLabel}$2`);
+    fs.writeFileSync(customerJsPath, customerJs, 'utf8');
+  } else {
+    customerHtml = customerHtml
+      .replace(/const APP_VERSION = 'v[^']+';/, `const APP_VERSION = '${normalLabel}';`)
+      .replace(/const ADMIN_APP_VERSION = 'v[^']+ Beta';/, `const ADMIN_APP_VERSION = '${betaLabel}';`);
+    fs.writeFileSync(customerHtmlPath, customerHtml, 'utf8');
+  }
 
   // 3. admin/index.html (Standalone Admin Beta version)
   const adminHtmlPath = path.join(rootDir, 'admin', 'index.html');

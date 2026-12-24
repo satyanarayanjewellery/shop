@@ -1,13 +1,18 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v134';
+const CACHE = 'sj-price-desk-v135';
 const SHELL = [
   './index.html',
-  './shop-config.js',
+  './styles.css',
+  './app.js',
+  './customer-theme.js',
   './legal.html',
+  './legal.js',
   './offline.html',
+  './offline.js',
   './manifest.webmanifest',
+  './icons/favicon-32.png',
   './data/chart-history-2000.json',
   'fonts/cormorant-garamond-latin-600-normal.woff2',
   'fonts/cormorant-garamond-latin-ext-600-normal.woff2',
@@ -22,6 +27,20 @@ const SHELL = [
 
 function isCacheable(res) {
   return Boolean(res && res.ok && res.type === 'basic');
+}
+
+// The app's own classic scripts and stylesheet — exact names, nothing else.
+const SHELL_ASSET_NAMES = new Set(['shop-config.js', 'app.js', 'customer-theme.js', 'styles.css', 'legal.js', 'offline.js']);
+
+// Which precache entry a same-origin request is for, or null. The path is compared with the
+// worker's own scope, so a look-alike such as /shop/evil/app.js is never treated as the shell.
+function shellAssetKey(pathname) {
+  const base = self.location.href || self.location.origin;
+  const scopePath = new URL('./', base).pathname;
+  const path = new URL(pathname, base).pathname;
+  if (!path.startsWith(scopePath)) return null;
+  const name = path.slice(scopePath.length);
+  return SHELL_ASSET_NAMES.has(name) ? `./${name}` : null;
 }
 
 // Only a canonical, non-redirected HTML shell may replace the offline entry point.
@@ -120,20 +139,23 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Keep shop-config.js network-first so updated contact details, timings and holiday closures
-  // reach visitors immediately while preserving precached offline fallback.
-  if (url.pathname.endsWith('/shop-config.js') || url.pathname === '/shop-config.js') {
+  // The app's own code, styles and shop profile: network-first with cache: 'no-cache', so app.js,
+  // styles.css and shop-config.js always stay in sync with the network-first HTML shell above,
+  // falling back to the precached copy offline. Matched by exact path, and each response is stored
+  // under the same SHELL entry it was precached with, so nothing but a real app file can replace it.
+  const shellAsset = shellAssetKey(url.pathname);
+  if (shellAsset) {
     event.respondWith(
       fetch(req, { cache: 'no-cache' })
         .then(res => {
           if (!isCacheable(res)) {
-            return caches.match('./shop-config.js').then(cached => cached || res);
+            return caches.match(shellAsset).then(cached => cached || res);
           }
           const copy = res.clone();
-          caches.open(CACHE).then(cache => cache.put('./shop-config.js', copy)).catch(() => {});
+          caches.open(CACHE).then(cache => cache.put(shellAsset, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match('./shop-config.js').then(cached => cached || new Response('Offline', { status: 503 })))
+        .catch(() => caches.match(shellAsset).then(cached => cached || new Response('Offline', { status: 503 })))
     );
     return;
   }

@@ -8,6 +8,9 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const read = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
+// The storefront's markup is index.html; its code ships in app.js.
+const page = await read('index.html');
+const appJs = await read('app.js');
 
 function extractFn(src, name) {
   const start = src.indexOf(`function ${name}(`);
@@ -25,16 +28,15 @@ function extractFn(src, name) {
 }
 
 test('tola/bhori is one shared constant in both PWAs and converts exactly', async () => {
-  const customer = await read('index.html');
   const adminJs = await read('admin/app.js');
   const adminHtml = await read('admin/index.html');
-  for (const [label, src] of [['customer', customer], ['admin', adminJs]]) {
+  for (const [label, src] of [['customer', appJs], ['admin', adminJs]]) {
     assert.match(src, /const TOLA_TO_GRAMS = 11\.6638038;/, `${label} must define the exact tola constant`);
   }
   // Behavioural: run each app's own unitToGrams with its own constant.
   const custCtx = vm.createContext({});
   vm.runInContext(
-    `const TOLA_TO_GRAMS = 11.6638038; const TROY_OZ_TO_GRAMS = 31.1034768;\n${extractFn(customer, 'unitToGrams')}\nthis.f = unitToGrams;`,
+    `const TOLA_TO_GRAMS = 11.6638038; const TROY_OZ_TO_GRAMS = 31.1034768;\n${extractFn(appJs, 'unitToGrams')}\nthis.f = unitToGrams;`,
     custCtx,
   );
   assert.equal(custCtx.f('tola'), 11.6638038);
@@ -53,69 +55,65 @@ test('tola/bhori is one shared constant in both PWAs and converts exactly', asyn
 
   // Every customer weight select offers tola, and so does the admin calculator.
   for (const id of ['calc-unit', 'og-unit', 'os-unit']) {
-    const segStart = customer.indexOf(`id="${id}"`);
+    const segStart = page.indexOf(`id="${id}"`);
     assert.ok(segStart >= 0, `${id} select must exist`);
-    assert.ok(customer.slice(segStart, segStart + 700).includes('<option value="tola">'), `${id} must offer the tola unit`);
+    assert.ok(page.slice(segStart, segStart + 700).includes('<option value="tola">'), `${id} must offer the tola unit`);
   }
   const adminSeg = adminHtml.indexOf('id="calc-unit"');
   assert.ok(adminHtml.slice(adminSeg, adminSeg + 700).includes('<option value="tola">'), 'admin calculator must offer the tola unit');
   // Mintu understands "2 tola" in free text.
-  assert.match(customer, /ounce\|tola\|bhori/, 'Mintu weight regex must accept tola/bhori');
+  assert.match(appJs, /ounce\|tola\|bhori/, 'Mintu weight regex must accept tola/bhori');
 });
 
 test('calculator popular-weight presets fill weight and unit', async () => {
-  const customer = await read('index.html');
   for (const [weight, unit] of [['5', 'g'], ['10', 'g'], ['20', 'g'], ['8', 'g'], ['1', 'tola']]) {
     assert.ok(
-      customer.includes(`data-calc-preset-weight="${weight}" data-calc-preset-unit="${unit}"`),
+      page.includes(`data-calc-preset-weight="${weight}" data-calc-preset-unit="${unit}"`),
       `preset chip ${weight}${unit} must exist`,
     );
   }
-  assert.match(customer, /data-calc-preset-weight/, 'presets must be wired up');
-  assert.ok(customer.includes('initVisitBooking();'), 'tools init must wire the visit booking');
+  assert.match(appJs, /data-calc-preset-weight/, 'presets must be wired up');
+  assert.ok(appJs.includes('initVisitBooking();'), 'tools init must wire the visit booking');
 });
 
 test('shareable rate-card image reuses the honest saved-rates stamp', async () => {
-  const customer = await read('index.html');
-  assert.ok(customer.includes('id="btn-share-rate-card"'), 'rate image button must exist in the share panel');
-  const fn = extractFn(customer, 'shareRatesImage');
+  assert.ok(page.includes('id="btn-share-rate-card"'), 'rate image button must exist in the share panel');
+  const fn = extractFn(appJs, 'shareRatesImage');
   assert.match(fn, /createElement\('canvas'\)/, 'image must be drawn on canvas');
   assert.match(fn, /toBlob/, 'image must export via toBlob');
   assert.match(fn, /canShare\(\{ files: \[file\] \}\)/, 'native file share must be preferred when available');
   assert.match(fn, /\(saved rates\)/, 'a restored snapshot must be stamped "(saved rates)", never "now"');
   assert.match(fn, /gold916Gram \* TOLA_TO_GRAMS/, 'the card must show the per-tola gold price');
   assert.match(fn, /SHOP_GSTIN/, 'the card must carry the shop GSTIN');
-  assert.ok(customer.includes("getElementById('btn-share-rate-card')?.addEventListener('click', shareRatesImage);"),
+  assert.ok(appJs.includes("getElementById('btn-share-rate-card')?.addEventListener('click', shareRatesImage);"),
     'the button must be wired in initToolsExtras');
 });
 
 test('visit booking validates against published hours and holidays, then uses WhatsApp', async () => {
-  const customer = await read('index.html');
-  assert.ok(customer.includes('data-tool-tab="visit"'), 'visit tab must exist');
-  assert.ok(customer.includes('id="panel-visit"'), 'visit panel must exist');
-  assert.ok(customer.includes('id="btn-book-visit"'), 'confirm button must exist');
-  assert.ok(customer.includes('id="showroom-strip-book"'), 'showroom strip must offer booking');
-  assert.match(customer, /tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/,
+  assert.ok(page.includes('data-tool-tab="visit"'), 'visit tab must exist');
+  assert.ok(page.includes('id="panel-visit"'), 'visit panel must exist');
+  assert.ok(page.includes('id="btn-book-visit"'), 'confirm button must exist');
+  assert.ok(page.includes('id="showroom-strip-book"'), 'showroom strip must offer booking');
+  assert.match(appJs, /tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/,
     'switchToolTab must know the visit tab');
-  const fn = extractFn(customer, 'bookVisit');
+  const fn = extractFn(appJs, 'bookVisit');
   assert.match(fn, /holidayClosures|visitDayState/, 'booking must respect holiday closures');
   assert.match(fn, /whatsappHref/, 'booking must prefill the published WhatsApp number');
   assert.match(fn, /showToast/, 'invalid choices must be explained with a toast');
-  const hint = extractFn(customer, 'refreshVisitHint');
+  const hint = extractFn(appJs, 'refreshVisitHint');
   assert.match(hint, /hoursFor/, 'the hint must read the published IST hours');
 });
 
 test('price alerts: pure crossed logic, storage validation and board wiring', async () => {
-  const customer = await read('index.html');
   for (const id of ['price-alert-panel', 'price-alert-status', 'price-alert-list',
     'alert-metal-select', 'alert-condition-select', 'alert-target-input',
     'btn-save-price-alert', 'btn-price-alert-notify']) {
-    assert.ok(customer.includes(`id="${id}"`), `alert markup #${id} must exist`);
+    assert.ok(page.includes(`id="${id}"`), `alert markup #${id} must exist`);
   }
-  assert.match(customer, /renderPriceCards\(flashDirs, animateReveal\);\n      checkPriceAlerts\(\);/,
+  assert.match(appJs, /renderPriceCards\(flashDirs, animateReveal\);\n  checkPriceAlerts\(\);/,
     'every board paint must evaluate alerts');
-  assert.ok(customer.includes('initPriceAlerts();'), 'boot must wire the alert form');
-  assert.ok(customer.includes('while the desk is open'), 'the card must honestly say alerts need the open desk');
+  assert.ok(appJs.includes('initPriceAlerts();'), 'boot must wire the alert form');
+  assert.ok(page.includes('while the desk is open'), 'the card must honestly say alerts need the open desk');
 
   const store = {};
   const fakeStorage = {
@@ -123,17 +121,17 @@ test('price alerts: pure crossed logic, storage validation and board wiring', as
     setItem: (k, v) => { store[k] = String(v); }
   };
   const ctx = vm.createContext({ localStorage: fakeStorage });
-  const keyLine = customer.match(/const PRICE_ALERTS_KEY = '[^']+';/)[0];
-  const metalsBlock = customer.slice(
-    customer.indexOf('const PRICE_ALERT_METALS = {'),
-    customer.indexOf('\n    };', customer.indexOf('const PRICE_ALERT_METALS = {')) + '\n    };'.length,
+  const keyLine = appJs.match(/const PRICE_ALERTS_KEY = '[^']+';/)[0];
+  const metalsBlock = appJs.slice(
+    appJs.indexOf('const PRICE_ALERT_METALS = {'),
+    appJs.indexOf('\n};', appJs.indexOf('const PRICE_ALERT_METALS = {')) + '\n};'.length,
   );
   vm.runInContext([
     keyLine, metalsBlock,
-    extractFn(customer, 'loadPriceAlerts'),
-    extractFn(customer, 'savePriceAlerts'),
-    extractFn(customer, 'priceAlertCurrent'),
-    extractFn(customer, 'priceAlertCrossed'),
+    extractFn(appJs, 'loadPriceAlerts'),
+    extractFn(appJs, 'savePriceAlerts'),
+    extractFn(appJs, 'priceAlertCurrent'),
+    extractFn(appJs, 'priceAlertCrossed'),
     'this.loadPriceAlerts = loadPriceAlerts; this.savePriceAlerts = savePriceAlerts;',
     'this.priceAlertCurrent = priceAlertCurrent; this.priceAlertCrossed = priceAlertCrossed;',
   ].join('\n'), ctx);
@@ -175,7 +173,7 @@ test('price alerts: pure crossed logic, storage validation and board wiring', as
 });
 
 async function alertHarness({ permission = 'granted', registration } = {}) {
-  const customer = await read('index.html');
+  const customer = await read('app.js');
   const store = {};
   const toasts = [];
   const shown = [];

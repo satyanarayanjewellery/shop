@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+// The customer cadence code ships in app.js; the admin desk in admin/app.js.
+const html = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 const admin = readFileSync(new URL('../admin/app.js', import.meta.url), 'utf8');
 
 test('news polling runs only on the visible news tab and backs off after failures', () => {
-  const start = html.indexOf('    function scheduleNewsRefresh() {');
-  const end = html.indexOf('    function guaranteeSilverAndRupeeCoverage', start);
+  const start = html.indexOf('function scheduleNewsRefresh() {');
+  const end = html.indexOf('function guaranteeSilverAndRupeeCoverage', start);
   assert.ok(start >= 0 && end > start);
   const timers = new Map();
   let nextId = 0;
@@ -61,8 +62,8 @@ test('both desks use one-millisecond target for metal and FX cadence and admin p
 });
 
 test('connected metal sync does not wait for slow FX, but initial sync does', async () => {
-  const start = html.indexOf('    async function settleMarketSync(');
-  const end = html.indexOf('    async function syncLiveAPIs(', start);
+  const start = html.indexOf('async function settleMarketSync(');
+  const end = html.indexOf('async function syncLiveAPIs(', start);
   assert.ok(start >= 0 && end > start);
   const context = vm.createContext({});
   vm.runInContext(`${html.slice(start, end)}; globalThis.settle = settleMarketSync;`, context);
@@ -107,8 +108,8 @@ test('news refresh cadence matches documented backoff: 15 min normal, 2/4/8/15 m
   assert.equal(NEWS_CACHE_TTL_MS, 15 * 60 * 1000, 'NEWS_CACHE_TTL_MS should be 15 minutes');
   assert.equal(NEWS_RETRY_BASE_MS, 60 * 1000, 'NEWS_RETRY_BASE_MS should be 60 seconds');
 
-  const start = html.indexOf('    function scheduleNewsRefresh() {');
-  const end = html.indexOf('    function guaranteeSilverAndRupeeCoverage', start);
+  const start = html.indexOf('function scheduleNewsRefresh() {');
+  const end = html.indexOf('function guaranteeSilverAndRupeeCoverage', start);
   assert.ok(start >= 0 && end > start);
 
   const timers = new Map();

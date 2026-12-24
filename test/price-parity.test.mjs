@@ -11,7 +11,9 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const ROOT = new URL('..', import.meta.url);
-const customerHtml = fs.readFileSync(new URL('index.html', ROOT), 'utf8');
+// The Customer Desk's code ships in app.js; index.html keeps its markup and the Admin Studio is
+// added by app.js on first reveal, so the studio's own lines (priceBasis, order book) are in it too.
+const customerHtml = fs.readFileSync(new URL('app.js', ROOT), 'utf8');
 const adminJs = fs.readFileSync(new URL('admin/app.js', ROOT), 'utf8');
 const adminHtml = fs.readFileSync(new URL('admin/index.html', ROOT), 'utf8');
 
@@ -38,10 +40,10 @@ function sliceBetween(source, startNeedle, endNeedle) {
 
 function loadCustomerPricing() {
   const code = [
-    sliceBetween(customerHtml, '    const CITIES = {', '    const STATUTORY_RATES_PATH'),
-    sliceBetween(customerHtml, '    const TROY_OZ_TO_GRAMS =', '    const GOLD_RETAIL_PREMIUM'),
-    sliceBetween(customerHtml, '    const GOLD_RETAIL_PREMIUM =', '    const FX_REFRESH_MS'),
-    sliceBetween(customerHtml, '    function computeCityPrices(', '    function formatIndianInt('),
+    sliceBetween(customerHtml, 'const CITIES = {', 'const STATUTORY_RATES_PATH'),
+    sliceBetween(customerHtml, 'const TROY_OZ_TO_GRAMS =', 'const GOLD_RETAIL_PREMIUM'),
+    sliceBetween(customerHtml, 'const GOLD_RETAIL_PREMIUM =', 'const FX_REFRESH_MS'),
+    sliceBetween(customerHtml, 'function computeCityPrices(', 'function formatIndianInt('),
     'computeCityPrices'
   ].join('\n');
   return vm.runInNewContext(code, {});
@@ -284,10 +286,10 @@ test('Price Parity 11: Customer and Admin computeCityPrices stay identical acros
 
   const loadCustomerWithStatutory = (statutory) => {
     const code = [
-      sliceBetween(customerHtml, '    const CITIES = {', '    const STATUTORY_RATES_PATH'),
-      sliceBetween(customerHtml, '    const TROY_OZ_TO_GRAMS =', '    const GOLD_RETAIL_PREMIUM'),
-      sliceBetween(customerHtml, '    const GOLD_RETAIL_PREMIUM =', '    const FX_REFRESH_MS'),
-      sliceBetween(customerHtml, '    function computeCityPrices(', '    function formatIndianInt('),
+      sliceBetween(customerHtml, 'const CITIES = {', 'const STATUTORY_RATES_PATH'),
+      sliceBetween(customerHtml, 'const TROY_OZ_TO_GRAMS =', 'const GOLD_RETAIL_PREMIUM'),
+      sliceBetween(customerHtml, 'const GOLD_RETAIL_PREMIUM =', 'const FX_REFRESH_MS'),
+      sliceBetween(customerHtml, 'function computeCityPrices(', 'function formatIndianInt('),
       'computeCityPrices'
     ].join('\n');
     return vm.runInNewContext(code, { state: { statutory } });
@@ -339,8 +341,8 @@ test('Price Parity 12: crypto perpetual ticks never overwrite spot prices', () =
   assert.equal(api.state.live.spotGold, 3650);
   assert.equal(api.state.live.spotSilver, 43.23);
   assert.equal(api.state.live.lastLiveTs, 123);
-  const start = customerHtml.indexOf('    function applyWsTick(');
-  const end = customerHtml.indexOf('    function clearWsTimers()', start);
+  const start = customerHtml.indexOf('function applyWsTick(');
+  const end = customerHtml.indexOf('function clearWsTimers()', start);
   assert.ok(start >= 0 && end > start);
   const state = { live: { spotGold: 3650, spotSilver: 43.23, lastLiveTs: 123 }, ws: { basisGold: -10, basisSilver: -0.47 } };
   const customer = { state };

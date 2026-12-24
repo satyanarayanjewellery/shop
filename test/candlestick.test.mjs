@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+// Chart controls are markup in index.html; the candle code itself ships in app.js.
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const start = html.indexOf('    const CANDLE_LIB_SRC = ');
-const end = html.indexOf('    function renderChart() {', start);
+const appJs = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const start = appJs.indexOf('const CANDLE_LIB_SRC = ');
+const end = appJs.indexOf('function renderChart() {', start);
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -52,7 +54,7 @@ function desk(respond, bundled, bundledHourly) {
       return { json: respond(url) };
     }
   });
-  vm.runInContext(`${html.slice(start, end)}
+  vm.runInContext(`${appJs.slice(start, end)}
     var renderChart = renderCandleChart;
     Object.assign(globalThis, { parseCandles, mergeCandles, candleState, CANDLE_PROVIDERS, CANDLE_BARS });`, context);
   return { context, urls, calls, clock, text: (id) => nodes.get(id).textContent };
@@ -99,9 +101,9 @@ test('the chart offers 1m, 3m, 5m, 10m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d, 1w an
   assert.deepEqual(buttons, ['1m', '3m', '5m', '10m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d', '1w', '1M']);
   assert.deepEqual(Object.keys(desk(() => ({})).context.CANDLE_BARS), buttons);
   assert.deepEqual([...html.matchAll(/data-candle-metal="([^"]+)"/g)].map((m) => m[1]), ['gold', 'silver']);
-  assert.match(html, /const CANDLE_HISTORY_TARGET = 60000;/, 'first load must page up to ~60,000 candles (whole exchange retention)');
-  assert.match(html, /const CANDLE_HISTORY_PAGES = 400;/, 'page cap must allow a full 60,000-candle OKX history (300/page)');
-  assert.match(html, /const CANDLE_PAGE_WAVE = 8;/, 'older pages must be fetched in parallel waves');
+  assert.match(appJs, /const CANDLE_HISTORY_TARGET = 60000;/, 'first load must page up to ~60,000 candles (whole exchange retention)');
+  assert.match(appJs, /const CANDLE_HISTORY_PAGES = 400;/, 'page cap must allow a full 60,000-candle OKX history (300/page)');
+  assert.match(appJs, /const CANDLE_PAGE_WAVE = 8;/, 'older pages must be fetched in parallel waves');
 });
 
 test('candles are sorted oldest first and impossible rows are dropped', () => {
@@ -279,7 +281,7 @@ test('the bundled dataset really covers 2000 onwards for both metals and is prec
   const data = JSON.parse(readFileSync(new URL('../data/chart-history-2000.json', import.meta.url), 'utf8'));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /'\.\/data\/chart-history-2000\.json'/, 'the dataset must be in the service-worker shell');
-  assert.match(html, /const CANDLE_HISTORY_FILE = 'data\/chart-history-2000\.json';/);
+  assert.match(appJs, /const CANDLE_HISTORY_FILE = 'data\/chart-history-2000\.json';/);
   for (const metal of ['gold', 'silver']) {
     const rows = data[metal].rows;
     assert.ok(rows.length > 6000, `${metal}: bundled history must hold 6,000+ daily candles since 2000`);
@@ -337,7 +339,7 @@ test('the bundled hourly dataset extends gold hourly bars back to 2004 and is pr
   const data = JSON.parse(readFileSync(new URL('../data/chart-history-hourly.json', import.meta.url), 'utf8'));
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /'\.\/data\/chart-history-hourly\.json'/, 'the hourly dataset must be in the service-worker shell');
-  assert.match(html, /const CANDLE_HOURLY_FILE = 'data\/chart-history-hourly\.json';/);
+  assert.match(appJs, /const CANDLE_HOURLY_FILE = 'data\/chart-history-hourly\.json';/);
   const rows = data.gold.rows;
   assert.ok(rows.length > 100000, 'bundled hourly gold must hold 100,000+ candles');
   assert.ok(rows[0][0] * 3600000 < Date.UTC(2005, 0, 1), 'bundled hourly gold must start in 2004');
@@ -354,7 +356,7 @@ test('candlestick sources are allowed by the CSP, integrity-checked, and never p
     const { origin } = new URL(provider.url('XAU', context.CANDLE_BARS['1d'], 300));
     assert.ok(allowed.has(origin), `${provider.name} (${origin}) must be in connect-src`);
   }
-  const engine = html.slice(start, end);
+  const engine = appJs.slice(start, end);
   assert.match(engine, /lightweight-charts@\d+\.\d+\.\d+\//, 'the library version must be pinned');
   assert.match(engine, /CANDLE_LIB_INTEGRITY = 'sha384-[A-Za-z0-9+/=]{64}'/);
   assert.match(engine, /s\.integrity = CANDLE_LIB_INTEGRITY/);

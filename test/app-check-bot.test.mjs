@@ -488,7 +488,7 @@ test('health probes stay aligned with every Customer and Admin feed URL', async 
     urls.push(url);
     return siteOk(url);
   } });
-  for (const file of ['index.html', 'admin/app.js']) {
+  for (const file of ['app.js', 'admin/app.js']) {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const [ladder, name] of [['gold', 'GOLD_TIERS'], ['silver', 'SILVER_TIERS'], ['fx', 'FX_TIERS']]) {
       const block = source.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)^\\s*\\];`, 'm'));

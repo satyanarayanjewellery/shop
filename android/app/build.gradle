@@ -16,8 +16,8 @@ android {
         applicationId 'io.github.satyanarayanjewellery.pricedesk'
         minSdk 24
         targetSdk 35
-        versionCode 10110
-        versionName "1.1.10"
+        versionCode 10111
+        versionName "1.1.11"
     }
 
     buildTypes {
@@ -41,6 +41,9 @@ android {
     // included). The whitelist mirrors the SHELL precache in sw.js plus the
     // catalogue data the shell renders; live-first paths are re-fetched from
     // GitHub Pages at runtime by MainActivity instead of serving this copy.
+    // Every file the four pages load by relative URL must be listed here: the
+    // wrapper serves them from its own origin, so a missing app.js or
+    // styles.css would mean a blank or unstyled app.
     sourceSets {
         main {
             assets.srcDir layout.buildDirectory.dir('generated/assets').get().asFile
@@ -52,8 +55,13 @@ def webBundleDir = layout.buildDirectory.dir('generated/assets/www').get().asFil
 tasks.register('syncWebAssets', Copy) {
     from(rootProject.file('../')) {
         include 'index.html'
+        include 'styles.css'
+        include 'app.js'
+        include 'customer-theme.js'
         include 'legal.html'
+        include 'legal.js'
         include 'offline.html'
+        include 'offline.js'
         include 'shop-config.js'
         include 'manifest.webmanifest'
         include 'sw.js'

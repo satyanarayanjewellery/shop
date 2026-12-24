@@ -12,6 +12,7 @@ import {
   bumpRepoVersion,
   checkUpdatedAgainstBase
 } from '../scripts/bump-version.mjs';
+import { customerAdminSuiteMarkup } from '../scripts/lib/app-source.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const ADMIN_DIR = path.join(ROOT, 'admin');
@@ -23,7 +24,10 @@ const adminSw = fs.readFileSync(path.join(ADMIN_DIR, 'sw.js'), 'utf8');
 const adminManifestRaw = fs.readFileSync(path.join(ADMIN_DIR, 'manifest.webmanifest'), 'utf8');
 const rootSw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const rootManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-const customerHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const customerHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'); // storefront markup
+const customerJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');       // storefront code (was inline in index.html)
+// The inline Admin Studio and its two dialogs: markup that app.js inserts only once Admin Mode is revealed.
+const adminSuiteHtml = customerAdminSuiteMarkup();
 
 function loadAdminApi() {
   const sandbox = {
@@ -52,6 +56,13 @@ function loadAdminApi() {
   sandbox.globalThis = sandbox;
   vm.runInNewContext(adminJs, sandbox, { filename: 'admin/app.js' });
   return sandbox.__ADMIN_PWA_API__;
+}
+
+// Returns the shipped <section id="admin-studio"> block (from app.js / the suite markup).
+function studioSection(source) {
+  const start = source.indexOf('<section id="admin-studio"');
+  const end = start < 0 ? -1 : source.indexOf('</section>', start);
+  return start >= 0 && end > start ? source.slice(start, end) : '';
 }
 
 test('1. Admin manifest is valid, independent from customer PWA, and references existing icons & views', () => {
@@ -91,7 +102,12 @@ test('2. Admin Service Worker and Customer Service Worker have isolated scopes a
   assert.match(adminSw, /const CACHE = 'sj-admin-desk-v\d+'/);
   assert.match(adminSw, /self\.skipWaiting\(\)/, 'Admin SW install must skipWaiting so installed Admin PWAs upgrade immediately');
   assert.match(adminSw, /client\.navigate\(client\.url\)/, 'Admin SW activate must refresh open /admin/ windows');
-  assert.match(adminSw, /isCoreShellAsset/, 'Admin SW must fetch styles.css and app.js network-first');
+  // admin/sw.js grew from a boolean test (isCoreShellAsset) to coreShellAssetKey(), which also names the
+  // cache key. The contract is unchanged: the core shell is fetched network-first, bypassing the HTTP cache.
+  assert.match(adminSw, /function coreShellAssetKey\(pathname\)/, 'Admin SW must identify the core shell files');
+  assert.match(adminSw, /styles\.css/, 'Admin SW must treat styles.css as core shell');
+  assert.match(adminSw, /'app\.js'/, 'Admin SW must treat app.js as core shell');
+  assert.match(adminSw, /fetch\(req, \{ cache: 'no-cache' \}/, 'Admin SW must fetch its core shell network-first');
   assert.match(adminSw, /key\.startsWith\('sj-admin-desk-'\)/, 'Admin SW should only delete its own cache namespace');
   assert.match(adminSw, /SKIP_WAITING/, 'Admin SW should support controlled update reload');
   assert.match(adminSw, /catalog\/products\.json/);
@@ -312,12 +328,19 @@ test('8. GitHub token verification strictly enforces write permission to satyana
 });
 
 test('9. Customer index.html keeps Admin PWA link strictly hidden inside #admin-studio', () => {
-  const studioStart = customerHtml.indexOf('<section id="admin-studio"');
-  const studioEnd = customerHtml.indexOf('</section>', studioStart);
-  assert.ok(studioStart > 0 && studioEnd > studioStart);
-  const linkPos = customerHtml.indexOf('id="link-admin-pwa"');
-  assert.ok(linkPos > studioStart && linkPos < studioEnd, 'Admin PWA link must remain strictly inside hidden #admin-studio');
-  assert.equal(customerHtml.indexOf('href="admin/"', studioEnd), -1, 'No customer-visible link to admin/ outside #admin-studio');
+  const studio = studioSection(adminSuiteHtml);
+  assert.ok(studio.includes('id="link-admin-pwa"'), 'Admin PWA link must remain strictly inside the hidden #admin-studio');
+  // One copy of the link in the whole app, and it is the one inside the studio.
+  assert.equal(customerJs.split('id="link-admin-pwa"').length - 1, 1, 'the Admin PWA link must exist exactly once');
+  assert.equal(customerHtml.includes('id="link-admin-pwa"'), false, 'visitors receive no Admin PWA link in index.html');
+  // No link to admin/ anywhere on the storefront page, and none in app.js outside the studio.
+  assert.equal(customerHtml.includes('href="admin/"'), false, 'No customer-visible link to admin/ in index.html');
+  assert.equal(customerJs.split(studioSection(customerJs)).join('').includes('href="admin/"'), false, 'No link to admin/ outside #admin-studio');
+  // The studio itself is a <template> that app.js inserts only through mountAdminSuite(), never on plain boot.
+  assert.equal(customerHtml.includes('id="admin-studio"'), false, 'visitors receive no Admin Studio markup in index.html');
+  assert.match(customerJs, /function adminSuiteMarkup\(/);
+  assert.match(customerJs, /template\.innerHTML = adminSuiteMarkup\(\)/);
+  assert.ok(customerJs.includes('  mountAdminSuite();'), 'the suite is added only by an explicit mount call');
 });
 
 test('10. Customer PWA and Admin PWA have disjoint resolved IDs, non-overlapping scopes, and in-app install buttons', () => {
@@ -351,7 +374,7 @@ test('10. Customer PWA and Admin PWA have disjoint resolved IDs, non-overlapping
 
   // Both Customer and Admin PWAs expose in-app beforeinstallprompt handlers (avoids Android menu origin-conflict).
   assert.match(customerHtml, /id="btn-install-customer-pwa"/);
-  assert.match(customerHtml, /addEventListener\('beforeinstallprompt'/);
+  assert.match(customerJs, /addEventListener\('beforeinstallprompt'/, 'the customer app (app.js) must handle beforeinstallprompt');
   assert.match(adminJs, /addEventListener\('beforeinstallprompt'/);
 });
 
@@ -443,20 +466,23 @@ test('12. Admin Suite: GST Estimate & Bill Slip Maker and Customer Orders & Adva
 
 test('13. Customer Storefront syncs Featured Showroom Picks, Stock Status badges, and Inline Admin Suite tabs & modals', () => {
   // Inline Admin Studio exposes Upload, GST Bill Slip, and Order Book sub-tabs + Batch Reprice & Export
-  assert.match(customerHtml, /id="admin-tab-upload"/);
-  assert.match(customerHtml, /id="admin-tab-bill"/);
-  assert.match(customerHtml, /id="admin-tab-orders"/);
-  assert.match(customerHtml, /id="btn-inline-reprice"/);
-  assert.match(customerHtml, /id="btn-inline-export-csv"/);
-  assert.match(customerHtml, /id="btn-inline-export-json"/);
-  assert.match(customerHtml, /id="admin-edit-item-modal"/);
-  assert.match(customerHtml, /id="admin-qr-tag-modal"/);
-  assert.match(customerHtml, /id="admin-print-sheet"/);
+  // Inline Admin Studio exposes Upload, GST Bill Slip, and Order Book sub-tabs + Batch Reprice & Export.
+  // The studio and its two dialogs are markup that app.js inserts on reveal, so they are read from there.
+  for (const id of ['admin-tab-upload', 'admin-tab-bill', 'admin-tab-orders', 'btn-inline-reprice', 'btn-inline-export-csv', 'btn-inline-export-json']) {
+    assert.ok(studioSection(adminSuiteHtml).includes('id="' + id + '"'), `Admin Studio must expose #${id}`);
+  }
+  for (const id of ['admin-edit-item-modal', 'admin-qr-tag-modal']) {
+    assert.ok(adminSuiteHtml.includes('id="' + id + '"'), `Inline admin dialogs must expose #${id}`);
+    assert.equal(customerHtml.includes('id="' + id + '"'), false, `#${id} is added on reveal, not shipped to visitors`);
+  }
+  // The print sheet stays on the page (app.js inserts the dialogs directly before it).
+    assert.match(customerHtml, /id="admin-print-sheet"/);
+  assert.ok(customerJs.includes("document.getElementById('admin-print-sheet')"), 'the suite mounts its dialogs next to #admin-print-sheet');
 
   // Shared localStorage keys so inline Admin Mode and standalone /admin/ share orders & bill sequence on same browser
-  assert.match(customerHtml, /satyanarayan_admin_orders_v1/);
+  assert.match(customerJs, /satyanarayan_admin_orders_v1/);
   assert.match(adminJs, /satyanarayan_admin_orders_v1/);
-  assert.match(customerHtml, /satyanarayan_admin_bill_seq_v1/);
+  assert.match(customerJs, /satyanarayan_admin_bill_seq_v1/);
   assert.match(adminJs, /satyanarayan_admin_bill_seq_v1/);
 });
 
@@ -471,8 +497,9 @@ test('14. Version numbers: Customer displays normal version (vX.Y.Z) and all Adm
   assert.equal(api.ADMIN_APP_VERSION, expectedBeta);
 
   // Customer app constants & customer-visible header/footer version badges (normal version, never Beta)
-  assert.ok(customerHtml.includes(`const APP_VERSION = '${expectedNormal}';`));
-  assert.ok(customerHtml.includes(`const ADMIN_APP_VERSION = '${expectedBeta}';`));
+  assert.ok(customerJs.includes(`const APP_VERSION = '${expectedNormal}';`));
+  assert.ok(customerJs.includes(`const ADMIN_APP_VERSION = '${expectedBeta}';`));
+  assert.equal(customerHtml.includes('const APP_VERSION'), false, 'index.html must not carry a second copy of the version constants');
   const customerBadges = [...customerHtml.matchAll(/<span[^>]*data-customer-version[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.ok(customerBadges.length >= 2, 'Customer header and footer must display version number');
   for (const text of customerBadges) {
@@ -483,15 +510,22 @@ test('14. Version numbers: Customer displays normal version (vX.Y.Z) and all Adm
   assert.match(customerHtml, new RegExp(`id="customer-footer-version"[^>]*>${escapedNormal}<\\/span>`));
 
   // Inline Admin surfaces inside index.html must all show Beta version
-  const inlineAdminBadges = [...customerHtml.matchAll(/<span[^>]*data-admin-version[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
+  // Two badges sit in index.html (Admin Mode pill, login dialog); three more in the Admin Studio and its dialogs.
+  const inlineAdminBadges = [...(customerHtml + '\n' + adminSuiteHtml).matchAll(/<span[^>]*data-admin-version[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
   assert.ok(inlineAdminBadges.length >= 5, 'All inline admin pills, studio, and modals must display Beta version');
   for (const text of inlineAdminBadges) {
     assert.equal(text, expectedBeta);
   }
-  for (const containerId of ['admin-mode-pill', 'admin-studio', 'admin-auth-modal', 'admin-edit-item-modal', 'admin-qr-tag-modal']) {
-    const idx = customerHtml.indexOf(`id="${containerId}"`);
-    assert.ok(idx > 0, `Expected #${containerId} in customerHtml`);
-    assert.ok(customerHtml.slice(idx, idx + 800).includes(expectedBeta), `#${containerId} must include ${expectedBeta}`);
+  // Each container is looked up where it ships: the pill and login dialog in index.html, the studio and its
+  // two dialogs in the markup app.js inserts. Every badge is also repainted from ADMIN_APP_VERSION at runtime.
+  assert.ok(customerJs.includes('el.textContent = ADMIN_APP_VERSION'), 'app.js must repaint every [data-admin-version] badge from ADMIN_APP_VERSION');
+  for (const [containerId, source] of [
+    ['admin-mode-pill', customerHtml], ['admin-auth-modal', customerHtml],
+    ['admin-studio', adminSuiteHtml], ['admin-edit-item-modal', adminSuiteHtml], ['admin-qr-tag-modal', adminSuiteHtml]
+  ]) {
+    const idx = source.indexOf(`id="${containerId}"`);
+    assert.ok(idx > 0, `Expected #${containerId} in its shipped markup`);
+    assert.ok(source.slice(idx, idx + 800).includes(expectedBeta), `#${containerId} must include ${expectedBeta}`);
   }
 
   // Standalone Admin PWA (/admin/) auth gate, header, footer, diagnostics, and modals must all show Beta version
@@ -521,7 +555,7 @@ test('15. Version bumper always adds +1 at the end across Customer (normal), Adm
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sj-version-bump-'));
   try {
     fs.mkdirSync(path.join(tmpDir, 'admin'), { recursive: true });
-    for (const rel of ['package.json', 'index.html', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js']) {
+    for (const rel of ['package.json', 'index.html', 'app.js', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js']) {
       fs.copyFileSync(path.join(ROOT, rel), path.join(tmpDir, rel));
     }
 
@@ -570,7 +604,7 @@ test('16. Version gate exempts CI/config/docs-only changes but still guards ship
   try {
     fs.mkdirSync(path.join(tmpDir, 'admin'), { recursive: true });
     fs.mkdirSync(path.join(tmpDir, '.github', 'workflows'), { recursive: true });
-    for (const rel of ['package.json', 'index.html', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js']) {
+    for (const rel of ['package.json', 'index.html', 'app.js', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js']) {
       fs.copyFileSync(path.join(ROOT, rel), path.join(tmpDir, rel));
     }
     fs.writeFileSync(path.join(tmpDir, 'AGENTS.md'), '# docs\n', 'utf8');
@@ -598,6 +632,19 @@ test('16. Version gate exempts CI/config/docs-only changes but still guards ship
     fs.writeFileSync(path.join(tmpDir, 'sw.js'), `${fs.readFileSync(path.join(tmpDir, 'sw.js'), 'utf8')}\n// touch\n`, 'utf8');
     commit('app change without bump');
     assert.throws(() => checkUpdatedAgainstBase(tmpDir, 'main'), /must add 1 at the end/);
+
+    // The storefront ships as separate files; changing any one of them alone still demands a bump.
+    execFileSync('git', ['checkout', 'main'], { cwd: tmpDir });
+    execFileSync('git', ['branch', '-D', 'update-branch'], { cwd: tmpDir });
+    execFileSync('git', ['checkout', '-b', 'shipped-files'], { cwd: tmpDir });
+    for (const rel of ['app.js', 'index.html', 'sw.js']) {
+      fs.appendFileSync(path.join(tmpDir, rel), '\n// touch\n');
+      commit(`touch ${rel} without bump`);
+      assert.throws(() => checkUpdatedAgainstBase(tmpDir, 'main'), /must add 1 at the end/, `${rel} alone must demand a version bump`);
+      execFileSync('git', ['checkout', 'main'], { cwd: tmpDir });
+      execFileSync('git', ['branch', '-D', 'shipped-files'], { cwd: tmpDir });
+      execFileSync('git', ['checkout', '-b', 'shipped-files'], { cwd: tmpDir });
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -710,7 +757,7 @@ function versionRepo(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sj-version-base-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  for (const rel of ['package.json', 'index.html', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js', 'scripts/bump-version.mjs']) {
+  for (const rel of ['package.json', 'index.html', 'app.js', 'sw.js', 'admin/index.html', 'admin/app.js', 'admin/sw.js', 'scripts/bump-version.mjs']) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(ROOT, rel), path.join(dir, rel));
   }

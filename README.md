@@ -15,7 +15,10 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | Customer storefront — live rates board, charts, tools, catalogue, news, Mintu & language switch |
+| `index.html` | Customer storefront markup — rates board, charts, tools, catalogue, news, Mintu & language switch |
+| `app.js` | Customer storefront code (classic script, deferred) — pricing, feeds, charts, catalogue, i18n, Mintu |
+| `styles.css` | Customer storefront stylesheet |
+| `customer-theme.js` | Customer light/dark theme toggle (classic script, deferred) |
 | `shop-config.js` | **Shop profile** — the single editable source for phone, WhatsApp, email, address, hours & languages |
 | `legal.html` | Privacy policy, terms of use, pricing, returns/exchange, shipping and grievance contact |
 | `offline.html` | Dedicated offline shell used when a navigation fails with no network |
@@ -28,7 +31,7 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 | `sw.js`, `admin/sw.js` | Offline app-shell service workers (isolated scopes & cache namespaces) |
 | `manifest.webmanifest`, `admin/manifest.webmanifest` | PWA manifests (two disjoint apps) |
 | `scripts/` | Version bumper & syntax checker |
-| `test/` | Node test suite (`node --test`, 220+ tests) |
+| `test/` | Node test suite (`node --test`, 279 tests) |
 | `.github/` | CI, security, release & audit automation |
 | `AGENTS.md` | Repository guidelines, incl. the mandatory `+1` version rule |
 | `SECURITY_TESTING.md` | Security testing notes & procedures |

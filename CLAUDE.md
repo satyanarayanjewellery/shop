@@ -4,28 +4,31 @@
 
 Zero-build PWA shop for Satyanarayan Jewellers, Cuttack. Two isolated apps, no bundler, no framework, no `node_modules` — plain HTML/CSS/JS served from GitHub Pages (`main` branch).
 
-- **Customer desk:** `index.html` + `sw.js` + `manifest.webmanifest` → https://satyanarayanjewellery.github.io/shop/
+- **Customer desk:** `index.html` (markup) + `app.js` (code) + `styles.css` + `customer-theme.js` + `sw.js` + `manifest.webmanifest` → https://satyanarayanjewellery.github.io/shop/
 - **Admin desk:** `admin/index.html` + `admin/app.js` + `admin/styles.css` + `admin/sw.js` → https://satyanarayanjewellery.github.io/shop/admin/
 
 ## File map — read this before touching code
 
 | File | Lines | What it is | Danger |
 |---|---|---|---|
-| `index.html` | 10,549 | Customer storefront: live gold/silver board, charts, calculator, catalogue, Mintu assistant, i18n (EN/ଓଡ଼ିଆ/हिन्दी) | **MONOLITH — never read whole file.** Use `grep -n "functionName" index.html`, then read a 100-line window. |
-| `admin/app.js` | 5,854 | Admin desk logic: billing, inventory, uploads, audit log, backup/restore | **MONOLITH — same rule.** Grep first, read windows only. |
+| `index.html` | 1,675 | Customer storefront **markup only** — rates board, charts, calculator, catalogue, Mintu, i18n (EN/ଓଡ଼ିଆ/हिन्दी) | No inline `<style>` or code: both live in the files below (CSP `script-src 'self'`). |
+| `app.js` | 9,551 | Customer storefront **code**, classic script loaded `defer` | **MONOLITH — never read whole file.** `grep -n` first, then read the window. Holds `APP_VERSION` and the hidden Admin Studio markup. |
+| `styles.css` | 647 | Customer storefront CSS (was an inline `<style>`) | Keep the class set; `test/app-improvements.test.mjs` pins it. |
+| `customer-theme.js` | 24 | Customer light/dark toggle, classic script loaded `defer` | Stays classic and deferred so it runs after `app.js`. |
+| `admin/app.js` | 5,938 | Admin desk logic: billing, inventory, uploads, audit log, backup/restore | **MONOLITH — same rule.** Grep first, read windows only. |
 | `admin/styles.css` | 1,770 | Admin design tokens (`:root` = Studio Onyx, `:root[data-theme='light']` = Showroom Ivory) | Tokens only — no raw hex in components (test fails). |
-| `admin/index.html` | ~1,500 | Admin markup + inline suite | Check `[data-admin-version]` badges when bumping. |
+| `admin/index.html` | 1,593 | Admin markup: sections, tabs, modals | Check `[data-admin-version]` badges when bumping. |
 | `shop-config.js` | 204 | **Single source of truth** for phone / WhatsApp / email / address / hours / geo | Only place contact details may live. |
 | `sw.js` / `admin/sw.js` | ~200 each | Service workers, isolated scopes & cache namespaces | Every new shipped asset must be added to `SHELL` precache or Site Audit Bot fails. |
 | `catalog/statutory-rates.json` | — | Import duty, GST, Cuttack retail spread (data-driven pricing) | Prefer data edit over code change for rate policy. |
 | `catalog/products.json` | — | Published catalogue (`"sample": true` = demo) | Keep `sample` field when replacing samples. |
 | `scripts/bump-version.mjs` | 340 | Version bumper + verifier | Run `npm run version:bump`, never hand-edit versions. |
 | `scripts/check-syntax.mjs` | 37 | Compiles (never executes) all shipped scripts | Run via `npm run check:syntax`. |
-| `test/*.test.mjs` | 17 files | **The real spec.** 220+ tests pin pricing math, colours, versions, SW, security, bots | Read the relevant test file *before* changing behaviour. |
+| `test/*.test.mjs` | 20 files | **The real spec.** 279 tests pin pricing math, colours, versions, SW, security, bots | Read the relevant test file *before* changing behaviour. |
 
 ## Golden rules (CI fails if you break these)
 
-1. **Contact details only in `shop-config.js`.** Never hardcode phone/WhatsApp/email/address in `index.html`, `admin/app.js`, or `legal.html`. Blank = hidden from customers, never faked.
+1. **Contact details only in `shop-config.js`.** Never hardcode phone/WhatsApp/email/address in `index.html`, `app.js`, `admin/app.js`, or `legal.html`. Blank = hidden from customers, never faked.
 2. **Mandatory `+1` version bump, once per PR** for any shipped code/style/SW/script/test change: run `npm run version:bump` (updates `package.json`, both PWAs, both SW cache names in lockstep). Exempt: `.github/`, `.gitignore`, `.gitleaks.toml`, `LICENSE`, top-level `*.md`, `docs/`, `catalog/`-only edits. If `main` moved and consumed your number, merge `origin/main` and bump again.
 3. **Service-worker precache:** any new page/script/asset → add to the matching `SHELL` array in `sw.js` or `admin/sw.js`.
 4. **Admin CSS = tokens only.** Add a token in `admin/styles.css`, never a raw hex in a component. Every text token must clear WCAG AA 4.5:1 in *both* themes (`test/admin-redesign.test.mjs` enforces this). Theme bootstrap is `admin/boot.js` — never inline it (CSP blocks it).
@@ -37,8 +40,8 @@ Zero-build PWA shop for Satyanarayan Jewellers, Cuttack. Two isolated apps, no b
 
 Claude Code fails on this repo for predictable reasons. Avoid them:
 
-- **Never ask it to "read the whole repo" or "fix everything".** `index.html` + `admin/app.js` alone are ~16k lines. Scope every task to **one file, one function, one behaviour**.
-- **Always grep first.** Good prompt shape: `In index.html, find function X (grep -n), read only that window, then change Y. Expected: Z. Test: test/<file>.test.mjs.`
+- **Never ask it to "read the whole repo" or "fix everything".** `app.js` + `admin/app.js` alone are ~15.5k lines. Scope every task to **one file, one function, one behaviour**.
+- **Always grep first.** Good prompt shape: `In app.js, find function X (grep -n), read only that window, then change Y. Expected: Z. Test: test/<file>.test.mjs.`
 - **Read the test first.** Most "dumb" edits break a pinned rule (colour token, version string, precache entry, price parity). The test file tells you the rule.
 - **Use plan mode for anything >20 lines.** Ask for a plan + file list first, approve, then let it code.
 - **One change → `npm test` → review diff → commit.** The hook in `.claude/settings.json` already runs `npm test` after every Write/Edit — expect edits to be slow, don't disable it.

@@ -3,11 +3,17 @@
 ## Shop profile & shipped pages
 
 - **Contact details live only in `shop-config.js`.** Never hardcode a phone, WhatsApp number,
-  e-mail or street address in `index.html`, `admin/app.js` or the legal page. When the owner
+  e-mail or street address in `index.html`, `app.js`, `admin/app.js` or the legal page. When the owner
   supplies real details, edit that file (blank values are hidden from customers, not faked).
+- The storefront ships as separate classic files, not one inline blob: `index.html` is markup only,
+  its code is `app.js`, its CSS is `styles.css`, and the theme toggle is `customer-theme.js`.
+  `legal.html`/`offline.html` load `legal.js`/`offline.js`. Both pages carry a CSP meta with
+  `script-src 'self'`, so never add an inline `<script>` or `<style>` block to a shipped page.
 - `legal.html`, `offline.html`, `shop-config.js` and `catalog/media/*` are shipped assets:
-  add any new page/script to the matching `SHELL` precache array in `sw.js` (or
-  `admin/sw.js`), or the Site & Asset Audit Bot will fail the build.
+  add any new page/script/stylesheet to the matching `SHELL` precache array in `sw.js` (or
+  `admin/sw.js`), or the Site & Asset Audit Bot will fail the build. `sw.js` also lists the
+  storefront code/style files in `SHELL_ASSET_NAMES`; a new top-level `.js`/`.css` needs
+  adding there too, so it is fetched network-first and still answers offline.
 - `catalog/products.json` starts as sample data (`"sample": true`). Keep the field when
   replacing samples so the showroom can tell real inventory from demo pieces.
 - Keep `test/shop-profile-and-ops.test.mjs` in sync: it pins the contact card IDs, language
@@ -46,8 +52,8 @@ npm run version:bump
 
 What `npm run version:bump` (`scripts/bump-version.mjs`) updates in lockstep:
 - **`package.json`**: increments `"version"` by `+1` at the end (e.g. `1.1.00` → `1.1.01`, `1.1.09` → `1.1.10`). The end always has two digits; after `99` the middle number goes up (`1.1.99` → `1.2.00`).
-- **Customer Storefront (`index.html`)**: updates `APP_VERSION` and all `[data-customer-version]` badges to the normal version (`v1.1.XX`, never `Beta`).
-- **Admin Desk PWA (`admin/index.html`, `admin/app.js`) & Inline Admin Suite (`index.html`)**: updates `ADMIN_APP_VERSION` and all `[data-admin-version]` badges to the Beta version (`v1.1.XX Beta`).
+- **Customer Storefront (`app.js`, `index.html`)**: updates the `APP_VERSION` constant in `app.js` and all `[data-customer-version]` badges in `index.html` to the normal version (`v1.1.XX`, never `Beta`).
+- **Admin Desk PWA (`admin/index.html`, `admin/app.js`) & Inline Admin Suite (`app.js`)**: updates `ADMIN_APP_VERSION` and all `[data-admin-version]` badges to the Beta version (`v1.1.XX Beta`).
 - **Service Workers (`sw.js`, `admin/sw.js`)**: increments both `sj-price-desk-vN` and `sj-admin-desk-vN` cache versions by `+1` so installed PWAs refresh cleanly.
 - **Android wrapper (`android/app/build.gradle`)**: sets the F-Droid build's `versionName` to the normal version and `versionCode` to `major*10000 + minor*100 + patch` (e.g. `1.1.08` → `10108`). F-Droid extracts both with regex, so they stay literal numbers in the file; the bumper rewrites them with the rest. The wrapper bundles only the customer shell — never `admin/` (see `docs/FDROID.md`).
 
