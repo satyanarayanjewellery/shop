@@ -646,20 +646,19 @@ html.theme-dark :focus-visible{outline-color:#E5C55B!important}
   :is(#inr-rates-section,#usd-spot-section) .rate-tile:hover{transform:translateY(-2px);border-color:var(--ruby-gold)!important;box-shadow:0 8px 16px rgba(50,18,31,.12)!important}
 }
 
-/* Royal Ruby masthead — LIGHT mode: cream masthead with ruby/ink type (the dark-mode
-   masthead above keeps its translucent ruby). Overrides use higher specificity than the
-   dark-glass chrome rules so the light header never inherits cream-on-white text. */
-html:not(.theme-dark) #app-header{background:#fffdf7!important;border-bottom:1px solid var(--ruby-line)!important;box-shadow:0 2px 10px #36142210!important}
-html:not(.theme-dark) #rates-header-bar :is(h1){color:var(--ruby-title)!important}
-html:not(.theme-dark) #rates-header-bar :is(p,select,button,svg,.ruby-status>span,.ruby-meta){color:var(--ruby-ink)!important}
-html:not(.theme-dark) #rates-header-bar #header-location-subtitle{color:var(--ruby-muted)!important}
-html:not(.theme-dark) #rates-header-bar :is(#app-language,.ruby-controls>div:first-child,#customer-theme-toggle){background:var(--ruby-tile)!important;border:1px solid var(--ruby-line)!important}
-html:not(.theme-dark) #rates-header-bar #header-live-datetime{background:var(--ruby-tile)!important;border:1px solid var(--ruby-line)!important;color:var(--ruby-ink)!important}
-html:not(.theme-dark) #rates-header-bar #customer-version-badge{background:var(--ruby-tag)!important;border-color:var(--ruby-line)!important;color:var(--ruby-tag-ink)!important}
-html:not(.theme-dark) #rates-header-bar #header-market-pill{background:var(--ruby-tile)!important;border:1px solid var(--ruby-line)!important}
-html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=live]{color:#0F7A4F!important}
-html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=offline]{color:#B42340!important}
-html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=connecting]{color:#8A5E00!important}
+/* Royal Ruby masthead — LIGHT mode: deep ruby masthead with cream type (the page body stays
+   light). Higher-specificity overrides so the light theme's cream chrome rules cannot leak in. */
+html:not(.theme-dark) #app-header{background:linear-gradient(145deg,#4a0a1f,#7a1434)!important;border-bottom:0!important;box-shadow:0 2px 12px #36142233!important}
+html:not(.theme-dark) #rates-header-bar :is(h1){color:#fff6e6!important}
+html:not(.theme-dark) #rates-header-bar :is(p,select,button,svg,.ruby-status>span,.ruby-meta){color:#fff6e6!important}
+html:not(.theme-dark) #rates-header-bar #header-location-subtitle{color:#f1d6dc!important}
+html:not(.theme-dark) #rates-header-bar :is(#app-language,.ruby-controls>div:first-child,#customer-theme-toggle){background:#28081680!important;border:1px solid #ffead44d!important}
+html:not(.theme-dark) #rates-header-bar #header-live-datetime{background:#28081680!important;border:1px solid #ffead44d!important;color:#fff6e6!important}
+html:not(.theme-dark) #rates-header-bar #customer-version-badge{background:#260e1d55!important;border-color:#efcd8366!important;color:var(--ruby-gold)!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill{background:#28081680!important;border:1px solid #ffead44d!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=live]{color:#34D399!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=offline]{color:#FB7185!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=connecting]{color:#FCD34D!important}
 html:not(.theme-dark) #rates-header-bar #header-market-pill .feed-status-dot{background:currentColor!important}
-html:not(.theme-dark) #rates-header-bar #app-language option,html:not(.theme-dark) #rates-header-bar option{color:var(--ruby-ink)!important;background:#fffdf7!important}
+html:not(.theme-dark) #rates-header-bar #app-language option,html:not(.theme-dark) #rates-header-bar option{color:#321423!important;background:#fff9ea!important}
 html:not(.theme-dark) #rates-header-bar #whatsapp-channel-link,html:not(.theme-dark) #rates-header-bar #whatsapp-channel-link svg{color:#fff!important}
