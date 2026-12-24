@@ -85,11 +85,12 @@ jobs:
               echo "ANDROID_RELEASE_KEYSTORE_BASE64 length after cleanup: ${#KEYSTORE_B64} characters (the generated key is 5828)"
               NON_B64="$(printf '%s' "$KEYSTORE_B64" | tr -d 'A-Za-z0-9+/=' | tr -s '[:space:]' ' ' | cut -c1-40)"
               if [ -n "$NON_B64" ]; then
-                echo "Characters in the secret that are not valid Base64: [$NON_B64]"
+                CAUSE="contains non-Base64 characters [$NON_B64]"
               else
-                echo "All characters are valid Base64, so the secret is probably truncated (copy stopped early)."
+                CAUSE="all characters are valid Base64 but the length is wrong, so the paste was truncated"
               fi
-              echo "::error::ANDROID_RELEASE_KEYSTORE_BASE64 is not valid Base64. Re-copy the whole single line of keystore.b64 — no 'NAME=' prefix, no partial copy."
+              echo "Cause: $CAUSE"
+              echo "::error::ANDROID_RELEASE_KEYSTORE_BASE64 is not valid Base64: ${#KEYSTORE_B64} characters after cleanup (a full key is 5828, the keystore itself is 4370 bytes) and it ${CAUSE}. Re-copy the whole single line of keystore.b64 with no 'NAME=' prefix."
               exit 1
             fi
             echo "Decoded keystore: $(wc -c < "$KEYSTORE_FILE") bytes"
