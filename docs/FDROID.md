@@ -69,7 +69,7 @@ signing secrets are set. A **manual** run (Actions → *Android (F-Droid)* →
    inside F-Droid like any other listing. Share the URL/QR code — only
    people who add the repo see the app.
 
-### In-app updates (v1.1.15+)
+### In-app updates (v1.1.16+)
 
 The customer APK also updates itself without the F-Droid app: on launch it
 checks `fdroid/repo/index-v1.json` (every 6 hours at most), and when it finds a
