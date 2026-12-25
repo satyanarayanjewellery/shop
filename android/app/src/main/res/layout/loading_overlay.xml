@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native loading screen shown over the WebView until the page finishes
+     loading (see MainActivity). Framework widgets only, no AndroidX. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/loading_background"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.22"
+            android:text="@string/app_name"
+            android:textAllCaps="true"
+            android:textColor="@color/brand_gold"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- gold hairline with a centred diamond ornament -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <View
+                android:layout_width="44dp"
+                android:layout_height="1dp"
+                android:background="#4DE5C55B" />
+
+            <View
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:layout_marginLeft="8dp"
+                android:layout_marginRight="8dp"
+                android:background="#80E5C55B"
+                android:rotation="45" />
+
+            <View
+                android:layout_width="44dp"
+                android:layout_height="1dp"
+                android:background="#4DE5C55B" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/brand_gold"
+            style="?android:attr/progressBarStyleLarge" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:letterSpacing="0.25"
+            android:text="@string/loading_caption"
+            android:textColor="#9A917F"
+            android:textSize="11sp" />
+
+    </LinearLayout>
+</FrameLayout>

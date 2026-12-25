@@ -1,11 +1,10 @@
-package io.github.satyanarayanjewellery.pricedesk.admin;
-
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -18,6 +17,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.LayoutInflater;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -37,10 +37,8 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -51,6 +49,10 @@ import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+package io.github.satyanarayanjewellery.pricedesk.admin;
+
+
+
 
 /**
  * Dependency-free Android wrapper for the Satyanarayan Jewellers Admin Desk.
@@ -102,6 +104,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView webView;
+    private View loadingOverlay;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
@@ -120,6 +123,11 @@ public class MainActivity extends Activity {
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(webView);
+        // Branded loading screen: covers the WebView until the page finishes
+        // loading (see ShellClient.onPageFinished).
+        loadingOverlay = LayoutInflater.from(this)
+                .inflate(R.layout.loading_overlay, root, false);
+        root.addView(loadingOverlay);
         setContentView(root);
 
         WebSettings settings = webView.getSettings();
@@ -153,6 +161,9 @@ public class MainActivity extends Activity {
         if (gateShown) return;
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
+            // The restored page is already loaded; no new navigation will
+            // fire onPageFinished, so dismiss the loading screen here.
+            hideLoading();
             return;
         }
         webView.loadUrl(ADMIN_HOME);
@@ -569,6 +580,22 @@ public class MainActivity extends Activity {
         customViewCallback = null;
     }
 
+    // ------------------------------------------------------------ loading UI
+
+    /** Shows the branded loading screen (idempotent). */
+    private void showLoading() {
+        if (loadingOverlay != null) {
+            loadingOverlay.setVisibility(View.VISIBLE);
+        }
+    }
+
+    /** Hides the branded loading screen (idempotent). */
+    private void hideLoading() {
+        if (loadingOverlay != null) {
+            loadingOverlay.setVisibility(View.GONE);
+        }
+    }
+
     // ------------------------------------------------------------- navigation
 
     private void openExternal(Intent intent) {
@@ -645,6 +672,21 @@ public class MainActivity extends Activity {
     private class ShellClient extends WebViewClient {
 
         @Override
+        public void onPageStarted(WebView view, android.webkit.WebResourceRequest request,
+                                  Bitmap favicon) {
+            if (request.isForMainFrame()) {
+                showLoading();
+            }
+        }
+
+        @Override
+        public void onPageFinished(WebView view, android.webkit.WebResourceRequest request) {
+            if (request.isForMainFrame()) {
+                hideLoading();
+            }
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
             return handleNavigation(request.getUrl());
         }
@@ -659,6 +701,8 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView view, android.webkit.WebResourceRequest request,
                                     android.webkit.WebResourceError error) {
             if (request.isForMainFrame()) {
+                // Never leave the loading screen up over the error page.
+                hideLoading();
                 showConnectionError();
             }
         }
@@ -667,6 +711,7 @@ public class MainActivity extends Activity {
         @SuppressWarnings("deprecation")
         public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
             if (failingUrl != null && failingUrl.startsWith(ADMIN_HOME)) {
+                hideLoading();
                 showConnectionError();
             }
         }
