@@ -1,0 +1,1 @@
+The AIB-style "Go to" sheet now rises higher from the bottom edge with larger gold icons, roomier spacing, and the "Arrange my rate alerts" row pinned along the bottom, matching the reference layout more closely.

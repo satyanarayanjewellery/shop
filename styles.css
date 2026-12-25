@@ -670,22 +670,22 @@ html:not(.theme-dark) #rates-header-bar #whatsapp-channel-link,html:not(.theme-d
 .goto-sheet{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center}
 .goto-sheet.hidden{display:none}
 .goto-sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
-.goto-sheet-panel{position:relative;width:100%;max-width:34rem;max-height:92dvh;display:flex;flex-direction:column;background:#1B1B1D;color:#F5F5F5;border:1px solid rgba(212,175,55,.18);border-bottom:0;border-radius:1.5rem 1.5rem 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.8);padding-bottom:env(safe-area-inset-bottom);animation:gotoSlideUp 220ms cubic-bezier(.22,1,.36,1)}
-@keyframes gotoSlideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.goto-sheet-panel{position:relative;width:100%;max-width:34rem;min-height:68dvh;max-height:92dvh;display:flex;flex-direction:column;background:#1B1B1D;color:#F5F5F5;border:1px solid rgba(212,175,55,.18);border-bottom:0;border-radius:1.5rem 1.5rem 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.8);padding-bottom:env(safe-area-inset-bottom);animation:gotoSlideUp 280ms cubic-bezier(.22,1,.36,1)}
+@keyframes gotoSlideUp{0%{transform:translateY(105%)}100%{transform:translateY(0)}}
 .goto-sheet-handle{display:block;width:2.6rem;height:.28rem;border-radius:99px;background:#6B6862;border:0;padding:0;margin:.65rem auto .35rem;cursor:pointer}
 .goto-sheet-handle:hover{background:#A89874}
 .goto-sheet-head{padding:.35rem 1.4rem .8rem;flex-shrink:0}
 .goto-sheet-head h2{margin:0;font-size:1.35rem;font-weight:700;color:#FFFFFF;letter-spacing:-.01em}
-.goto-sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:.25rem 1rem 1.15rem;flex:1}
+.goto-sheet-body{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:.35rem 1rem 1.25rem;flex:1}
 .goto-sprite{position:absolute;width:0;height:0;overflow:hidden}
-.goto-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem .25rem}
-.goto-tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.45rem;min-height:5.6rem;padding:.55rem .2rem;border:1px solid transparent;border-radius:.85rem;background:transparent;color:#F5F5F5;text-align:center;text-decoration:none;cursor:pointer;transition:background 140ms ease,border-color 140ms ease}
+.goto-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem .25rem}
+.goto-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55rem;min-height:6.4rem;padding:.6rem .2rem;border:1px solid transparent;border-radius:.85rem;background:transparent;color:#F5F5F5;text-align:center;text-decoration:none;cursor:pointer;transition:background 140ms ease,border-color 140ms ease}
 .goto-tile:hover{background:rgba(212,175,55,.08)}
 .goto-tile:active{transform:scale(.97)}
 .goto-tile[data-goto-active="true"]{border-color:#C9A04A;background:rgba(212,175,55,.06)}
-.goto-icon{width:28px;height:28px;fill:none;stroke:#D4AF37;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.goto-label{font-size:11px;font-weight:600;line-height:1.2;color:#F5F5F5;white-space:nowrap}
-.goto-bar-row{display:flex;align-items:center;gap:.8rem;width:100%;margin-top:1rem;padding:.85rem 1rem;border:1px solid rgba(212,175,55,.22);border-radius:.9rem;background:#232325;color:#F5F5F5;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.goto-icon{width:32px;height:32px;fill:none;stroke:#D4AF37;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.goto-label{font-size:11.5px;font-weight:600;line-height:1.2;color:#F5F5F5;white-space:nowrap}
+.goto-bar-row{display:flex;align-items:center;gap:.8rem;width:100%;margin-top:auto;padding-top:.85rem;padding:.85rem 1rem;border:1px solid rgba(212,175,55,.22);border-radius:.9rem;background:#232325;color:#F5F5F5;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
 .goto-bar-row:hover{background:#2B2A2C;border-color:rgba(212,175,55,.45)}
 .goto-bar-icon{width:22px;height:22px;fill:none;stroke:#D4AF37;stroke-width:1.7;stroke-linecap:round;flex-shrink:0}
 .goto-bar-chevron{width:18px;height:18px;margin-left:auto;fill:none;stroke:#D4AF37;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
