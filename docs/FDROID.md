@@ -48,23 +48,49 @@ worker still provides offline use after the first open.
 
 ## Route A — your own F-Droid repo (fastest, automated)
 
-Implemented in `.github/workflows/android.yml`. A **manual** workflow run
-(Actions → *Android (F-Droid)* → *Run workflow*) does everything:
+Implemented in `.github/workflows/android.yml`. **Every version bump merged to
+`main`** automatically does everything — no manual publishing needed once the
+signing secrets are set. A **manual** run (Actions → *Android (F-Droid)* →
+*Run workflow*) is only needed for the initial signing-key bootstrap:
 
 1. Builds the release APK **signed** with the keystore from the
    `ANDROID_RELEASE_KEYSTORE_*` repository secrets (see bootstrap below;
    locally: set those env vars and run `gradle :app:assembleRelease`).
 2. Runs fdroidserver (`fdroid update`) over the signed APK to generate the
-   signed index, and commits the generated files to `fdroid/repo/` on the
-   workflow's branch. After merge to `main`, GitHub Pages serves them at
+   signed index, and commits the generated files to `fdroid/repo/` on `main`
+   (the commits are excluded from the workflow's own `push` path filter, so
+   they cannot trigger a publish loop).
+   GitHub Pages then serves them at
    <https://satyanarayanjewellery.github.io/shop/fdroid/repo/>.
+   F-Droid picks up the new versionCode and installs the update in place.
 3. Anyone with the F-Droid app adds that URL under
    *Settings → Repositories → +*, verifies the signing fingerprint F-Droid
    shows on first add, and can then install/update **SJ Price Desk** from
    inside F-Droid like any other listing. Share the URL/QR code — only
    people who add the repo see the app.
 
-**Signing-key bootstrap (one time):** if the secrets are not set, the manual
+### In-app updates (customer v1.1.16+, admin v1.1.17+)
+
+Both APKs also update themselves without the F-Droid app: on launch they check
+`fdroid/repo/index-v1.json` on every launch/resume, and when they find a
+higher `versionCode` signed with the **same certificate** as the installed app,
+they download their official APK in the background, verify its SHA-256 against
+the index, and open Android's installer. That is an **in-place update** — one
+"Install" confirmation tap, no uninstall, and all local preferences/alerts
+(customer) or inventory/bills/audit log/settings (admin) stay intact. Installs
+signed with a different key (such as the old debug APK) are detected and shown
+a one-time uninstall/reinstall explanation instead. With F-Droid's *Automatic
+updates* enabled, the F-Droid client can still install updates silently as
+before.
+
+From **v1.1.18+**, both APKs enforce a **mandatory update gate**: whenever a
+newer version is published, the old install does not open the desk at all — it
+shows a full-screen "Update required" screen with an **Update** button. Tapping
+it downloads the verified signed APK and installs it in place right there. The
+gate is remembered locally so an outdated app stays blocked even if it is
+reopened offline; it clears automatically once the updated version launches.
+
+**Signing-key bootstrap (one time):** if the secrets are not set, a manual
 run generates a fresh keystore for that run and uploads it as the
 `fdroid-signing-backup` artifact (`release-keystore.p12` + `passwords.txt`).
 Download that artifact, keep the files backed up offline, then set the four
@@ -134,7 +160,7 @@ Pages origin, so external links (WhatsApp, maps, dialer, the GitHub token
 portal) are handed to their native apps and the wrapper can never act as a
 general browser.
 
-The manual `Android (F-Droid)` workflow builds, signs and indexes **both** APKs
+The `Android (F-Droid)` workflow (automatic on every version bump merged to `main`) builds, signs and indexes **both** APKs
 into `fdroid/repo/`. Submitting to the main F-Droid repo later means opening a
 second `New App` request from
 `android/fdroid/io.github.satyanarayanjewellery.pricedesk.admin.yml`.

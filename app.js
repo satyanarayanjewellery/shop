@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.13';
-const ADMIN_APP_VERSION = 'v1.1.13 Beta';
+const APP_VERSION = 'v1.1.21';
+const ADMIN_APP_VERSION = 'v1.1.21 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -2167,10 +2167,22 @@ function priceAlertMessage(metal, current, alerts) {
   };
 }
 
+// The Android APK wraps this page in a WebView, which has no Notification API. The wrapper
+// exposes window.SJNative instead (MainActivity.NotificationBridge); null in a normal browser.
+function nativeNotifier() {
+  const n = typeof window !== 'undefined' ? window.SJNative : null;
+  return n && typeof n.showPriceAlert === 'function' && typeof n.permission === 'function' ? n : null;
+}
+
 // Android Chrome rejects `new Notification()`; it only shows them through the service worker.
 // The tag is per metal, so a newer alert replaces the last one instead of stacking up.
 async function firePriceAlertNotification(metal, { title, body }) {
   try {
+    const native = nativeNotifier();
+    if (native) {
+      if (native.permission() === 'granted') native.showPriceAlert(title, body, `price-alert-${metal}`);
+      return;
+    }
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const options = { body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: `price-alert-${metal}`, renotify: true };
     const registration = await navigator.serviceWorker?.getRegistration();
@@ -2291,6 +2303,11 @@ function addPriceAlertFromForm() {
 function refreshPriceAlertNotifyButton() {
   const btn = document.getElementById('btn-price-alert-notify');
   if (!btn) return;
+  const native = nativeNotifier();
+  if (native) {
+    btn.hidden = native.permission() !== 'default';
+    return;
+  }
   btn.hidden = typeof Notification === 'undefined' || Notification.permission !== 'default';
 }
 
@@ -2309,8 +2326,16 @@ function initPriceAlerts() {
     renderPriceAlerts();
     showToast('Price alert removed.', 'info');
   });
+  // The Android wrapper answers the permission request asynchronously (system dialog).
+  window.addEventListener('sj-native-notify-permission', (ev) => {
+    refreshPriceAlertNotifyButton();
+    if (ev.detail === 'granted') showToast('Notifications are on. Keep the app open to get price alerts.', 'success');
+    else if (ev.detail === 'denied') showToast('Notifications are blocked. Allow them in this phone\'s app settings.', 'info');
+  });
   const notifyBtn = document.getElementById('btn-price-alert-notify');
   notifyBtn?.addEventListener?.('click', () => {
+    const native = nativeNotifier();
+    if (native) { native.requestPermission(); return; }
     if (typeof Notification === 'undefined') return;
     Promise.resolve(Notification.requestPermission()).then((permission) => {
       refreshPriceAlertNotifyButton();
@@ -5508,12 +5533,46 @@ const I18N = {
   or: {
     'nav-charts': 'ଚାର୍ଟ', 'nav-news': 'ଖବର', 'nav-rates': 'ଦର', 'nav-products': 'ଦୁକାନ', 'nav-tools': 'ଉପକରଣ',
     collection: 'ଆମ ସଂଗ୍ରହ',
-    'catalog-price-note': 'ଆନୁମାନିକ ଦର · ଆଜିର ଦର ନିଶ୍ଚିତ କରନ୍ତୁ'
+    'catalog-price-note': 'ଆନୁମାନିକ ଦର · ଆଜିର ଦର ନିଶ୍ଚିତ କରନ୍ତୁ',
+    'goto-title': 'ଯାଆନ୍ତୁ', 'goto-subtitle': 'SJ Price Deskର ଯେକୌଣସି ଅଂଶକୁ ଯାଆନ୍ତୁ',
+    'goto-views': 'ପୃଷ୍ଠା', 'goto-tools-label': 'ଉପକରଣ ଓ ସେୟାର', 'goto-settings-label': 'ସେଟିଂସ୍ ଓ ଅନ୍ୟାନ୍ୟ',
+    'goto-rates-sub': 'ଲାଇଭ ସୁନା ଓ ରୁପା ଦର', 'goto-products-sub': 'ସଂଗ୍ରହ ଓ କ୍ୟାଟାଲଗ୍',
+    'goto-news-sub': 'ବଜାର ଖବର', 'goto-charts-sub': 'ଦର ଇତିହାସ', 'goto-tools-sub': 'କ୍ୟାଲକୁଲେଟର ଓ ଅନ୍ୟ',
+    'goto-calc': 'ଦର କ୍ୟାଲକୁଲେଟର', 'goto-calc-sub': 'ବାର, ମୁଦ୍ରା ଓ ଅଳଙ୍କାର',
+    'goto-old-gold': 'ପୁରୁଣା ସୁନା', 'goto-old-gold-sub': 'ବିନିମୟ ମୂଲ୍ୟାଙ୍କନ',
+    'goto-old-silver': 'ପୁରୁଣା ରୁପା', 'goto-old-silver-sub': 'ବିନିମୟ ମୂଲ୍ୟାଙ୍କନ',
+    'goto-mintu': 'ମିଣ୍ଟୁ AI', 'goto-mintu-sub': 'ଦର ବିଷୟରେ ପଚାରନ୍ତୁ',
+    'goto-visit': 'ସାକ୍ଷାତ ବୁକ୍ କରନ୍ତୁ', 'goto-visit-sub': 'ଦୋକାନ ଆପଏଣ୍ଟମେଣ୍ଟ',
+    'goto-share': 'ଦର ସେୟାର୍', 'goto-share-sub': 'ହ୍ୱାଟ୍ସଆପ୍ ଓ ରେଟ୍ କାର୍ଡ',
+    'goto-theme': 'ଲାଇଟ୍ / ଡାର୍କ', 'goto-theme-sub': 'ରୂପ ବଦଳାନ୍ତୁ',
+    'goto-language': 'ଭାଷା', 'goto-language-sub': 'English · ଓଡ଼ିଆ · हिन्दी',
+    'goto-location': 'ସହର / ସ୍ଥାନ', 'goto-location-sub': 'ଦରର ସହର ବଦଳାନ୍ତୁ',
+    'goto-alerts': 'ଦର ଆଲର୍ଟ', 'goto-alerts-sub': 'ଲକ୍ଷ୍ୟ ଦର ରଖନ୍ତୁ',
+    'goto-whatsapp': 'ହ୍ୱାଟ୍ସଆପ୍ ଚ୍ୟାନେଲ୍', 'goto-whatsapp-sub': 'ପ୍ରତିଦିନ ଦର ସୂଚନା',
+    'goto-top': 'ଉପରକୁ ଯାଆନ୍ତୁ', 'goto-top-sub': 'ଦରକୁ ସ୍କ୍ରଲ୍ କରନ୍ତୁ',
+    'goto-active-label': 'ବର୍ତ୍ତମାନ ଦେଖୁଛନ୍ତି:', 'goto-active': 'ଦର', 'goto-done': 'ସମ୍ପନ୍ନ'
   },
   hi: {
     'nav-charts': 'चार्ट', 'nav-news': 'समाचार', 'nav-rates': 'दरें', 'nav-products': 'दुकान', 'nav-tools': 'टूल्स',
     collection: 'हमारा संग्रह',
-    'catalog-price-note': 'संकेतात्मक कीमत · आज की कीमत की पुष्टि करें'
+    'catalog-price-note': 'संकेतात्मक कीमत · आज की कीमत की पुष्टि करें',
+    'goto-title': 'जाएँ', 'goto-subtitle': 'SJ Price Desk के किसी भी भाग पर जाएँ',
+    'goto-views': 'पेज', 'goto-tools-label': 'टूल्स और शेयर', 'goto-settings-label': 'सेटिंग्स और अन्य',
+    'goto-rates-sub': 'लाइव सोना और चाँदी दरें', 'goto-products-sub': 'संग्रह और कैटलॉग',
+    'goto-news-sub': 'बाज़ार समाचार', 'goto-charts-sub': 'दर इतिहास', 'goto-tools-sub': 'कैलकुलेटर और अन्य',
+    'goto-calc': 'दर कैलकुलेटर', 'goto-calc-sub': 'बार, सिक्के और आभूषण',
+    'goto-old-gold': 'पुराना सोना', 'goto-old-gold-sub': 'विनिमय मूल्यांकन',
+    'goto-old-silver': 'पुरानी चाँदी', 'goto-old-silver-sub': 'विनिमय मूल्यांकन',
+    'goto-mintu': 'मिंटू AI', 'goto-mintu-sub': 'दरों के बारे में पूछें',
+    'goto-visit': 'विज़िट बुक करें', 'goto-visit-sub': 'शोरूम अपॉइंटमेंट',
+    'goto-share': 'दरें साझा करें', 'goto-share-sub': 'व्हाट्सऐप और रेट कार्ड',
+    'goto-theme': 'लाइट / डार्क', 'goto-theme-sub': 'रूप बदलें',
+    'goto-language': 'भाषा', 'goto-language-sub': 'English · ଓଡ଼ିଆ · हिन्दी',
+    'goto-location': 'शहर / स्थान', 'goto-location-sub': 'दर का शहर बदलें',
+    'goto-alerts': 'दर अलर्ट', 'goto-alerts-sub': 'लक्ष्य दर सेट करें',
+    'goto-whatsapp': 'व्हाट्सऐप चैनल', 'goto-whatsapp-sub': 'रोज़ाना दर अपडेट',
+    'goto-top': 'ऊपर जाएँ', 'goto-top-sub': 'दरों पर स्क्रॉल करें',
+    'goto-active-label': 'अभी देख रहे हैं:', 'goto-active': 'दरें', 'goto-done': 'पूर्ण'
   }
 };
 const FALLBACK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -5543,6 +5602,7 @@ function applyLanguage(lang) {
   document.documentElement.lang = active === 'en' ? 'en-IN' : `${active}-IN`;
   const select = document.getElementById('app-language');
   if (select && select.value !== active) select.value = active;
+  if (typeof refreshGotoActiveState === 'function') refreshGotoActiveState();
 }
 
 function initLanguage() {
@@ -5553,6 +5613,98 @@ function initLanguage() {
     select.addEventListener('change', () => applyLanguage(select.value));
   }
   applyLanguage(active);
+}
+
+// --- GO TO: AIB-style quick-navigation sheet ------------------------------
+// One bottom sheet reaches every view, tool tab, share screen and header control
+// without adding a seventh bottom-nav tab. Everything reuses existing actions.
+const GOTO_VIEW_LABELS = { rates: 'Rates', products: 'Shop', news: 'News', charts: 'Charts', tools: 'Tools' };
+const GOTO_TOOL_LABELS = {
+  calculator: 'Price calculator', 'old-gold': 'Old gold', 'old-silver': 'Old silver',
+  mintu: 'Mintu AI', visit: 'Book a visit', share: 'Share rates'
+};
+
+function refreshGotoActiveState() {
+  const sheet = document.getElementById('goto-sheet');
+  if (!sheet || sheet.classList.contains('hidden')) return;
+  const view = state.activeView;
+  const toolTab = document.querySelector('.tool-tab-btn[aria-selected="true"]')?.dataset.toolTab || 'calculator';
+  sheet.querySelectorAll('[data-goto-active]').forEach((el) => el.removeAttribute('data-goto-active'));
+  sheet.querySelector(`[data-goto-view="${view}"]`)?.setAttribute('data-goto-active', 'true');
+  if (view === 'tools') {
+    sheet.querySelector(`[data-goto-tool="${toolTab}"]`)?.setAttribute('data-goto-active', 'true');
+  }
+  const label = document.getElementById('goto-active-label');
+  if (label) {
+    const lang = currentLanguage();
+    const viewText = (lang !== 'en' && t(`goto-active-${view}`, lang)) || GOTO_VIEW_LABELS[view] || view;
+    const toolText = view === 'tools'
+      ? ` · ${(lang !== 'en' && t(`goto-${toolTab}`, lang)) || GOTO_TOOL_LABELS[toolTab] || toolTab}`
+      : '';
+    label.textContent = `${t('goto-active-label', lang)} ${viewText}${toolText}`;
+  }
+}
+
+function openGotoSheet() {
+  const sheet = openDialog('goto-sheet');
+  if (!sheet) return;
+  const trigger = document.getElementById('goto-trigger');
+  if (trigger) trigger.setAttribute('aria-expanded', 'true');
+  refreshGotoActiveState();
+}
+
+function closeGotoSheet() {
+  closeDialog('goto-sheet');
+  document.getElementById('goto-trigger')?.setAttribute('aria-expanded', 'false');
+}
+
+function initGotoSheet() {
+  const sheet = document.getElementById('goto-sheet');
+  const trigger = document.getElementById('goto-trigger');
+  if (!sheet || !trigger) return;
+  trigger.addEventListener('click', () => {
+    if (sheet.classList.contains('hidden')) openGotoSheet(); else closeGotoSheet();
+  });
+  sheet.addEventListener('click', (e) => {
+    if (e.target.closest('[data-goto-close]')) { closeGotoSheet(); return; }
+    const viewBtn = e.target.closest('[data-goto-view]');
+    if (viewBtn) {
+      closeGotoSheet();
+      switchAppView(viewBtn.dataset.gotoView);
+      return;
+    }
+    const toolBtn = e.target.closest('[data-goto-tool]');
+    if (toolBtn) {
+      closeGotoSheet();
+      switchAppView('tools');
+      switchToolTab(toolBtn.dataset.gotoTool);
+      return;
+    }
+    const actionBtn = e.target.closest('[data-goto-action]');
+    if (!actionBtn) return;
+    const action = actionBtn.dataset.gotoAction;
+    closeGotoSheet();
+    if (action === 'theme') {
+      document.getElementById('customer-theme-toggle')?.click();
+    } else if (action === 'language') {
+      const langSelect = document.getElementById('app-language');
+      if (langSelect) {
+        const order = ['en', 'or', 'hi'];
+        const next = order[(order.indexOf(langSelect.value) + 1) % order.length];
+        applyLanguage(next);
+      }
+    } else if (action === 'location') {
+      switchAppView('rates');
+      document.getElementById('location-select')?.focus();
+    } else if (action === 'alerts') {
+      switchAppView('rates');
+      document.getElementById('price-alert-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (action === 'top') {
+      switchAppView('rates');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+  document.addEventListener('customer-theme-change', refreshGotoActiveState);
 }
 
 // --- Local-only diagnostics: crash log + usage counters (never uploaded) ---
@@ -6556,7 +6708,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.13 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.21 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6818,7 +6970,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.13 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.21 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -6885,7 +7037,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.13 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.21 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
@@ -8856,6 +9008,7 @@ function bindEvents() {
       const stack = openDialogStack();
       const top = stack[stack.length - 1];
       if (top?.id === 'product-lightbox') closeProductLightbox();
+      else if (top?.id === 'goto-sheet') closeGotoSheet();
       else if (top) closeDialog(top.id);
       return;
     }
@@ -9491,6 +9644,7 @@ if (typeof globalThis !== 'undefined') {
 
   // 2. Bind UI events immediately so taps work at T=0ms
   bindEvents();
+  initGotoSheet();
   initToolsExtras();
   initPriceAlerts();
   // Paint the IST date/time in the header immediately and keep it ticking.
