@@ -1,0 +1,1 @@
+In-app updates now open Android's install confirmation directly, without the "Open with" app chooser. You still tap Install once, as Android requires.
