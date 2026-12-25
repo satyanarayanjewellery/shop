@@ -68,6 +68,7 @@ test('Admin Desk downloads and verifies updates before handing them to Android w
   assert.doesNotMatch(start, /setDestinationInExternalPublicDir/);
   assert.match(adminActivity, /handleDownloadComplete\(intent\.getLongExtra\(DownloadManager\.EXTRA_DOWNLOAD_ID, -1L\)\)/);
   assert.match(adminActivity, /handleDownloadComplete\(existingId\)/);
+  assert.match(adminActivity, /final Uri uri = downloadedUri;/);
   assert.match(adminActivity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
   assert.match(adminActivity, /if \(matches\) \{\s*installApk\(uri\);/);
   assert.match(adminActivity, /getPackageInstaller\(\)/);
@@ -141,6 +142,7 @@ test('customer app privately downloads, verifies and cleans only its own updates
   assert.doesNotMatch(start, /setDestinationInExternalPublicDir/);
   assert.match(activity, /handleDownloadComplete\(intent\.getLongExtra\(DownloadManager\.EXTRA_DOWNLOAD_ID, -1L\)\)/);
   assert.match(activity, /handleDownloadComplete\(existingId\)/);
+  assert.match(activity, /final Uri uri = downloadedUri;/);
   assert.match(activity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
   assert.match(activity, /if \(matches\) \{\s*installApk\(uri\);/);
   assert.match(activity, /getPackageInstaller\(\)/);

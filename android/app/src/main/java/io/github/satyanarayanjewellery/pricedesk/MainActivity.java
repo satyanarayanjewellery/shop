@@ -417,16 +417,17 @@ public class MainActivity extends Activity {
             failUpdate("Update download failed. Tap Update to try again.");
             return;
         }
-        Uri uri;
+        Uri downloadedUri;
         try {
-            uri = dm.getUriForDownloadedFile(id);
+            downloadedUri = dm.getUriForDownloadedFile(id);
         } catch (RuntimeException e) {
-            uri = null;
+            downloadedUri = null;
         }
-        if (uri == null) {
+        if (downloadedUri == null) {
             failUpdate("Update download failed. Tap Update to try again.");
             return;
         }
+        final Uri uri = downloadedUri;
         String expected = prefs.getString(PREF_PENDING_HASH, "");
         if (!expected.matches("^[0-9a-fA-F]{64}$")) {
             failUpdate("Update download failed integrity check. Please try again.");
