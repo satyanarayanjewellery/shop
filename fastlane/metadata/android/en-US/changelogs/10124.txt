@@ -1,0 +1,1 @@
+Fixes the Android loading-screen WebView callbacks so the release build succeeds and ships the AIB-style "Go to" sheet together with the branded loading screen.

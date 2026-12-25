@@ -918,17 +918,13 @@ public class MainActivity extends Activity {
     private class ShellClient extends WebViewClient {
 
         @Override
-        public void onPageStarted(WebView view, WebResourceRequest request, Bitmap favicon) {
-            if (request.isForMainFrame()) {
-                showLoading();
-            }
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            showLoading();
         }
 
         @Override
-        public void onPageFinished(WebView view, WebResourceRequest request) {
-            if (request.isForMainFrame()) {
-                hideLoading();
-            }
+        public void onPageFinished(WebView view, String url) {
+            hideLoading();
         }
 
         @Override
