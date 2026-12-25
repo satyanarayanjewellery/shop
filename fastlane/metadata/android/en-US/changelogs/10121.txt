@@ -1,1 +1,1 @@
-Restyled the "Go to" sheet to match the AIB reference layout: dark bottom sheet, 4-column gold line-icon grid with selected-item highlight, and an "Arrange my rate alerts" row. Opens by tapping the Satyanarayan Jewellers title or the ≡ button beside it.
+Price alerts now show as phone notifications in the Android app (allow notifications when asked). Alerts still need the app to be open.

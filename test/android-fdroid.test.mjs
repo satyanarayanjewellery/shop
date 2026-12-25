@@ -24,6 +24,16 @@ test('android wrapper version stays in lockstep with package.json', () => {
   assert.match(gradle, new RegExp(`namespace '${APP_ID}'`));
 });
 
+test('android wrapper shows price-alert notifications through a native bridge', () => {
+  assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
+  assert.match(activity, /addJavascriptInterface\(new NotificationBridge\(\), "SJNative"\)/);
+  assert.match(activity, /NotificationChannel\(/);
+  assert.match(activity, /@JavascriptInterface\s+public boolean showPriceAlert/);
+  const app = read('app.js');
+  assert.match(app, /function nativeNotifier\(\)/);
+  assert.match(app, /sj-native-notify-permission/);
+});
+
 test('wrapper is dependency-free: no proprietary or AndroidX libraries', () => {
   assert.doesNotMatch(gradle, /implementation\s|api\s+['"]|compileOnly\s/);
   // Dependency coordinates and imports only — comments legitimately name the

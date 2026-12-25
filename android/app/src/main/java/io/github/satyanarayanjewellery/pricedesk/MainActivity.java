@@ -1,15 +1,21 @@
 package io.github.satyanarayanjewellery.pricedesk;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
-import android.content.BroadcastReceiver;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.os.Build;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.content.pm.Signature;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -27,6 +33,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -108,6 +115,10 @@ public class MainActivity extends Activity {
     private static final long UPDATE_CHECK_INTERVAL_MS = 30 * 1000L;
     private static final int HTTP_TIMEOUT_MS = 8000;
 
+    private static final String CHANNEL_PRICE_ALERTS = "price_alerts";
+    private static final String PREFS_NATIVE = "sj_native";
+    private static final int REQUEST_NOTIFY = 7301;
+
     /** Paths that must stay fresh between APK releases (served live-first). */
     private static final Set<String> LIVE_FIRST_PATHS = new HashSet<>();
     static {
@@ -157,6 +168,8 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new ShellClient());
         webView.setWebChromeClient(new ShellChromeClient());
         webView.setDownloadListener(new ShellDownloadListener());
+        // Lets the web app raise price-alert notifications; the WebView has no Notification API.
+        webView.addJavascriptInterface(new NotificationBridge(), "SJNative");
 
         registerDownloadReceiver();
         boolean gateShown = restoreBlockingGate();
@@ -758,6 +771,118 @@ public class MainActivity extends Activity {
         if (!offlineFallbackShown && webView != null) {
             offlineFallbackShown = true;
             webView.loadUrl(OFFLINE_PAGE);
+        }
+    }
+
+    // ------------------------------------------------------------- notifications
+
+    private boolean isLocalPage() {
+        if (webView == null || webView.getUrl() == null) {
+            return false;
+        }
+        return LOCAL_HOST.equals(Uri.parse(webView.getUrl()).getHost());
+    }
+
+    private NotificationManager notificationManager() {
+        return (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+    }
+
+    /** "granted", "default" (never asked) or "denied". */
+    private String notificationPermissionState() {
+        NotificationManager nm = notificationManager();
+        if (nm != null && nm.areNotificationsEnabled()) {
+            return "granted";
+        }
+        SharedPreferences prefs = getSharedPreferences(PREFS_NATIVE, MODE_PRIVATE);
+        return prefs.getBoolean("notify_asked", false) ? "denied" : "default";
+    }
+
+    private void requestNotificationPermission() {
+        getSharedPreferences(PREFS_NATIVE, MODE_PRIVATE).edit().putBoolean("notify_asked", true).apply();
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFY);
+            return;
+        }
+        dispatchNotificationPermission();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_NOTIFY) {
+            dispatchNotificationPermission();
+        }
+    }
+
+    private void dispatchNotificationPermission() {
+        final String state = notificationPermissionState();
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('sj-native-notify-permission',{detail:'" + state + "'}))",
+                        null);
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void postPriceAlert(String title, String body, String tag) {
+        NotificationManager nm = notificationManager();
+        if (nm == null) {
+            return;
+        }
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel(
+                    CHANNEL_PRICE_ALERTS, getString(R.string.price_alerts_channel),
+                    NotificationManager.IMPORTANCE_DEFAULT));
+            builder = new Notification.Builder(this, CHANNEL_PRICE_ALERTS);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        Intent open = new Intent(this, MainActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pending = PendingIntent.getActivity(this, 0, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification note = builder
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setContentIntent(pending)
+                .setAutoCancel(true)
+                .build();
+        // Same tag per metal: a newer alert replaces the previous one instead of stacking.
+        nm.notify(tag, 0, note);
+    }
+
+    /** Exposed to the local web app as window.SJNative. */
+    private class NotificationBridge {
+        @JavascriptInterface
+        public String permission() {
+            return isLocalPage() ? notificationPermissionState() : "denied";
+        }
+
+        @JavascriptInterface
+        public void requestPermission() {
+            if (!isLocalPage()) {
+                return;
+            }
+            runOnUiThread(MainActivity.this::requestNotificationPermission);
+        }
+
+        @JavascriptInterface
+        public boolean showPriceAlert(String title, String body, String tag) {
+            if (!isLocalPage() || !"granted".equals(notificationPermissionState())) {
+                return false;
+            }
+            String safeTag = (tag == null || tag.isEmpty()) ? "price-alert" : tag;
+            if (safeTag.length() > 64) {
+                safeTag = safeTag.substring(0, 64);
+            }
+            postPriceAlert(title == null ? "" : title, body == null ? "" : body, safeTag);
+            return true;
         }
     }
 
