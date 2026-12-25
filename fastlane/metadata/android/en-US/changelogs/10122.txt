@@ -1,1 +1,1 @@
-In-app updates now open Android's install confirmation directly, without the "Open with" app chooser. You still tap Install once, as Android requires.
+In-app updates skip the "Open with" app chooser. On Android 12 and newer the update can install in one tap when the system allows it; otherwise you tap Install on Android's dialog once.

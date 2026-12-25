@@ -475,6 +475,11 @@ public class MainActivity extends Activity {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());
+                if (Build.VERSION.SDK_INT >= 31) {
+                    // Android 12+ can skip the confirmation for an update from the installer that
+                    // installed this app. When the system does not allow it, it shows the dialog as before.
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                }
                 int sessionId = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(sessionId)) {
                     try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r");
