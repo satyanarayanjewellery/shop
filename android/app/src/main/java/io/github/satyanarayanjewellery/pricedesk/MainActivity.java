@@ -1,3 +1,5 @@
+package io.github.satyanarayanjewellery.pricedesk;
+
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -63,7 +65,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-package io.github.satyanarayanjewellery.pricedesk;
 
 
 

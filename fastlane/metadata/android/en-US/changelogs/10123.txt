@@ -1,0 +1,1 @@
+Fixes the Android package declaration so the release build succeeds and ships the AIB-style "Go to" sheet with the branded loading screen.
