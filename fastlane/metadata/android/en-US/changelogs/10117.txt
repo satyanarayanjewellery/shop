@@ -1,0 +1,1 @@
+In-app in-place updates now also arrive in SJ Admin Desk: new versions download and install without uninstalling, keeping inventory, bills, audit log and settings. Customer desk updates work the same way.

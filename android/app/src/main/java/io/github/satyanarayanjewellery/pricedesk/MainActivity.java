@@ -2,6 +2,7 @@ package io.github.satyanarayanjewellery.pricedesk;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -12,9 +13,22 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.Signature;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -28,19 +42,30 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Dependency-free Android wrapper for the Satyanarayan Jewellers Price Desk.
@@ -58,6 +83,12 @@ import java.util.Set;
  *       maps links open their native apps, downloads go to the Downloads
  *       folder, video gets real fullscreen, and the private Admin Desk path is
  *       blocked so this customer build can never reach it.</li>
+ *   <li>In-app updates: on launch the wrapper checks the signed F-Droid repo
+ *       index for a newer versionCode signed with the SAME certificate, downloads
+ *       the official APK in the background, verifies its SHA-256, and hands it
+ *       to the system installer — an in-place update with no uninstall and no
+ *       loss of local data. Installs from a different key (e.g. a debug APK) get
+ *       a clear one-time uninstall/reinstall explanation instead.</li>
  *   <li>No AndroidX, no Google Play services, no Firebase, no analytics.</li>
  * </ul>
  */
@@ -68,6 +99,21 @@ public class MainActivity extends Activity {
     private static final String OFFLINE_PAGE = "https://" + LOCAL_HOST + "/offline.html";
     private static final String LIVE_BASE = "https://satyanarayanjewellery.github.io/shop";
     private static final String LIVE_HOST = "satyanarayanjewellery.github.io";
+    private static final String UPDATE_REPO_URL = LIVE_BASE + "/fdroid/repo/";
+    private static final String UPDATE_INDEX_URL = UPDATE_REPO_URL + "index-v1.json";
+    private static final String UPDATE_PREFS = "sj_updater";
+    private static final String PREF_LAST_CHECK = "last_check";
+    private static final String PREF_PENDING_ID = "pending_download_id";
+    private static final String PREF_PENDING_HASH = "pending_hash";
+    private static final String PREF_PENDING_VERSION = "pending_version";
+    private static final String PREF_BLOCK_CODE = "block_code";
+    private static final String PREF_BLOCK_VERSION = "block_version";
+    private static final String PREF_BLOCK_APK = "block_apk";
+    private static final String PREF_BLOCK_HASH = "block_hash";
+    private static final String PREF_BLOCK_SAME_SIGNER = "block_same_signer";
+    // Check on every open; short guard only avoids duplicate fetches between onCreate/onResume.
+    private static final long UPDATE_CHECK_INTERVAL_MS = 30 * 1000L;
+    private static final int HTTP_TIMEOUT_MS = 8000;
 
     private static final String CHANNEL_PRICE_ALERTS = "price_alerts";
     private static final String PREFS_NATIVE = "sj_native";
@@ -86,6 +132,12 @@ public class MainActivity extends Activity {
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private boolean offlineFallbackShown;
+    private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private BroadcastReceiver downloadReceiver;
+    private View updateGateView;
+    private Button updateGateButton;
+    private ProgressBar updateGateProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +171,11 @@ public class MainActivity extends Activity {
         // Lets the web app raise price-alert notifications; the WebView has no Notification API.
         webView.addJavascriptInterface(new NotificationBridge(), "SJNative");
 
+        registerDownloadReceiver();
+        boolean gateShown = restoreBlockingGate();
+        checkForUpdate();
+
+        if (gateShown) return;
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
             return;
@@ -162,16 +219,354 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.onResume();
         }
+        checkForUpdate();
     }
 
     @Override
     protected void onDestroy() {
+        if (downloadReceiver != null) {
+            try {
+                unregisterReceiver(downloadReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // Receiver was never registered.
+            }
+            downloadReceiver = null;
+        }
+        updateExecutor.shutdownNow();
         if (webView != null) {
             webView.removeAllViews();
             webView.destroy();
             webView = null;
         }
         super.onDestroy();
+    }
+
+    // ----------------------------------------------------------- in-app updates
+
+    /** Background check against the shop's signed F-Droid repository index. */
+    private void checkForUpdate() {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        if (now - prefs.getLong(PREF_LAST_CHECK, 0L) < UPDATE_CHECK_INTERVAL_MS) {
+            return;
+        }
+        prefs.edit().putLong(PREF_LAST_CHECK, now).apply();
+        updateExecutor.execute(() -> {
+            try {
+                JSONObject candidate = parseLatestUpdate(httpGet(UPDATE_INDEX_URL));
+                if (candidate == null) return;
+                int code = candidate.optInt("versionCode", -1);
+                if (code <= BuildConfig.VERSION_CODE) return;
+                String signer = candidate.optString("signer", "");
+                String ownSigner = ownSignerSha256();
+                boolean sameSigner = !ownSigner.isEmpty() && signer.equalsIgnoreCase(ownSigner);
+                String apkName = candidate.optString("apkName", "");
+                String hash = candidate.optString("hash", "");
+                String versionName = candidate.optString("versionName", "");
+                if (!apkName.matches("^sj-price-desk-[0-9]+\\.[0-9]+\\.[0-9]+\\.apk$")
+                        || !hash.matches("^[0-9a-fA-F]{64}$")) {
+                    return;
+                }
+                // Mandatory update gate: an outdated install cannot open the
+                // desk; it shows an Update button that installs in place.
+                mainHandler.post(() -> showUpdateGate(versionName, apkName, hash, sameSigner, code));
+            } catch (Exception ignored) {
+                // Offline, repo unavailable or malformed index: never disturb the price desk.
+            }
+        });
+    }
+
+    /** Latest published APK for this package, or null when nothing newer exists. */
+    private static JSONObject parseLatestUpdate(String json) throws Exception {
+        JSONObject root = new JSONObject(json);
+        JSONObject packages = root.optJSONObject("packages");
+        if (packages == null) return null;
+        JSONArray apks = packages.optJSONArray(BuildConfig.APPLICATION_ID);
+        if (apks == null) return null;
+        JSONObject best = null;
+        int bestCode = BuildConfig.VERSION_CODE;
+        for (int i = 0; i < apks.length(); i++) {
+            JSONObject apk = apks.getJSONObject(i);
+            int code = apk.optInt("versionCode", -1);
+            if (code > bestCode) {
+                bestCode = code;
+                best = apk;
+            }
+        }
+        return best;
+    }
+
+    /** SHA-256 of this install's signing certificate, for in-place update gating. */
+    private String ownSignerSha256() throws Exception {
+        PackageManager pm = getPackageManager();
+        Signature[] sigs;
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageInfo info = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            sigs = info.signingInfo != null ? info.signingInfo.getApkContentsSigners() : new Signature[0];
+        } else {
+            PackageInfo info = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+            sigs = info.signatures != null ? info.signatures : new Signature[0];
+        }
+        if (sigs.length == 0) return "";
+        return sha256Hex(sigs[0].toByteArray());
+    }
+
+    private static String sha256Hex(byte[] bytes) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder out = new StringBuilder(digest.length * 2);
+        for (byte b : digest) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+
+    private static String httpGet(String url) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(HTTP_TIMEOUT_MS);
+        connection.setReadTimeout(HTTP_TIMEOUT_MS);
+        connection.setRequestProperty("Accept-Encoding", "identity");
+        try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private void registerDownloadReceiver() {
+        downloadReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+                if (id < 0 || id != prefs.getLong(PREF_PENDING_ID, -1L)) return;
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (dm == null) return;
+                Uri uri = dm.getUriForDownloadedFile(id);
+                if (uri == null) return;
+                updateExecutor.execute(() -> {
+                    try {
+                        String expected = prefs.getString(PREF_PENDING_HASH, "");
+                        if (!expected.equalsIgnoreCase(sha256OfUri(uri))) {
+                            mainHandler.post(() -> {
+                                clearPendingUpdate();
+                                resetUpdateGate();
+                                Toast.makeText(MainActivity.this, "Update download failed integrity check. Please try again.", Toast.LENGTH_LONG).show();
+                            });
+                            return;
+                        }
+                        mainHandler.post(() -> {
+                            installApk(uri);
+                            resetUpdateGate();
+                        });
+                    } catch (Exception ignored) {
+                        mainHandler.post(MainActivity.this::clearPendingUpdate);
+                    }
+                });
+            }
+        };
+        registerReceiver(downloadReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+    }
+
+    private String sha256OfUri(Uri uri) throws IOException {
+        MessageDigest md;
+        try {
+            md = MessageDigest.getInstance("SHA-256");
+        } catch (Exception e) {
+            return "";
+        }
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return "";
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
+        }
+        StringBuilder out = new StringBuilder(64);
+        for (byte b : md.digest()) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+
+    private void clearPendingUpdate() {
+        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
+                .remove(PREF_PENDING_ID).remove(PREF_PENDING_HASH).remove(PREF_PENDING_VERSION).apply();
+    }
+
+    private void startUpdateDownload(String apkName, String hash, String versionName) {
+        if (isFinishing() || isDestroyed()) return;
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            showInstallPermissionDialog(versionName);
+            return;
+        }
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (dm == null) return;
+
+        // Do not enqueue the same update twice if it is already downloading/done.
+        long existingId = prefs.getLong(PREF_PENDING_ID, -1L);
+        if (existingId > 0 && versionName.equals(prefs.getString(PREF_PENDING_VERSION, ""))) {
+            DownloadManager.Query query = new DownloadManager.Query();
+            query.setFilterById(existingId);
+            try (Cursor row = dm.query(query)) {
+                if (row != null && row.moveToFirst()) {
+                    int status = row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        Uri uri = dm.getUriForDownloadedFile(existingId);
+                        if (uri != null) {
+                            installApk(uri);
+                            return;
+                        }
+                    } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        DownloadManager.Request req = new DownloadManager.Request(Uri.parse(UPDATE_REPO_URL + apkName));
+        req.setMimeType("application/vnd.android.package-archive");
+        req.setTitle("SJ Price Desk " + versionName);
+        req.setDescription("In-place update — your saved data stays on the phone");
+        req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, apkName);
+        req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        req.setAllowedOverMetered(true);
+        req.setAllowedOverRoaming(true);
+        long id;
+        try {
+            id = dm.enqueue(req);
+        } catch (RuntimeException e) {
+            return;
+        }
+        prefs.edit().putLong(PREF_PENDING_ID, id).putString(PREF_PENDING_HASH, hash)
+                .putString(PREF_PENDING_VERSION, versionName).apply();
+        Toast.makeText(this, "Downloading SJ Price Desk " + versionName + "…", Toast.LENGTH_LONG).show();
+    }
+
+    /** Launch Android's installer; same signer + higher versionCode = in-place update. */
+    private void installApk(Uri uri) {
+        if (isFinishing() || isDestroyed()) return;
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            showInstallPermissionDialog(getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
+                    .getString(PREF_PENDING_VERSION, "update"));
+            return;
+        }
+        Intent install = new Intent(Intent.ACTION_VIEW);
+        install.setDataAndType(uri, "application/vnd.android.package-archive");
+        install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(install);
+            clearPendingUpdate();
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Could not open the installer. Download the update from the F-Droid repo.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showInstallPermissionDialog(String versionName) {
+        new AlertDialog.Builder(this)
+                .setTitle("Update ready: " + versionName)
+                .setMessage("Allow this app to install updates. The new version replaces this one without uninstalling or losing your data.")
+                .setPositiveButton("Enable", (dialog, which) -> {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (RuntimeException e) {
+                            openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
+                        }
+                    }
+                    resetUpdateGate();
+                })
+                .setNegativeButton("Later", (dialog, which) -> resetUpdateGate())
+                .show();
+    }
+
+    /** Re-show the blocking gate offline until this install reaches the required version. */
+    private boolean restoreBlockingGate() {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        int blockCode = prefs.getInt(PREF_BLOCK_CODE, 0);
+        if (blockCode <= BuildConfig.VERSION_CODE) {
+            prefs.edit().remove(PREF_BLOCK_CODE).remove(PREF_BLOCK_VERSION)
+                    .remove(PREF_BLOCK_APK).remove(PREF_BLOCK_HASH)
+                    .remove(PREF_BLOCK_SAME_SIGNER).apply();
+            return false;
+        }
+        showUpdateGate(
+                prefs.getString(PREF_BLOCK_VERSION, ""),
+                prefs.getString(PREF_BLOCK_APK, ""),
+                prefs.getString(PREF_BLOCK_HASH, ""),
+                prefs.getBoolean(PREF_BLOCK_SAME_SIGNER, false),
+                blockCode);
+        return true;
+    }
+
+    /** Full-screen, non-dismissible update gate: old versions cannot open the desk. */
+    private void showUpdateGate(String versionName, String apkName, String hash,
+                                boolean sameSigner, int code) {
+        if (isFinishing() || isDestroyed()) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        prefs.edit()
+                .putInt(PREF_BLOCK_CODE, code)
+                .putString(PREF_BLOCK_VERSION, versionName)
+                .putString(PREF_BLOCK_APK, apkName)
+                .putString(PREF_BLOCK_HASH, hash)
+                .putBoolean(PREF_BLOCK_SAME_SIGNER, sameSigner)
+                .apply();
+        if (updateGateView != null) return;
+
+        LinearLayout gate = new LinearLayout(this);
+        gate.setOrientation(LinearLayout.VERTICAL);
+        gate.setGravity(Gravity.CENTER);
+        gate.setBackgroundColor(Color.parseColor("#0B0708"));
+        int pad = (int) (28 * getResources().getDisplayMetrics().density);
+        gate.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("Update required");
+        title.setTextColor(Color.parseColor("#E5C55B"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        title.setGravity(Gravity.CENTER);
+        title.setTypeface(null, Typeface.BOLD);
+
+        TextView msg = new TextView(this);
+        msg.setText(sameSigner
+                ? "A new version (" + versionName + ") is ready. Tap Update to install it right here — no uninstall, and your saved rates and alerts stay intact."
+                : "A new version (" + versionName + ") is ready, but this install has a different signing key (such as a debug APK). Uninstall it once and install SJ Price Desk from the shop's F-Droid repository; future updates will then install in place.");
+        msg.setTextColor(Color.parseColor("#EDE3D3"));
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        msg.setGravity(Gravity.CENTER);
+
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setVisibility(View.GONE);
+
+        Button action = new Button(this);
+        action.setText(sameSigner ? "Update" : "Open F-Droid repo");
+        action.setOnClickListener(v -> {
+            if (sameSigner) {
+                progress.setVisibility(View.VISIBLE);
+                action.setEnabled(false);
+                startUpdateDownload(apkName, hash, versionName);
+            } else {
+                openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
+            }
+        });
+
+        gate.addView(title);
+        gate.addView(msg);
+        gate.addView(progress);
+        gate.addView(action);
+        root.addView(gate, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webView.setVisibility(View.GONE);
+        updateGateView = gate;
+        updateGateButton = action;
+        updateGateProgress = progress;
+    }
+
+    private void resetUpdateGate() {
+        if (updateGateButton != null) updateGateButton.setEnabled(true);
+        if (updateGateProgress != null) updateGateProgress.setVisibility(View.GONE);
     }
 
     // ------------------------------------------------------------------ views

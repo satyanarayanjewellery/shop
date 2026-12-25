@@ -1,1 +1,1 @@
-Price alerts now show as phone notifications in the Android app (allow notifications when asked). Alerts still need the app to be open.
+Added an AIB-style "Go to" quick-navigation sheet in the header with tiles for every view (Rates, Shop, News, Charts, Tools), all tool tabs and share screens (calculator, old gold/silver, Mintu AI, book a visit, share rates), and one-tap shortcuts for light/dark theme, language, city, price alerts, the WhatsApp channel and back to top. Works in English, Odia and Hindi.

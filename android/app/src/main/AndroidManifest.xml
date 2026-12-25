@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Price-alert notifications (Android 13+ asks at runtime; see MainActivity). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- In-app updates: request the system installer for a same-signer APK. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- External intents the wrapper hands off to other apps (dialer, mail,
          WhatsApp, browser, app store). Required for visibility on API 30+. -->

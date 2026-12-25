@@ -69,6 +69,27 @@ signing secrets are set. A **manual** run (Actions → *Android (F-Droid)* →
    inside F-Droid like any other listing. Share the URL/QR code — only
    people who add the repo see the app.
 
+### In-app updates (customer v1.1.16+, admin v1.1.17+)
+
+Both APKs also update themselves without the F-Droid app: on launch they check
+`fdroid/repo/index-v1.json` on every launch/resume, and when they find a
+higher `versionCode` signed with the **same certificate** as the installed app,
+they download their official APK in the background, verify its SHA-256 against
+the index, and open Android's installer. That is an **in-place update** — one
+"Install" confirmation tap, no uninstall, and all local preferences/alerts
+(customer) or inventory/bills/audit log/settings (admin) stay intact. Installs
+signed with a different key (such as the old debug APK) are detected and shown
+a one-time uninstall/reinstall explanation instead. With F-Droid's *Automatic
+updates* enabled, the F-Droid client can still install updates silently as
+before.
+
+From **v1.1.18+**, both APKs enforce a **mandatory update gate**: whenever a
+newer version is published, the old install does not open the desk at all — it
+shows a full-screen "Update required" screen with an **Update** button. Tapping
+it downloads the verified signed APK and installs it in place right there. The
+gate is remembered locally so an outdated app stays blocked even if it is
+reopened offline; it clears automatically once the updated version launches.
+
 **Signing-key bootstrap (one time):** if the secrets are not set, a manual
 run generates a fresh keystore for that run and uploads it as the
 `fdroid-signing-backup` artifact (`release-keystore.p12` + `passwords.txt`).
