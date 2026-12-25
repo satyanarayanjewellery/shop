@@ -1,0 +1,1 @@
+Price alerts now show as phone notifications in the Android app (allow notifications when asked). Alerts still need the app to be open.
