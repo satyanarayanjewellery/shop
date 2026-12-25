@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
     private static final String PREF_PENDING_ID = "pending_download_id";
     private static final String PREF_PENDING_HASH = "pending_hash";
     private static final String PREF_PENDING_VERSION = "pending_version";
+    private static final String PREF_PENDING_APK = "pending_apk";
     private static final String PREF_ONBOARDING_SEEN = "install_permission_onboarding_seen";
     private static final String PREF_REQUESTED_VERSION = "requested_update_version";
     private static final String PREF_BLOCK_CODE = "block_code";
@@ -128,6 +129,11 @@ public class MainActivity extends Activity {
     private AlertDialog permissionDialog;
     private boolean verificationInProgress;
     private boolean installSessionInProgress;
+    // True while the committed session asked Android to skip user action, and
+    // whether the one retry that asks for user action has already been used.
+    private boolean installRequestedSilent;
+    private boolean installRetriedWithUserAction;
+    private Uri pendingInstallUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -358,12 +364,11 @@ public class MainActivity extends Activity {
                 handleDownloadComplete(intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L));
             }
         };
-        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
-        } else {
-            registerReceiver(downloadReceiver, filter);
-        }
+        // ACTION_DOWNLOAD_COMPLETE is a protected system broadcast: Android
+        // expects no exported flag for receivers registered only for system
+        // broadcasts, so plain registration is both required and safest here.
+        registerReceiver(downloadReceiver,
+                new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
     }
 
     /** The broadcast and the resume path use the same integrity check before installation. */
@@ -398,6 +403,12 @@ public class MainActivity extends Activity {
             downloadedUri = dm.getUriForDownloadedFile(id);
         } catch (RuntimeException e) {
             downloadedUri = null;
+        }
+        if (downloadedUri == null) {
+            // Some Android/OEM builds return no Uri for downloads kept in the
+            // app-private folder; recover the file from the download row or
+            // the pending APK name instead of deleting a good download.
+            downloadedUri = resolveDownloadedUri(dm, id);
         }
         if (downloadedUri == null) {
             failUpdate("Update download failed. Tap Update to try again.");
@@ -435,6 +446,27 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Local file Uri for a completed updater download, across OEM DownloadManager variants. */
+    private Uri resolveDownloadedUri(DownloadManager dm, long id) {
+        try (Cursor row = dm.query(new DownloadManager.Query().setFilterById(id))) {
+            if (row != null && row.moveToFirst()) {
+                int index = row.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                String local = index >= 0 ? row.getString(index) : null;
+                if (local != null && !local.isEmpty()) return Uri.parse(local);
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to the pending-file lookup below.
+        }
+        String apkName = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
+                .getString(PREF_PENDING_APK, "");
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir != null && !apkName.isEmpty()) {
+            File file = new File(dir, apkName);
+            if (file.isFile()) return Uri.fromFile(file);
+        }
+        return null;
+    }
+
     private String sha256OfUri(Uri uri) throws IOException {
         MessageDigest md;
         try {
@@ -456,7 +488,11 @@ public class MainActivity extends Activity {
     private void clearPendingDownload() {
         SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
         long id = prefs.getLong(PREF_PENDING_ID, -1L);
-        prefs.edit().remove(PREF_PENDING_ID).remove(PREF_PENDING_HASH).remove(PREF_PENDING_VERSION).apply();
+        prefs.edit().remove(PREF_PENDING_ID).remove(PREF_PENDING_HASH)
+                .remove(PREF_PENDING_VERSION).remove(PREF_PENDING_APK).apply();
+        installRequestedSilent = false;
+        installRetriedWithUserAction = false;
+        pendingInstallUri = null;
         if (id > 0) {
             DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             if (dm != null) {
@@ -569,6 +605,9 @@ public class MainActivity extends Activity {
             clearPendingDownload();
         }
 
+        installRequestedSilent = false;
+        installRetriedWithUserAction = false;
+        pendingInstallUri = null;
         DownloadManager.Request req = new DownloadManager.Request(Uri.parse(UPDATE_REPO_URL + apkName));
         req.setMimeType("application/vnd.android.package-archive");
         req.setTitle("SJ Admin Desk " + versionName);
@@ -586,7 +625,8 @@ public class MainActivity extends Activity {
             return;
         }
         prefs.edit().putLong(PREF_PENDING_ID, id).putString(PREF_PENDING_HASH, hash)
-                .putString(PREF_PENDING_VERSION, versionName).apply();
+                .putString(PREF_PENDING_VERSION, versionName)
+                .putString(PREF_PENDING_APK, apkName).apply();
         Toast.makeText(this, "Downloading SJ Admin Desk " + versionName + "…", Toast.LENGTH_LONG).show();
     }
 
@@ -621,7 +661,27 @@ public class MainActivity extends Activity {
                     clearPendingUpdate();
                 } else {
                     installSessionInProgress = false;
-                    failUpdate("The update was not installed. Tap Update to try again.");
+                    String statusMessage = intent.getStringExtra(
+                            PackageInstaller.EXTRA_STATUS_MESSAGE);
+                    if (installRequestedSilent && !installRetriedWithUserAction
+                            && pendingInstallUri != null) {
+                        // Xiaomi/HyperOS (MIUI) and some other OEM firmwares abort a
+                        // silent self-update session with "Permission denied" before
+                        // any Install window can appear. Retry once with the system
+                        // default, which makes Android ask for user action instead.
+                        installRetriedWithUserAction = true;
+                        installDownloadedApk(pendingInstallUri, false);
+                    } else if (pendingInstallUri != null
+                            && openSystemInstaller(pendingInstallUri)) {
+                        // Classic installer intent launched; the user confirms there.
+                        // Keep the pending download so a cancelled install can retry.
+                        installRequestedSilent = false;
+                        installRetriedWithUserAction = false;
+                        pendingInstallUri = null;
+                        resetUpdateGate();
+                    } else {
+                        failUpdate(installFailureMessage(statusMessage));
+                    }
                 }
             }
         };
@@ -635,6 +695,12 @@ public class MainActivity extends Activity {
 
     /** Installs the downloaded APK via PackageInstaller: same signer + higher versionCode = in-place update. */
     private void installApk(Uri uri) {
+        // Xiaomi/HyperOS (MIUI) firmware refuses silent sessions, so there the
+        // system default (user confirmation) is requested from the start.
+        installDownloadedApk(uri, !isXiaomiFamilyDevice());
+    }
+
+    private void installDownloadedApk(Uri uri, boolean allowSilentInstall) {
         if (isFinishing() || isDestroyed() || installSessionInProgress) return;
         if (!canInstallUpdates()) {
             resetUpdateGate();
@@ -643,6 +709,8 @@ public class MainActivity extends Activity {
             return;
         }
         installSessionInProgress = true;
+        installRequestedSilent = allowSilentInstall && Build.VERSION.SDK_INT >= 31;
+        pendingInstallUri = uri;
         showUpdateBusy();
         updateExecutor.execute(() -> {
             try {
@@ -650,7 +718,7 @@ public class MainActivity extends Activity {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());
-                if (Build.VERSION.SDK_INT >= 31) {
+                if (installRequestedSilent) {
                     // Eligible self-updates can skip the extra confirmation; Android and Play
                     // Protect may still require user action on some devices or APKs.
                     params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
@@ -678,10 +746,76 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 mainHandler.post(() -> {
                     installSessionInProgress = false;
-                    failUpdate("Could not start the update. Tap Update to try again.");
+                    if (installRequestedSilent && !installRetriedWithUserAction) {
+                        // Same OEM silent-session refusal as in the status
+                        // receiver: retry once with user action required.
+                        installRetriedWithUserAction = true;
+                        installDownloadedApk(uri, false);
+                    } else if (openSystemInstaller(uri)) {
+                        // Classic installer intent launched; keep the pending
+                        // download so a cancelled install can retry from Update.
+                        installRequestedSilent = false;
+                        installRetriedWithUserAction = false;
+                        pendingInstallUri = null;
+                        resetUpdateGate();
+                    } else {
+                        failUpdate("Could not start the update. Tap Update to try again.");
+                    }
                 });
             }
         });
+    }
+
+    /**
+     * Xiaomi-family firmware (MIUI/HyperOS on Xiaomi, Redmi and POCO phones)
+     * aborts PackageInstaller sessions that ask to skip user action with
+     * INSTALL_FAILED_ABORTED ("Permission denied") before any confirmation
+     * window appears, even though installs with user action work fine. Never
+     * request a silent session there; every other device still tries it first
+     * and retries with user action if the firmware refuses.
+     */
+    private static boolean isXiaomiFamilyDevice() {
+        String manufacturer = Build.MANUFACTURER == null ? ""
+                : Build.MANUFACTURER.toLowerCase(Locale.ROOT);
+        String brand = Build.BRAND == null ? ""
+                : Build.BRAND.toLowerCase(Locale.ROOT);
+        return manufacturer.contains("xiaomi") || brand.contains("xiaomi")
+                || brand.contains("redmi") || brand.contains("poco");
+    }
+
+    /**
+     * Last-resort classic installer intent (the pre-session flow). Used only
+     * when PackageInstaller sessions are refused even with user action, e.g.
+     * by OEM firmware that blocks session installs from sideloaded apps; the
+     * user confirms in Android's installer screen.
+     */
+    private boolean openSystemInstaller(Uri uri) {
+        if (uri == null || isFinishing() || isDestroyed()) return false;
+        try {
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(install);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Human-readable install failure, naming the Android reason when it gives one. */
+    private static String installFailureMessage(String statusMessage) {
+        String detail = statusMessage == null || statusMessage.trim().isEmpty()
+                ? "" : " (" + statusMessage.trim() + ")";
+        if (statusMessage != null
+                && statusMessage.toLowerCase(Locale.ROOT).contains("signature")) {
+            return "The update was not installed" + detail
+                    + ". This copy was signed with a different key: uninstall it once,"
+                    + " then install the current version from the shop's F-Droid repo."
+                    + " Future updates will install in place.";
+        }
+        return "The update was not installed" + detail
+                + ". Tap Update to try again.";
     }
 
     /** One-time setup on first open; update permission is a special Android setting, not a runtime prompt. */
