@@ -11,6 +11,13 @@ const manifest = read('android/app/src/main/AndroidManifest.xml');
 const activity = read(
   'android/app/src/main/java/io/github/satyanarayanjewellery/pricedesk/MainActivity.java'
 );
+const adminId = `${APP_ID}.admin`;
+const adminGradle = read('android/admin/build.gradle');
+const adminManifest = read('android/admin/src/main/AndroidManifest.xml');
+const adminActivity = read(
+  'android/admin/src/main/java/io/github/satyanarayanjewellery/pricedesk/admin/MainActivity.java'
+);
+const adminFdroidYml = read(`android/fdroid/${adminId}.yml`);
 const fdroidYml = read(`android/fdroid/${APP_ID}.yml`);
 const androidVersionCode = (v) => {
   const [major, minor, patch] = v.split('.').map(Number);
@@ -22,6 +29,149 @@ test('android wrapper version stays in lockstep with package.json', () => {
   assert.match(gradle, new RegExp(`versionCode ${androidVersionCode(pkg.version)}\\b`));
   assert.match(gradle, new RegExp(`applicationId '${APP_ID}'`));
   assert.match(gradle, new RegExp(`namespace '${APP_ID}'`));
+});
+
+test('Admin Desk asks for install permission once and resumes only a requested update', () => {
+  assert.match(adminGradle, new RegExp(`applicationId '${adminId}'`));
+  assert.match(adminGradle, new RegExp(`versionCode ${androidVersionCode(pkg.version)}\\b`));
+  assert.match(adminGradle, new RegExp(`versionName "${pkg.version}"`));
+  assert.match(adminFdroidYml, new RegExp(`versionName: ${pkg.version.replaceAll('.', '\\.')}`));
+  assert.match(adminFdroidYml, new RegExp(`versionCode: ${androidVersionCode(pkg.version)}\\b`));
+  assert.match(adminManifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
+  const onResume = adminActivity.split('protected void onResume() {')[1].split('protected void onDestroy() {')[0];
+  assert.match(onResume, /webView\.onResume\(\);/);
+  assert.match(onResume, /checkForUpdate\(\);\s*resumeRequestedUpdate\(\);/);
+  assert.match(onResume, /maybeShowInstallPermissionOnboarding\(\);/);
+  assert.match(adminActivity, /if \(prefs\.getBoolean\(PREF_ONBOARDING_SEEN, false\)\) return;/);
+  assert.match(adminActivity, /putBoolean\(PREF_ONBOARDING_SEEN, true\)/);
+  assert.match(adminActivity, /Build\.VERSION\.SDK_INT < 26 \|\| getPackageManager\(\)\.canRequestPackageInstalls\(\)/);
+  assert.match(adminActivity, /showInstallPermissionDialog\(null, true\)/);
+  assert.match(adminActivity, /Settings\.ACTION_MANAGE_UNKNOWN_APP_SOURCES/);
+  assert.match(adminActivity, /setPositiveButton\("Enable"/);
+  assert.match(adminActivity, /setNegativeButton\(onboarding \? "Not now" : "Later"/);
+  assert.match(adminActivity, /putString\(PREF_REQUESTED_VERSION, versionName\)/);
+  assert.match(adminActivity, /requested\.equals\(prefs\.getString\(PREF_BLOCK_VERSION, ""\)\)/);
+  assert.match(adminActivity, /prefs\.getBoolean\(PREF_BLOCK_SAME_SIGNER, false\)/);
+  assert.match(adminActivity, /startUpdateDownload\(prefs\.getString\(PREF_BLOCK_APK, ""\),\s*prefs\.getString\(PREF_BLOCK_HASH, ""\), requested\)/);
+  const check = adminActivity.split('private void checkForUpdate() {')[1].split('private static JSONObject parseLatestUpdate')[0];
+  assert.doesNotMatch(check, /startUpdateDownload\(/);
+  assert.match(check, /showUpdateGate\(versionName, apkName, hash, sameSigner, code\)/);
+});
+
+test('Admin Desk downloads and verifies updates before handing them to Android without extra app prompts', () => {
+  assert.match(adminManifest, /android\.permission\.UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
+  assert.match(adminActivity, /action\.setText\(sameSigner \? "Update" : "Open F-Droid repo"\)/);
+  assert.match(adminActivity, /startUpdateDownload\(apkName, hash, versionName\)/);
+  assert.match(adminActivity, /signer\.equalsIgnoreCase\(ownSigner\)/);
+  const start = adminActivity.split('private void startUpdateDownload(')[1].split('private static final String ACTION_INSTALL_STATUS')[0];
+  assert.match(start, /req\.setDestinationInExternalFilesDir\(this, Environment\.DIRECTORY_DOWNLOADS, apkName\)/);
+  assert.doesNotMatch(start, /setDestinationInExternalPublicDir/);
+  assert.match(adminActivity, /handleDownloadComplete\(intent\.getLongExtra\(DownloadManager\.EXTRA_DOWNLOAD_ID, -1L\)\)/);
+  assert.match(adminActivity, /handleDownloadComplete\(existingId\)/);
+  assert.match(adminActivity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
+  assert.match(adminActivity, /if \(matches\) \{\s*installApk\(uri\);/);
+  assert.match(adminActivity, /getPackageInstaller\(\)/);
+  assert.match(adminActivity, /params\.setAppPackageName\(getPackageName\(\)\)/);
+  assert.match(adminActivity, /params\.setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED\)/);
+  assert.match(adminActivity, /session\.commit\(statusPending\.getIntentSender\(\)\)/);
+  assert.match(adminActivity, /PackageInstaller\.STATUS_PENDING_USER_ACTION/);
+  assert.match(adminActivity, /startActivity\(confirm\)/);
+  assert.match(adminActivity, /verificationInProgress \|\| installSessionInProgress/);
+  assert.match(adminActivity, /failUpdate\("Update download failed\. Tap Update to try again\."\)/);
+});
+
+test('Admin Desk cleans only its own update APKs and keeps normal Downloads unchanged', () => {
+  assert.match(adminActivity, /cleanupOwnedUpdateDownloads\(getSharedPreferences\(UPDATE_PREFS, MODE_PRIVATE\)\s*\.getLong\(PREF_PENDING_ID, -1L\)\)/);
+  assert.match(adminActivity, /cleanupOwnedUpdateDownloads\(-1L\)/);
+  assert.match(adminActivity, /if \(id == keepId\) continue;/);
+  assert.match(adminActivity, /title\.startsWith\("SJ Admin Desk "\)/);
+  assert.match(adminActivity, /uri\.startsWith\(UPDATE_REPO_URL\)/);
+  assert.match(adminActivity, /uri\.substring\(UPDATE_REPO_URL\.length\(\)\)\.matches\(UPDATE_APK_PATTERN\)/);
+  assert.match(adminActivity, /dm\.remove\(ids\)/);
+  assert.match(adminActivity, /file\.isFile\(\) && file\.getName\(\)\.matches\(UPDATE_APK_FILE_PATTERN\)/);
+  const javaPattern = (name) => {
+    const match = adminActivity.match(new RegExp(`String ${name} =\\s*"([^"]+)"`));
+    assert.ok(match, `${name} must exist`);
+    return new RegExp(match[1].replaceAll('\\\\', '\\'));
+  };
+  const official = javaPattern('UPDATE_APK_PATTERN');
+  const privateFile = javaPattern('UPDATE_APK_FILE_PATTERN');
+  assert.ok(official.test('sj-price-desk-admin-1.1.27.apk'));
+  assert.ok(privateFile.test('sj-price-desk-admin-1.1.27.apk'));
+  assert.ok(privateFile.test('sj-price-desk-admin-1.1.27-1.apk'));
+  assert.ok(privateFile.test('sj-price-desk-admin-1.1.27 (1).apk'));
+  for (const unrelated of ['sj-price-desk-1.1.27.apk', 'notes.txt', 'sj-price-desk-admin-1.1.27.apk.bak']) {
+    assert.equal(official.test(unrelated), false);
+    assert.equal(privateFile.test(unrelated), false);
+  }
+  assert.doesNotMatch(adminActivity, /getExternalStoragePublicDirectory|MediaStore\.createDeleteRequest|MANAGE_EXTERNAL_STORAGE/);
+  const shellDownloads = adminActivity.split('private class ShellDownloadListener')[1];
+  assert.match(shellDownloads, /request\.setDestinationInExternalPublicDir\(Environment\.DIRECTORY_DOWNLOADS, fileName\)/);
+});
+
+test('customer app asks for install permission once and resumes only a requested update', () => {
+  assert.match(manifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
+  assert.match(manifest, /android\.permission\.UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
+  const onResume = activity.split('protected void onResume() {')[1].split('protected void onDestroy() {')[0];
+  assert.match(onResume, /webView\.onResume\(\);/);
+  assert.match(onResume, /checkForUpdate\(\);\s*resumeRequestedUpdate\(\);/);
+  assert.match(onResume, /maybeShowInstallPermissionOnboarding\(\);/);
+  assert.match(activity, /if \(prefs\.getBoolean\(PREF_ONBOARDING_SEEN, false\)\) return;/);
+  assert.match(activity, /putBoolean\(PREF_ONBOARDING_SEEN, true\)/);
+  assert.match(activity, /Build\.VERSION\.SDK_INT < 26 \|\| getPackageManager\(\)\.canRequestPackageInstalls\(\)/);
+  assert.match(activity, /showInstallPermissionDialog\(null, true\)/);
+  assert.match(activity, /Settings\.ACTION_MANAGE_UNKNOWN_APP_SOURCES/);
+  assert.match(activity, /setPositiveButton\("Enable"/);
+  assert.match(activity, /setNegativeButton\(onboarding \? "Not now" : "Later"/);
+  assert.match(activity, /putString\(PREF_REQUESTED_VERSION, versionName\)/);
+  assert.match(activity, /requested\.equals\(prefs\.getString\(PREF_BLOCK_VERSION, ""\)\)/);
+  assert.match(activity, /prefs\.getBoolean\(PREF_BLOCK_SAME_SIGNER, false\)/);
+  assert.match(activity, /startUpdateDownload\(prefs\.getString\(PREF_BLOCK_APK, ""\),\s*prefs\.getString\(PREF_BLOCK_HASH, ""\), requested\)/);
+  const check = activity.split('private void checkForUpdate() {')[1].split('private static JSONObject parseLatestUpdate')[0];
+  assert.doesNotMatch(check, /startUpdateDownload\(/);
+  assert.match(check, /showUpdateGate\(versionName, apkName, hash, sameSigner, code\)/);
+});
+
+test('customer app privately downloads, verifies and cleans only its own updates', () => {
+  assert.match(activity, /action\.setText\(sameSigner \? "Update" : "Open F-Droid repo"\)/);
+  assert.match(activity, /startUpdateDownload\(apkName, hash, versionName\)/);
+  assert.match(activity, /signer\.equalsIgnoreCase\(ownSigner\)/);
+  const start = activity.split('private void startUpdateDownload(')[1].split('private static final String ACTION_INSTALL_STATUS')[0];
+  assert.match(start, /req\.setDestinationInExternalFilesDir\(this, Environment\.DIRECTORY_DOWNLOADS, apkName\)/);
+  assert.doesNotMatch(start, /setDestinationInExternalPublicDir/);
+  assert.match(activity, /handleDownloadComplete\(intent\.getLongExtra\(DownloadManager\.EXTRA_DOWNLOAD_ID, -1L\)\)/);
+  assert.match(activity, /handleDownloadComplete\(existingId\)/);
+  assert.match(activity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
+  assert.match(activity, /if \(matches\) \{\s*installApk\(uri\);/);
+  assert.match(activity, /getPackageInstaller\(\)/);
+  assert.match(activity, /params\.setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED\)/);
+  assert.match(activity, /session\.commit\(statusPending\.getIntentSender\(\)\)/);
+  assert.match(activity, /PackageInstaller\.STATUS_PENDING_USER_ACTION/);
+  assert.match(activity, /startActivity\(confirm\)/);
+  assert.match(activity, /cleanupOwnedUpdateDownloads\(-1L\)/);
+  assert.match(activity, /if \(id == keepId\) continue;/);
+  assert.match(activity, /title\.startsWith\("SJ Price Desk "\)/);
+  assert.match(activity, /uri\.startsWith\(UPDATE_REPO_URL\)/);
+  assert.match(activity, /uri\.substring\(UPDATE_REPO_URL\.length\(\)\)\.matches\(UPDATE_APK_PATTERN\)/);
+  assert.match(activity, /dm\.remove\(ids\)/);
+  assert.match(activity, /file\.isFile\(\) && file\.getName\(\)\.matches\(UPDATE_APK_FILE_PATTERN\)/);
+  const javaPattern = (name) => {
+    const match = activity.match(new RegExp(`String ${name} =\\s*"([^"]+)"`));
+    assert.ok(match, `${name} must exist`);
+    return new RegExp(match[1].replaceAll('\\\\', '\\'));
+  };
+  const official = javaPattern('UPDATE_APK_PATTERN');
+  const privateFile = javaPattern('UPDATE_APK_FILE_PATTERN');
+  assert.ok(official.test('sj-price-desk-1.1.27.apk'));
+  assert.ok(privateFile.test('sj-price-desk-1.1.27.apk'));
+  assert.ok(privateFile.test('sj-price-desk-1.1.27-1.apk'));
+  for (const unrelated of ['sj-price-desk-admin-1.1.27.apk', 'notes.txt', 'sj-price-desk-1.1.27.apk.bak']) {
+    assert.equal(official.test(unrelated), false);
+    assert.equal(privateFile.test(unrelated), false);
+  }
+  assert.doesNotMatch(activity, /getExternalStoragePublicDirectory|MediaStore\.createDeleteRequest|MANAGE_EXTERNAL_STORAGE/);
+  const shellDownloads = activity.split('private class ShellDownloadListener')[1];
+  assert.match(shellDownloads, /request\.setDestinationInExternalPublicDir\(Environment\.DIRECTORY_DOWNLOADS, fileName\)/);
 });
 
 test('android wrapper shows price-alert notifications through a native bridge', () => {

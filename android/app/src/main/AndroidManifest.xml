@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- In-app updates: request the system installer for a same-signer APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 14+ requires this normal permission to skip confirmation for eligible self-updates. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- External intents the wrapper hands off to other apps (dialer, mail,
          WhatsApp, browser, app store). Required for visibility on API 30+. -->
