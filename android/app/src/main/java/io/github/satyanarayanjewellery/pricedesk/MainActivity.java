@@ -12,6 +12,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInstaller;
+import android.content.res.AssetFileDescriptor;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.content.BroadcastReceiver;
@@ -55,6 +57,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
@@ -180,6 +183,7 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new NotificationBridge(), "SJNative");
 
         registerDownloadReceiver();
+        registerInstallReceiver();
         boolean gateShown = restoreBlockingGate();
         checkForUpdate();
 
@@ -453,7 +457,48 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Downloading SJ Price Desk " + versionName + "…", Toast.LENGTH_LONG).show();
     }
 
-    /** Launch Android's installer; same signer + higher versionCode = in-place update. */
+    private static final String ACTION_INSTALL_STATUS = "io.github.satyanarayanjewellery.pricedesk.INSTALL_STATUS";
+    private BroadcastReceiver installReceiver;
+
+    /**
+     * Receives the PackageInstaller result. When Android needs the user's confirmation it hands
+     * back the system install dialog, which opens directly (no "Open with" app chooser).
+     */
+    private void registerInstallReceiver() {
+        installReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm != null) {
+                        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try {
+                            startActivity(confirm);
+                        } catch (RuntimeException e) {
+                            clearPendingUpdate();
+                            resetUpdateGate();
+                        }
+                    }
+                } else if (status == PackageInstaller.STATUS_SUCCESS) {
+                    clearPendingUpdate();
+                } else {
+                    clearPendingUpdate();
+                    resetUpdateGate();
+                    Toast.makeText(MainActivity.this, "The update was not installed. Tap Update to try again.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(ACTION_INSTALL_STATUS);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(installReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(installReceiver, filter);
+        }
+    }
+
+    /** Installs the downloaded APK via PackageInstaller: same signer + higher versionCode = in-place update. */
     private void installApk(Uri uri) {
         if (isFinishing() || isDestroyed()) return;
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
@@ -461,16 +506,46 @@ public class MainActivity extends Activity {
                     .getString(PREF_PENDING_VERSION, "update"));
             return;
         }
-        Intent install = new Intent(Intent.ACTION_VIEW);
-        install.setDataAndType(uri, "application/vnd.android.package-archive");
-        install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(install);
-            clearPendingUpdate();
-        } catch (RuntimeException e) {
-            Toast.makeText(this, "Could not open the installer. Download the update from the F-Droid repo.",
-                    Toast.LENGTH_LONG).show();
-        }
+        updateExecutor.execute(() -> {
+            try {
+                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params =
+                        new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName(getPackageName());
+                if (Build.VERSION.SDK_INT >= 31) {
+                    // Android 12+ can skip the confirmation for an update from the installer that
+                    // installed this app. When the system does not allow it, it shows the dialog as before.
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                }
+                int sessionId = installer.createSession(params);
+                try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+                    try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r");
+                         InputStream in = afd.createInputStream();
+                         OutputStream out = session.openWrite("base.apk", 0, -1)) {
+                        byte[] buffer = new byte[64 * 1024];
+                        int read;
+                        while ((read = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, read);
+                        }
+                        session.fsync(out);
+                    }
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        flags |= PendingIntent.FLAG_MUTABLE;
+                    }
+                    Intent statusIntent = new Intent(ACTION_INSTALL_STATUS).setPackage(getPackageName());
+                    PendingIntent statusPending = PendingIntent.getBroadcast(this, sessionId, statusIntent, flags);
+                    session.commit(statusPending.getIntentSender());
+                }
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    clearPendingUpdate();
+                    resetUpdateGate();
+                    Toast.makeText(MainActivity.this, "Could not start the update. Tap Update to try again.",
+                            Toast.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     private void showInstallPermissionDialog(String versionName) {
@@ -918,15 +993,15 @@ public class MainActivity extends Activity {
     private class ShellClient extends WebViewClient {
 
         @Override
-        public void onPageStarted(WebView view, WebResourceRequest request, Bitmap favicon) {
-            if (request.isForMainFrame()) {
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if (url != null && url.startsWith("https://" + LOCAL_HOST)) {
                 showLoading();
             }
         }
 
         @Override
-        public void onPageFinished(WebView view, WebResourceRequest request) {
-            if (request.isForMainFrame()) {
+        public void onPageFinished(WebView view, String url) {
+            if (url != null && url.startsWith("https://" + LOCAL_HOST)) {
                 hideLoading();
             }
         }
