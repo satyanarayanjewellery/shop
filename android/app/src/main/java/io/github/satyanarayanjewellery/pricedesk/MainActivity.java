@@ -55,12 +55,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -85,13 +87,13 @@ import java.util.concurrent.Executors;
  *       <b>network-first</b> against GitHub Pages, falling back to the bundled
  *       copy when offline, so counter updates appear without an app update.</li>
  *   <li>Native behaviour a browser tab cannot offer: tel:/mailto:/WhatsApp and
- *       maps links open their native apps, downloads go to the Downloads
+ *       maps links open their native apps, user downloads go to the Downloads
  *       folder, video gets real fullscreen, and the private Admin Desk path is
  *       blocked so this customer build can never reach it.</li>
  *   <li>In-app updates: on launch the wrapper checks the signed F-Droid repo
  *       index for a newer versionCode signed with the SAME certificate, downloads
- *       the official APK in the background, verifies its SHA-256, and hands it
- *       to the system installer — an in-place update with no uninstall and no
+ *       the official APK privately, verifies its SHA-256, and hands it to the
+ *       system installer — an in-place update with no uninstall and no
  *       loss of local data. Installs from a different key (e.g. a debug APK) get
  *       a clear one-time uninstall/reinstall explanation instead.</li>
  *   <li>No AndroidX, no Google Play services, no Firebase, no analytics.</li>
@@ -106,11 +108,16 @@ public class MainActivity extends Activity {
     private static final String LIVE_HOST = "satyanarayanjewellery.github.io";
     private static final String UPDATE_REPO_URL = LIVE_BASE + "/fdroid/repo/";
     private static final String UPDATE_INDEX_URL = UPDATE_REPO_URL + "index-v1.json";
+    private static final String UPDATE_APK_PATTERN = "^sj-price-desk-[0-9]+\\.[0-9]+\\.[0-9]+\\.apk$";
+    private static final String UPDATE_APK_FILE_PATTERN =
+            "^sj-price-desk-[0-9]+\\.[0-9]+\\.[0-9]+(?:[- ]\\(?[0-9]+\\)?)?\\.apk$";
     private static final String UPDATE_PREFS = "sj_updater";
     private static final String PREF_LAST_CHECK = "last_check";
     private static final String PREF_PENDING_ID = "pending_download_id";
     private static final String PREF_PENDING_HASH = "pending_hash";
     private static final String PREF_PENDING_VERSION = "pending_version";
+    private static final String PREF_ONBOARDING_SEEN = "install_permission_onboarding_seen";
+    private static final String PREF_REQUESTED_VERSION = "requested_update_version";
     private static final String PREF_BLOCK_CODE = "block_code";
     private static final String PREF_BLOCK_VERSION = "block_version";
     private static final String PREF_BLOCK_APK = "block_apk";
@@ -144,6 +151,9 @@ public class MainActivity extends Activity {
     private View updateGateView;
     private Button updateGateButton;
     private ProgressBar updateGateProgress;
+    private AlertDialog permissionDialog;
+    private boolean verificationInProgress;
+    private boolean installSessionInProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -235,10 +245,18 @@ public class MainActivity extends Activity {
             webView.onResume();
         }
         checkForUpdate();
+        resumeRequestedUpdate();
+        cleanupOwnedUpdateDownloads(getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
+                .getLong(PREF_PENDING_ID, -1L));
+        maybeShowInstallPermissionOnboarding();
     }
 
     @Override
     protected void onDestroy() {
+        if (permissionDialog != null) {
+            permissionDialog.dismiss();
+            permissionDialog = null;
+        }
         if (downloadReceiver != null) {
             try {
                 unregisterReceiver(downloadReceiver);
@@ -246,6 +264,14 @@ public class MainActivity extends Activity {
                 // Receiver was never registered.
             }
             downloadReceiver = null;
+        }
+        if (installReceiver != null) {
+            try {
+                unregisterReceiver(installReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // Receiver was never registered.
+            }
+            installReceiver = null;
         }
         updateExecutor.shutdownNow();
         if (webView != null) {
@@ -278,7 +304,7 @@ public class MainActivity extends Activity {
                 String apkName = candidate.optString("apkName", "");
                 String hash = candidate.optString("hash", "");
                 String versionName = candidate.optString("versionName", "");
-                if (!apkName.matches("^sj-price-desk-[0-9]+\\.[0-9]+\\.[0-9]+\\.apk$")
+                if (!apkName.matches(UPDATE_APK_PATTERN)
                         || !hash.matches("^[0-9a-fA-F]{64}$")) {
                     return;
                 }
@@ -353,35 +379,84 @@ public class MainActivity extends Activity {
         downloadReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
-                SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
-                if (id < 0 || id != prefs.getLong(PREF_PENDING_ID, -1L)) return;
-                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-                if (dm == null) return;
-                Uri uri = dm.getUriForDownloadedFile(id);
-                if (uri == null) return;
-                updateExecutor.execute(() -> {
-                    try {
-                        String expected = prefs.getString(PREF_PENDING_HASH, "");
-                        if (!expected.equalsIgnoreCase(sha256OfUri(uri))) {
-                            mainHandler.post(() -> {
-                                clearPendingUpdate();
-                                resetUpdateGate();
-                                Toast.makeText(MainActivity.this, "Update download failed integrity check. Please try again.", Toast.LENGTH_LONG).show();
-                            });
-                            return;
-                        }
-                        mainHandler.post(() -> {
-                            installApk(uri);
-                            resetUpdateGate();
-                        });
-                    } catch (Exception ignored) {
-                        mainHandler.post(MainActivity.this::clearPendingUpdate);
-                    }
-                });
+                handleDownloadComplete(intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L));
             }
         };
-        registerReceiver(downloadReceiver, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(downloadReceiver, filter);
+        }
+    }
+
+    /** The broadcast and the resume path use the same integrity check before installation. */
+    private void handleDownloadComplete(long id) {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        if (id < 0 || id != prefs.getLong(PREF_PENDING_ID, -1L)
+                || verificationInProgress || installSessionInProgress) return;
+        DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (dm == null) {
+            failUpdate("Update download failed. Tap Update to try again.");
+            return;
+        }
+        DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+        try (Cursor row = dm.query(query)) {
+            if (row == null || !row.moveToFirst()) {
+                failUpdate("Update download failed. Tap Update to try again.");
+                return;
+            }
+            int status = row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING
+                    || status == DownloadManager.STATUS_PAUSED) return;
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                failUpdate("Update download failed. Tap Update to try again.");
+                return;
+            }
+        } catch (RuntimeException e) {
+            failUpdate("Update download failed. Tap Update to try again.");
+            return;
+        }
+        Uri downloadedUri;
+        try {
+            downloadedUri = dm.getUriForDownloadedFile(id);
+        } catch (RuntimeException e) {
+            downloadedUri = null;
+        }
+        if (downloadedUri == null) {
+            failUpdate("Update download failed. Tap Update to try again.");
+            return;
+        }
+        final Uri uri = downloadedUri;
+        String expected = prefs.getString(PREF_PENDING_HASH, "");
+        if (!expected.matches("^[0-9a-fA-F]{64}$")) {
+            failUpdate("Update download failed integrity check. Please try again.");
+            return;
+        }
+        String pendingVersion = prefs.getString(PREF_PENDING_VERSION, "");
+        if (prefs.getString(PREF_REQUESTED_VERSION, "").isEmpty() && !pendingVersion.isEmpty()) {
+            prefs.edit().putString(PREF_REQUESTED_VERSION, pendingVersion).apply();
+        }
+        verificationInProgress = true;
+        showUpdateBusy();
+        updateExecutor.execute(() -> {
+            try {
+                boolean matches = expected.equalsIgnoreCase(sha256OfUri(uri));
+                mainHandler.post(() -> {
+                    verificationInProgress = false;
+                    if (matches) {
+                        installApk(uri);
+                    } else {
+                        failUpdate("Update download failed integrity check. Please try again.");
+                    }
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    verificationInProgress = false;
+                    failUpdate("Could not verify the update. Tap Update to try again.");
+                });
+            }
+        });
     }
 
     private String sha256OfUri(Uri uri) throws IOException {
@@ -402,47 +477,128 @@ public class MainActivity extends Activity {
         return out.toString();
     }
 
+    private void clearPendingDownload() {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        long id = prefs.getLong(PREF_PENDING_ID, -1L);
+        prefs.edit().remove(PREF_PENDING_ID).remove(PREF_PENDING_HASH).remove(PREF_PENDING_VERSION).apply();
+        if (id > 0) {
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm != null) {
+                try { dm.remove(id); } catch (RuntimeException ignored) { }
+            }
+        }
+    }
+
     private void clearPendingUpdate() {
-        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
-                .remove(PREF_PENDING_ID).remove(PREF_PENDING_HASH).remove(PREF_PENDING_VERSION).apply();
+        clearPendingDownload();
+        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit().remove(PREF_REQUESTED_VERSION).apply();
+        cleanupOwnedUpdateDownloads(-1L);
+    }
+
+    /** Remove only downloads queued by this updater; never scan or delete public user files. */
+    private void cleanupOwnedUpdateDownloads(long keepId) {
+        DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (dm == null) {
+            if (keepId < 0) cleanupPrivateUpdateFiles();
+            return;
+        }
+        ArrayList<Long> stale = new ArrayList<>();
+        try (Cursor row = dm.query(new DownloadManager.Query())) {
+            if (row != null) {
+                int idIndex = row.getColumnIndex(DownloadManager.COLUMN_ID);
+                int uriIndex = row.getColumnIndex(DownloadManager.COLUMN_URI);
+                int titleIndex = row.getColumnIndex(DownloadManager.COLUMN_TITLE);
+                if (idIndex >= 0 && uriIndex >= 0 && titleIndex >= 0) {
+                    while (row.moveToNext()) {
+                        long id = row.getLong(idIndex);
+                        if (id == keepId) continue;
+                        String uri = row.getString(uriIndex);
+                        String title = row.getString(titleIndex);
+                        if (isCustomerUpdateDownload(uri, title)) stale.add(id);
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Scoped storage and OEM DownloadManager variants may restrict history access.
+        }
+        if (!stale.isEmpty()) {
+            long[] ids = new long[stale.size()];
+            for (int i = 0; i < stale.size(); i++) ids[i] = stale.get(i);
+            try { dm.remove(ids); } catch (RuntimeException ignored) { }
+        }
+        if (keepId < 0) cleanupPrivateUpdateFiles();
+    }
+
+    private static boolean isCustomerUpdateDownload(String uri, String title) {
+        if (uri == null || title == null || !title.startsWith("SJ Price Desk ")
+                || !uri.startsWith(UPDATE_REPO_URL)) return false;
+        return uri.substring(UPDATE_REPO_URL.length()).matches(UPDATE_APK_PATTERN);
+    }
+
+    private void cleanupPrivateUpdateFiles() {
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null || !dir.isDirectory()) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.isFile() && file.getName().matches(UPDATE_APK_FILE_PATTERN)) file.delete();
+        }
+    }
+
+    private void failUpdate(String message) {
+        clearPendingUpdate();
+        resetUpdateGate();
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private boolean canInstallUpdates() {
+        return Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls();
     }
 
     private void startUpdateDownload(String apkName, String hash, String versionName) {
-        if (isFinishing() || isDestroyed()) return;
-        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            showInstallPermissionDialog(versionName);
+        if (isFinishing() || isDestroyed() || verificationInProgress || installSessionInProgress) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        prefs.edit().putString(PREF_REQUESTED_VERSION, versionName).apply();
+        if (!canInstallUpdates()) {
+            resetUpdateGate();
+            showInstallPermissionDialog(versionName, false);
             return;
         }
-        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        showUpdateBusy();
         DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-        if (dm == null) return;
+        if (dm == null) {
+            failUpdate("Could not start the update download. Tap Update to try again.");
+            return;
+        }
 
-        // Do not enqueue the same update twice if it is already downloading/done.
         long existingId = prefs.getLong(PREF_PENDING_ID, -1L);
-        if (existingId > 0 && versionName.equals(prefs.getString(PREF_PENDING_VERSION, ""))) {
+        if (existingId > 0 && versionName.equals(prefs.getString(PREF_PENDING_VERSION, ""))
+                && hash.equalsIgnoreCase(prefs.getString(PREF_PENDING_HASH, ""))) {
             DownloadManager.Query query = new DownloadManager.Query();
             query.setFilterById(existingId);
             try (Cursor row = dm.query(query)) {
                 if (row != null && row.moveToFirst()) {
                     int status = row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                        Uri uri = dm.getUriForDownloadedFile(existingId);
-                        if (uri != null) {
-                            installApk(uri);
-                            return;
-                        }
-                    } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING) {
+                        handleDownloadComplete(existingId);
+                        return;
+                    } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING
+                            || status == DownloadManager.STATUS_PAUSED) {
                         return;
                     }
                 }
+            } catch (RuntimeException ignored) {
+                // The download may have been removed from Android's Downloads list.
             }
+            clearPendingDownload();
         }
 
         DownloadManager.Request req = new DownloadManager.Request(Uri.parse(UPDATE_REPO_URL + apkName));
         req.setMimeType("application/vnd.android.package-archive");
         req.setTitle("SJ Price Desk " + versionName);
         req.setDescription("In-place update — your saved data stays on the phone");
-        req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, apkName);
+        // Keep updater APKs out of public Downloads; they are temporary installer input.
+        req.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, apkName);
         req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         req.setAllowedOverMetered(true);
         req.setAllowedOverRoaming(true);
@@ -450,6 +606,7 @@ public class MainActivity extends Activity {
         try {
             id = dm.enqueue(req);
         } catch (RuntimeException e) {
+            failUpdate("Could not start the update download. Tap Update to try again.");
             return;
         }
         prefs.edit().putLong(PREF_PENDING_ID, id).putString(PREF_PENDING_HASH, hash)
@@ -476,17 +633,19 @@ public class MainActivity extends Activity {
                         try {
                             startActivity(confirm);
                         } catch (RuntimeException e) {
-                            clearPendingUpdate();
-                            resetUpdateGate();
+                            installSessionInProgress = false;
+                            failUpdate("Could not open Android's installer. Tap Update to try again.");
                         }
+                    } else {
+                        installSessionInProgress = false;
+                        failUpdate("Could not open Android's installer. Tap Update to try again.");
                     }
                 } else if (status == PackageInstaller.STATUS_SUCCESS) {
+                    installSessionInProgress = false;
                     clearPendingUpdate();
                 } else {
-                    clearPendingUpdate();
-                    resetUpdateGate();
-                    Toast.makeText(MainActivity.this, "The update was not installed. Tap Update to try again.",
-                            Toast.LENGTH_LONG).show();
+                    installSessionInProgress = false;
+                    failUpdate("The update was not installed. Tap Update to try again.");
                 }
             }
         };
@@ -500,12 +659,15 @@ public class MainActivity extends Activity {
 
     /** Installs the downloaded APK via PackageInstaller: same signer + higher versionCode = in-place update. */
     private void installApk(Uri uri) {
-        if (isFinishing() || isDestroyed()) return;
-        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+        if (isFinishing() || isDestroyed() || installSessionInProgress) return;
+        if (!canInstallUpdates()) {
+            resetUpdateGate();
             showInstallPermissionDialog(getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
-                    .getString(PREF_PENDING_VERSION, "update"));
+                    .getString(PREF_PENDING_VERSION, "update"), false);
             return;
         }
+        installSessionInProgress = true;
+        showUpdateBusy();
         updateExecutor.execute(() -> {
             try {
                 PackageInstaller installer = getPackageManager().getPackageInstaller();
@@ -513,8 +675,8 @@ public class MainActivity extends Activity {
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());
                 if (Build.VERSION.SDK_INT >= 31) {
-                    // Android 12+ can skip the confirmation for an update from the installer that
-                    // installed this app. When the system does not allow it, it shows the dialog as before.
+                    // Eligible self-updates can skip the extra confirmation; Android and Play
+                    // Protect may still require user action on some devices or APKs.
                     params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
                 }
                 int sessionId = installer.createSession(params);
@@ -539,32 +701,85 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    clearPendingUpdate();
-                    resetUpdateGate();
-                    Toast.makeText(MainActivity.this, "Could not start the update. Tap Update to try again.",
-                            Toast.LENGTH_LONG).show();
+                    installSessionInProgress = false;
+                    failUpdate("Could not start the update. Tap Update to try again.");
                 });
             }
         });
     }
 
-    private void showInstallPermissionDialog(String versionName) {
-        new AlertDialog.Builder(this)
-                .setTitle("Update ready: " + versionName)
-                .setMessage("Allow this app to install updates. The new version replaces this one without uninstalling or losing your data.")
-                .setPositiveButton("Enable", (dialog, which) -> {
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        try {
-                            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:" + getPackageName())));
-                        } catch (RuntimeException e) {
-                            openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
-                        }
-                    }
-                    resetUpdateGate();
-                })
-                .setNegativeButton("Later", (dialog, which) -> resetUpdateGate())
-                .show();
+    /** One-time setup on first open; update permission is a special Android setting, not a runtime prompt. */
+    private void maybeShowInstallPermissionOnboarding() {
+        if (isFinishing() || isDestroyed()) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_ONBOARDING_SEEN, false)) return;
+        if (canInstallUpdates()) {
+            prefs.edit().putBoolean(PREF_ONBOARDING_SEEN, true).apply();
+            return;
+        }
+        showInstallPermissionDialog(null, true);
+    }
+
+    private void showInstallPermissionDialog(String versionName, boolean onboarding) {
+        if (isFinishing() || isDestroyed() || (permissionDialog != null && permissionDialog.isShowing())) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        prefs.edit().putBoolean(PREF_ONBOARDING_SEEN, true).apply();
+        String title = onboarding ? "Enable one-tap updates" : "Update ready: " + versionName;
+        String message = onboarding
+                ? "Allow SJ Price Desk to install updates from this source. Enable this once so future updates can download and install after you tap Update. Android may still ask you to confirm or scan an update."
+                : "Allow SJ Price Desk to install updates. Once enabled, this update will continue automatically. Android may still ask you to confirm or scan it.";
+        permissionDialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Enable", (dialog, which) -> openInstallPermissionSettings())
+                .setNegativeButton(onboarding ? "Not now" : "Later", (dialog, which) -> cancelUpdateRequest())
+                .setOnCancelListener(dialog -> cancelUpdateRequest())
+                .create();
+        permissionDialog.setOnDismissListener(dialog -> {
+            if (permissionDialog == dialog) permissionDialog = null;
+        });
+        permissionDialog.show();
+    }
+
+    private void openInstallPermissionSettings() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+            } catch (RuntimeException fallback) {
+                resetUpdateGate();
+                Toast.makeText(this, "Open Android Settings and allow this app to install updates.",
+                        Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void cancelUpdateRequest() {
+        clearPendingUpdate();
+        resetUpdateGate();
+    }
+
+    /** Resume only an update the user explicitly requested, never a newly discovered version. */
+    private void resumeRequestedUpdate() {
+        if (isFinishing() || isDestroyed() || updateGateView == null
+                || verificationInProgress || installSessionInProgress) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        String requested = prefs.getString(PREF_REQUESTED_VERSION, "");
+        if (requested.isEmpty() && prefs.getLong(PREF_PENDING_ID, -1L) > 0) {
+            // A download started by an older wrapper is still an explicit user request.
+            requested = prefs.getString(PREF_PENDING_VERSION, "");
+        }
+        if (requested.isEmpty() || !requested.equals(prefs.getString(PREF_BLOCK_VERSION, ""))
+                || !prefs.getBoolean(PREF_BLOCK_SAME_SIGNER, false)) return;
+        if (!canInstallUpdates()) {
+            resetUpdateGate();
+            return;
+        }
+        startUpdateDownload(prefs.getString(PREF_BLOCK_APK, ""),
+                prefs.getString(PREF_BLOCK_HASH, ""), requested);
     }
 
     /** Re-show the blocking gate offline until this install reaches the required version. */
@@ -572,6 +787,9 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
         int blockCode = prefs.getInt(PREF_BLOCK_CODE, 0);
         if (blockCode <= BuildConfig.VERSION_CODE) {
+            if (blockCode > 0 || BuildConfig.VERSION_NAME.equals(prefs.getString(PREF_PENDING_VERSION, ""))) {
+                clearPendingUpdate();
+            }
             prefs.edit().remove(PREF_BLOCK_CODE).remove(PREF_BLOCK_VERSION)
                     .remove(PREF_BLOCK_APK).remove(PREF_BLOCK_HASH)
                     .remove(PREF_BLOCK_SAME_SIGNER).apply();
@@ -589,7 +807,7 @@ public class MainActivity extends Activity {
     /** Full-screen, non-dismissible update gate: old versions cannot open the desk. */
     private void showUpdateGate(String versionName, String apkName, String hash,
                                 boolean sameSigner, int code) {
-        if (isFinishing() || isDestroyed()) return;
+        if (isFinishing() || isDestroyed() || updateGateView != null) return;
         SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
         prefs.edit()
                 .putInt(PREF_BLOCK_CODE, code)
@@ -598,7 +816,6 @@ public class MainActivity extends Activity {
                 .putString(PREF_BLOCK_HASH, hash)
                 .putBoolean(PREF_BLOCK_SAME_SIGNER, sameSigner)
                 .apply();
-        if (updateGateView != null) return;
 
         LinearLayout gate = new LinearLayout(this);
         gate.setOrientation(LinearLayout.VERTICAL);
@@ -630,8 +847,7 @@ public class MainActivity extends Activity {
         action.setText(sameSigner ? "Update" : "Open F-Droid repo");
         action.setOnClickListener(v -> {
             if (sameSigner) {
-                progress.setVisibility(View.VISIBLE);
-                action.setEnabled(false);
+                showUpdateBusy();
                 startUpdateDownload(apkName, hash, versionName);
             } else {
                 openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
@@ -648,6 +864,12 @@ public class MainActivity extends Activity {
         updateGateView = gate;
         updateGateButton = action;
         updateGateProgress = progress;
+        resumeRequestedUpdate();
+    }
+
+    private void showUpdateBusy() {
+        if (updateGateButton != null) updateGateButton.setEnabled(false);
+        if (updateGateProgress != null) updateGateProgress.setVisibility(View.VISIBLE);
     }
 
     private void resetUpdateGate() {

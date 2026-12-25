@@ -1,0 +1,1 @@
+SJ Admin Desk and SJ Price Desk ask for update permission on first open. One tap downloads, verifies and hands updates to Android; Android may still require confirmation or Play Protect. Update APKs stay private and old copies created by each updater are cleaned up automatically.
