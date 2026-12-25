@@ -3,4 +3,8 @@
     <!-- Matches theme_color / background_color in manifest.webmanifest. -->
     <color name="window_background">#070506</color>
     <color name="ic_launcher_background">#070506</color>
+    <!-- Brand gold used by the loading screen and progress spinner. -->
+    <color name="brand_gold">#E5C55B</color>
+    <!-- Centre of the loading screen's radial glow. -->
+    <color name="loading_glow">#1A140A</color>
 </resources>
