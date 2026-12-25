@@ -534,7 +534,7 @@ html.theme-dark :focus-visible{outline-color:#E5C55B!important}
     --ruby-tile:#18151e; --ruby-line:#3e3644; --ruby-tag:#302937; --ruby-tag-ink:#f3edf5;
     --ruby-closed:#451e30; --ruby-closed-ink:#ffbec7;
   }
-  html:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);isolation:isolate}
+  html.theme-dark:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);isolation:isolate}
   #inr-global-spot-panel{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 48%,rgba(255,255,255,.06)),var(--ruby-card)!important}
   #inr-global-spot-panel::before{content:"";position:absolute;inset:-22%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 16% 35%,rgba(255,255,255,.16),transparent 38%),radial-gradient(ellipse at 78% 16%,rgba(255,255,255,.11),transparent 34%),radial-gradient(ellipse at 65% 90%,rgba(255,255,255,.10),transparent 42%);filter:blur(18px);opacity:.8}
   #inr-global-spot-panel>*{position:relative;z-index:1}
@@ -645,3 +645,20 @@ html.theme-dark :focus-visible{outline-color:#E5C55B!important}
   #view-rates .glass-card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(50,18,31,.12)!important}
   :is(#inr-rates-section,#usd-spot-section) .rate-tile:hover{transform:translateY(-2px);border-color:var(--ruby-gold)!important;box-shadow:0 8px 16px rgba(50,18,31,.12)!important}
 }
+
+/* Royal Ruby masthead — LIGHT mode: deep ruby masthead with cream type (the page body stays
+   light). Higher-specificity overrides so the light theme's cream chrome rules cannot leak in. */
+html:not(.theme-dark) #app-header{background:linear-gradient(145deg,#4a0a1f,#7a1434)!important;border-bottom:0!important;box-shadow:0 2px 12px #36142233!important}
+html:not(.theme-dark) #rates-header-bar :is(h1){color:#fff6e6!important}
+html:not(.theme-dark) #rates-header-bar :is(p,select,button,svg,.ruby-status>span,.ruby-meta){color:#fff6e6!important}
+html:not(.theme-dark) #rates-header-bar #header-location-subtitle{color:#f1d6dc!important}
+html:not(.theme-dark) #rates-header-bar :is(#app-language,.ruby-controls>div:first-child,#customer-theme-toggle){background:#28081680!important;border:1px solid #ffead44d!important}
+html:not(.theme-dark) #rates-header-bar #header-live-datetime{background:#28081680!important;border:1px solid #ffead44d!important;color:#fff6e6!important}
+html:not(.theme-dark) #rates-header-bar #customer-version-badge{background:#260e1d55!important;border-color:#efcd8366!important;color:var(--ruby-gold)!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill{background:#28081680!important;border:1px solid #ffead44d!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=live]{color:#34D399!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=offline]{color:#FB7185!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill[data-feed-status=connecting]{color:#FCD34D!important}
+html:not(.theme-dark) #rates-header-bar #header-market-pill .feed-status-dot{background:currentColor!important}
+html:not(.theme-dark) #rates-header-bar #app-language option,html:not(.theme-dark) #rates-header-bar option{color:#321423!important;background:#fff9ea!important}
+html:not(.theme-dark) #rates-header-bar #whatsapp-channel-link,html:not(.theme-dark) #rates-header-bar #whatsapp-channel-link svg{color:#fff!important}

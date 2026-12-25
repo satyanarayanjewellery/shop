@@ -1,0 +1,1 @@
+Mandatory update screen: when a newer version is published, the old app shows "Update required" with a one-tap Update button that installs the new version in place — no uninstall and your data stays intact.

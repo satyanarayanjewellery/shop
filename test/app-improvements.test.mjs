@@ -930,7 +930,7 @@ test('USD/INR feeds are preference-ordered, as-of aware and sanity-guarded', asy
 
 test('the rates screen applies translucent blur to the top and bottom chrome', async () => {
   const html = await loadCss();
-  assert.ok(html.includes('html:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);'));
+  assert.ok(html.includes('html.theme-dark:root #app-header{background:rgba(74,10,34,.78)!important;border-bottom:0!important;backdrop-filter:blur(14px);'));
   assert.ok(html.includes('#mobile-nav-bar{border-top-width:0!important;border-top-color:transparent!important;background:rgba(48,16,32,.82)!important;backdrop-filter:blur(14px);'));
 });
 
