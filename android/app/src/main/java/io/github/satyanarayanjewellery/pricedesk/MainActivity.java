@@ -993,15 +993,15 @@ public class MainActivity extends Activity {
     private class ShellClient extends WebViewClient {
 
         @Override
-        public void onPageStarted(WebView view, WebResourceRequest request, Bitmap favicon) {
-            if (request.isForMainFrame()) {
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if (url != null && url.startsWith("https://" + LOCAL_HOST)) {
                 showLoading();
             }
         }
 
         @Override
-        public void onPageFinished(WebView view, WebResourceRequest request) {
-            if (request.isForMainFrame()) {
+        public void onPageFinished(WebView view, String url) {
+            if (url != null && url.startsWith("https://" + LOCAL_HOST)) {
                 hideLoading();
             }
         }

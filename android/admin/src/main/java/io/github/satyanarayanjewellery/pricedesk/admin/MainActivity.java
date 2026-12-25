@@ -749,16 +749,15 @@ public class MainActivity extends Activity {
     private class ShellClient extends WebViewClient {
 
         @Override
-        public void onPageStarted(WebView view, android.webkit.WebResourceRequest request,
-                                  Bitmap favicon) {
-            if (request.isForMainFrame()) {
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if (url != null && url.startsWith(LIVE_BASE)) {
                 showLoading();
             }
         }
 
         @Override
-        public void onPageFinished(WebView view, android.webkit.WebResourceRequest request) {
-            if (request.isForMainFrame()) {
+        public void onPageFinished(WebView view, String url) {
+            if (url != null && url.startsWith(LIVE_BASE)) {
                 hideLoading();
             }
         }
