@@ -176,6 +176,36 @@ test('customer app privately downloads, verifies and cleans only its own updates
   assert.match(shellDownloads, /request\.setDestinationInExternalPublicDir\(Environment\.DIRECTORY_DOWNLOADS, fileName\)/);
 });
 
+test('Android updates never depend on a silent session: OEM refusal retries with user action', () => {
+  // Xiaomi/HyperOS (MIUI) aborts USER_ACTION_NOT_REQUIRED sessions with
+  // INSTALL_FAILED_ABORTED before any confirmation window, so a silent
+  // request must never be the only path: Xiaomi devices skip it up front,
+  // every other device retries once with user action when its firmware
+  // refuses, and the classic installer intent is the last resort.
+  for (const [label, source] of [['admin', adminActivity], ['customer', activity]]) {
+    assert.match(source, /installDownloadedApk\(uri, !isXiaomiFamilyDevice\(\)\)/, label);
+    assert.match(source, /manufacturer\.contains\("xiaomi"\)/, label);
+    assert.match(source, /brand\.contains\("redmi"\)/, label);
+    assert.match(source, /brand\.contains\("poco"\)/, label);
+    assert.match(source, /installRequestedSilent = allowSilentInstall/, label);
+    assert.match(source, /installRetriedWithUserAction = true;/, label);
+    assert.match(source, /installDownloadedApk\(pendingInstallUri, false\)/, label);
+    assert.match(source, /PackageInstaller\.EXTRA_STATUS_MESSAGE/, label);
+    assert.match(source, /installFailureMessage\(statusMessage\)/, label);
+    assert.match(source, /openSystemInstaller\(pendingInstallUri\)/, label);
+    assert.match(source, /openSystemInstaller\(uri\)/, label);
+    assert.match(source, /Intent\.FLAG_GRANT_READ_URI_PERMISSION/, label);
+    assert.match(source, /resolveDownloadedUri\(dm, id\)/, label);
+    assert.match(source, /DownloadManager\.COLUMN_LOCAL_URI/, label);
+    assert.match(source, /putString\(PREF_PENDING_APK, apkName\)/, label);
+    const downloadRegistration = source
+      .split('private void registerDownloadReceiver() {')[1]
+      .split('private void handleDownloadComplete')[0];
+    assert.match(downloadRegistration, /ACTION_DOWNLOAD_COMPLETE/, label);
+    assert.doesNotMatch(downloadRegistration, /RECEIVER_EXPORTED/, label);
+  }
+});
+
 test('android wrapper shows price-alert notifications through a native bridge', () => {
   assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
   assert.match(activity, /addJavascriptInterface\(new NotificationBridge\(\), "SJNative"\)/);

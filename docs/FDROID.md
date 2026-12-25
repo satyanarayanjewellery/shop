@@ -90,6 +90,20 @@ it downloads the verified signed APK and installs it in place right there. The
 gate is remembered locally so an outdated app stays blocked even if it is
 reopened offline; it clears automatically once the updated version launches.
 
+**Xiaomi/HyperOS phones (MIUI):** that firmware aborts silent
+(`USER_ACTION_NOT_REQUIRED`) PackageInstaller sessions with
+`INSTALL_FAILED_ABORTED: Permission denied` before any Install window can
+appear, so on Xiaomi/Redmi/POCO devices the updater never asks for a silent
+install — Android's normal **Install** confirmation is used instead. On all
+other devices a refused silent session now retries once with user action,
+then falls back to the classic installer intent, instead of dead-ending at
+"Tap Update to try again" and re-downloading the APK every tap. Phones still
+running **v1.1.27 or older** cannot install the fix through their own broken
+updater on HyperOS: download the newest APK once from
+<https://satyanarayanjewellery.github.io/shop/fdroid/repo/> in the browser,
+tap the downloaded file and Install (the two outdated `701 kB` copies in
+Downloads can be deleted); every later update then works in-app.
+
 **Signing-key bootstrap (one time):** if the secrets are not set, a manual
 run generates a fresh keystore for that run and uploads it as the
 `fdroid-signing-backup` artifact (`release-keystore.p12` + `passwords.txt`).

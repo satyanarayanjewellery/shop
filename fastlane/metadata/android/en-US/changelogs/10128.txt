@@ -1,0 +1,1 @@
+Fix Android in-app updates on Xiaomi/HyperOS phones, whose firmware refuses silent install sessions: the updater now asks Android's normal Install confirmation there, retries with user action on any device whose firmware refuses a silent session, and falls back to the classic installer intent. Failed installs now show Android's reason instead of looping.
