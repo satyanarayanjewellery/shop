@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.21';
-const ADMIN_APP_VERSION = 'v1.1.21 Beta';
+const APP_VERSION = 'v1.1.22';
+const ADMIN_APP_VERSION = 'v1.1.22 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -5534,45 +5534,23 @@ const I18N = {
     'nav-charts': 'ଚାର୍ଟ', 'nav-news': 'ଖବର', 'nav-rates': 'ଦର', 'nav-products': 'ଦୁକାନ', 'nav-tools': 'ଉପକରଣ',
     collection: 'ଆମ ସଂଗ୍ରହ',
     'catalog-price-note': 'ଆନୁମାନିକ ଦର · ଆଜିର ଦର ନିଶ୍ଚିତ କରନ୍ତୁ',
-    'goto-title': 'ଯାଆନ୍ତୁ', 'goto-subtitle': 'SJ Price Deskର ଯେକୌଣସି ଅଂଶକୁ ଯାଆନ୍ତୁ',
-    'goto-views': 'ପୃଷ୍ଠା', 'goto-tools-label': 'ଉପକରଣ ଓ ସେୟାର', 'goto-settings-label': 'ସେଟିଂସ୍ ଓ ଅନ୍ୟାନ୍ୟ',
-    'goto-rates-sub': 'ଲାଇଭ ସୁନା ଓ ରୁପା ଦର', 'goto-products-sub': 'ସଂଗ୍ରହ ଓ କ୍ୟାଟାଲଗ୍',
-    'goto-news-sub': 'ବଜାର ଖବର', 'goto-charts-sub': 'ଦର ଇତିହାସ', 'goto-tools-sub': 'କ୍ୟାଲକୁଲେଟର ଓ ଅନ୍ୟ',
-    'goto-calc': 'ଦର କ୍ୟାଲକୁଲେଟର', 'goto-calc-sub': 'ବାର, ମୁଦ୍ରା ଓ ଅଳଙ୍କାର',
-    'goto-old-gold': 'ପୁରୁଣା ସୁନା', 'goto-old-gold-sub': 'ବିନିମୟ ମୂଲ୍ୟାଙ୍କନ',
-    'goto-old-silver': 'ପୁରୁଣା ରୁପା', 'goto-old-silver-sub': 'ବିନିମୟ ମୂଲ୍ୟାଙ୍କନ',
-    'goto-mintu': 'ମିଣ୍ଟୁ AI', 'goto-mintu-sub': 'ଦର ବିଷୟରେ ପଚାରନ୍ତୁ',
-    'goto-visit': 'ସାକ୍ଷାତ ବୁକ୍ କରନ୍ତୁ', 'goto-visit-sub': 'ଦୋକାନ ଆପଏଣ୍ଟମେଣ୍ଟ',
-    'goto-share': 'ଦର ସେୟାର୍', 'goto-share-sub': 'ହ୍ୱାଟ୍ସଆପ୍ ଓ ରେଟ୍ କାର୍ଡ',
-    'goto-theme': 'ଲାଇଟ୍ / ଡାର୍କ', 'goto-theme-sub': 'ରୂପ ବଦଳାନ୍ତୁ',
-    'goto-language': 'ଭାଷା', 'goto-language-sub': 'English · ଓଡ଼ିଆ · हिन्दी',
-    'goto-location': 'ସହର / ସ୍ଥାନ', 'goto-location-sub': 'ଦରର ସହର ବଦଳାନ୍ତୁ',
-    'goto-alerts': 'ଦର ଆଲର୍ଟ', 'goto-alerts-sub': 'ଲକ୍ଷ୍ୟ ଦର ରଖନ୍ତୁ',
-    'goto-whatsapp': 'ହ୍ୱାଟ୍ସଆପ୍ ଚ୍ୟାନେଲ୍', 'goto-whatsapp-sub': 'ପ୍ରତିଦିନ ଦର ସୂଚନା',
-    'goto-top': 'ଉପରକୁ ଯାଆନ୍ତୁ', 'goto-top-sub': 'ଦରକୁ ସ୍କ୍ରଲ୍ କରନ୍ତୁ',
-    'goto-active-label': 'ବର୍ତ୍ତମାନ ଦେଖୁଛନ୍ତି:', 'goto-active': 'ଦର', 'goto-done': 'ସମ୍ପନ୍ନ'
+    'goto-title': 'ଯାଆନ୍ତୁ',
+    'goto-calc': 'କ୍ୟାଲକୁଲେଟର', 'goto-old-gold': 'ପୁରୁଣା ସୁନା', 'goto-old-silver': 'ପୁରୁଣା ରୁପା',
+    'goto-mintu': 'ମିଣ୍ଟୁ AI', 'goto-visit': 'ବୁକ୍ କରନ୍ତୁ', 'goto-share': 'ଦର ସେୟାର୍',
+    'goto-alerts': 'ଦର ଆଲର୍ଟ', 'goto-whatsapp': 'ହ୍ୱାଟ୍ସଆପ୍',
+    'goto-theme': 'ଲାଇଟ୍ / ଡାର୍କ', 'goto-language': 'ଭାଷା', 'goto-location': 'ସହର',
+    'goto-top': 'ଉପରକୁ', 'goto-arrange': 'ମୋର ଦର ଆଲର୍ଟ ସଜାନ୍ତୁ', 'goto-active-label': 'ବର୍ତ୍ତମାନ ଦେଖୁଛନ୍ତି:'
   },
   hi: {
     'nav-charts': 'चार्ट', 'nav-news': 'समाचार', 'nav-rates': 'दरें', 'nav-products': 'दुकान', 'nav-tools': 'टूल्स',
     collection: 'हमारा संग्रह',
     'catalog-price-note': 'संकेतात्मक कीमत · आज की कीमत की पुष्टि करें',
-    'goto-title': 'जाएँ', 'goto-subtitle': 'SJ Price Desk के किसी भी भाग पर जाएँ',
-    'goto-views': 'पेज', 'goto-tools-label': 'टूल्स और शेयर', 'goto-settings-label': 'सेटिंग्स और अन्य',
-    'goto-rates-sub': 'लाइव सोना और चाँदी दरें', 'goto-products-sub': 'संग्रह और कैटलॉग',
-    'goto-news-sub': 'बाज़ार समाचार', 'goto-charts-sub': 'दर इतिहास', 'goto-tools-sub': 'कैलकुलेटर और अन्य',
-    'goto-calc': 'दर कैलकुलेटर', 'goto-calc-sub': 'बार, सिक्के और आभूषण',
-    'goto-old-gold': 'पुराना सोना', 'goto-old-gold-sub': 'विनिमय मूल्यांकन',
-    'goto-old-silver': 'पुरानी चाँदी', 'goto-old-silver-sub': 'विनिमय मूल्यांकन',
-    'goto-mintu': 'मिंटू AI', 'goto-mintu-sub': 'दरों के बारे में पूछें',
-    'goto-visit': 'विज़िट बुक करें', 'goto-visit-sub': 'शोरूम अपॉइंटमेंट',
-    'goto-share': 'दरें साझा करें', 'goto-share-sub': 'व्हाट्सऐप और रेट कार्ड',
-    'goto-theme': 'लाइट / डार्क', 'goto-theme-sub': 'रूप बदलें',
-    'goto-language': 'भाषा', 'goto-language-sub': 'English · ଓଡ଼ିଆ · हिन्दी',
-    'goto-location': 'शहर / स्थान', 'goto-location-sub': 'दर का शहर बदलें',
-    'goto-alerts': 'दर अलर्ट', 'goto-alerts-sub': 'लक्ष्य दर सेट करें',
-    'goto-whatsapp': 'व्हाट्सऐप चैनल', 'goto-whatsapp-sub': 'रोज़ाना दर अपडेट',
-    'goto-top': 'ऊपर जाएँ', 'goto-top-sub': 'दरों पर स्क्रॉल करें',
-    'goto-active-label': 'अभी देख रहे हैं:', 'goto-active': 'दरें', 'goto-done': 'पूर्ण'
+    'goto-title': 'जाएँ',
+    'goto-calc': 'कैलकुलेटर', 'goto-old-gold': 'पुराना सोना', 'goto-old-silver': 'पुरानी चाँदी',
+    'goto-mintu': 'मिंटू AI', 'goto-visit': 'विज़िट बुक', 'goto-share': 'दरें साझा करें',
+    'goto-alerts': 'दर अलर्ट', 'goto-whatsapp': 'व्हाट्सऐप',
+    'goto-theme': 'लाइट / डार्क', 'goto-language': 'भाषा', 'goto-location': 'शहर',
+    'goto-top': 'ऊपर जाएँ', 'goto-arrange': 'मेरे दर अलर्ट सेट करें', 'goto-active-label': 'अभी देख रहे हैं:'
   }
 };
 const FALLBACK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -5616,32 +5594,18 @@ function initLanguage() {
 }
 
 // --- GO TO: AIB-style quick-navigation sheet ------------------------------
-// One bottom sheet reaches every view, tool tab, share screen and header control
-// without adding a seventh bottom-nav tab. Everything reuses existing actions.
-const GOTO_VIEW_LABELS = { rates: 'Rates', products: 'Shop', news: 'News', charts: 'Charts', tools: 'Tools' };
-const GOTO_TOOL_LABELS = {
-  calculator: 'Price calculator', 'old-gold': 'Old gold', 'old-silver': 'Old silver',
-  mintu: 'Mintu AI', visit: 'Book a visit', share: 'Share rates'
-};
-
+// Opens from the rates title / ≡ button with a 4-column gold icon grid and an
+// "Arrange my rate alerts" row. Every tile reuses an existing SJ action.
 function refreshGotoActiveState() {
   const sheet = document.getElementById('goto-sheet');
   if (!sheet || sheet.classList.contains('hidden')) return;
   const view = state.activeView;
   const toolTab = document.querySelector('.tool-tab-btn[aria-selected="true"]')?.dataset.toolTab || 'calculator';
   sheet.querySelectorAll('[data-goto-active]').forEach((el) => el.removeAttribute('data-goto-active'));
-  sheet.querySelector(`[data-goto-view="${view}"]`)?.setAttribute('data-goto-active', 'true');
-  if (view === 'tools') {
-    sheet.querySelector(`[data-goto-tool="${toolTab}"]`)?.setAttribute('data-goto-active', 'true');
-  }
-  const label = document.getElementById('goto-active-label');
-  if (label) {
-    const lang = currentLanguage();
-    const viewText = (lang !== 'en' && t(`goto-active-${view}`, lang)) || GOTO_VIEW_LABELS[view] || view;
-    const toolText = view === 'tools'
-      ? ` · ${(lang !== 'en' && t(`goto-${toolTab}`, lang)) || GOTO_TOOL_LABELS[toolTab] || toolTab}`
-      : '';
-    label.textContent = `${t('goto-active-label', lang)} ${viewText}${toolText}`;
+  if (view === 'tools' && sheet.querySelector(`[data-goto-tool="${toolTab}"]`)) {
+    sheet.querySelector(`[data-goto-tool="${toolTab}"]`).setAttribute('data-goto-active', 'true');
+  } else {
+    sheet.querySelector(`[data-goto-view="${view}"]`)?.setAttribute('data-goto-active', 'true');
   }
 }
 
@@ -5662,9 +5626,11 @@ function initGotoSheet() {
   const sheet = document.getElementById('goto-sheet');
   const trigger = document.getElementById('goto-trigger');
   if (!sheet || !trigger) return;
-  trigger.addEventListener('click', () => {
+  const toggle = () => {
     if (sheet.classList.contains('hidden')) openGotoSheet(); else closeGotoSheet();
-  });
+  };
+  trigger.addEventListener('click', toggle);
+  document.getElementById('rates-title-trigger')?.addEventListener('click', toggle);
   sheet.addEventListener('click', (e) => {
     if (e.target.closest('[data-goto-close]')) { closeGotoSheet(); return; }
     const viewBtn = e.target.closest('[data-goto-view]');
@@ -5696,9 +5662,11 @@ function initGotoSheet() {
     } else if (action === 'location') {
       switchAppView('rates');
       document.getElementById('location-select')?.focus();
-    } else if (action === 'alerts') {
+    } else if (action === 'alerts' || action === 'arrange') {
       switchAppView('rates');
-      document.getElementById('price-alert-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const panel = document.getElementById('price-alert-panel');
+      panel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (action === 'arrange') document.getElementById('alert-target-input')?.focus({ preventScroll: true });
     } else if (action === 'top') {
       switchAppView('rates');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -6708,7 +6676,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.21 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.22 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6970,7 +6938,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.21 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.22 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7037,7 +7005,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.21 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.22 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
