@@ -1,0 +1,1 @@
+Tapping Tools in the navigation bar now opens the AIB-style "Go to" sheet with every tool and share screen one tap away.
