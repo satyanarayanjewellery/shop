@@ -672,19 +672,16 @@ public class MainActivity extends Activity {
 
     private class ShellClient extends WebViewClient {
 
+        // onPageStarted/onPageFinished fire only for main-frame page loads,
+        // so no isForMainFrame check is needed here.
         @Override
-        public void onPageStarted(WebView view, android.webkit.WebResourceRequest request,
-                                  Bitmap favicon) {
-            if (request.isForMainFrame()) {
-                showLoading();
-            }
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            showLoading();
         }
 
         @Override
-        public void onPageFinished(WebView view, android.webkit.WebResourceRequest request) {
-            if (request.isForMainFrame()) {
-                hideLoading();
-            }
+        public void onPageFinished(WebView view, String url) {
+            hideLoading();
         }
 
         @Override
