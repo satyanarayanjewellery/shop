@@ -24,8 +24,8 @@ android {
         applicationId 'io.github.satyanarayanjewellery.pricedesk'
         minSdk 24
         targetSdk 35
-        versionCode 10125
-        versionName "1.1.25"
+        versionCode 10126
+        versionName "1.1.26"
     }
 
     signingConfigs {
