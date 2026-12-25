@@ -3,9 +3,11 @@ package io.github.satyanarayanjewellery.pricedesk;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -69,6 +71,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView webView;
+    private View loadingOverlay;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private boolean offlineFallbackShown;
@@ -82,6 +85,11 @@ public class MainActivity extends Activity {
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(webView);
+        // Branded loading screen: covers the WebView until the page finishes
+        // loading (see ShellClient.onPageFinished).
+        loadingOverlay = LayoutInflater.from(this)
+                .inflate(R.layout.loading_overlay, root, false);
+        root.addView(loadingOverlay);
         setContentView(root);
 
         WebSettings settings = webView.getSettings();
@@ -105,6 +113,9 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
+            // The restored page is already loaded; no new navigation will
+            // fire onPageFinished, so dismiss the loading screen here.
+            hideLoading();
             return;
         }
         webView.loadUrl(LOCAL_HOME);
@@ -183,6 +194,22 @@ public class MainActivity extends Activity {
         }
         customView = null;
         customViewCallback = null;
+    }
+
+    // ------------------------------------------------------------ loading UI
+
+    /** Shows the branded loading screen (idempotent). */
+    private void showLoading() {
+        if (loadingOverlay != null) {
+            loadingOverlay.setVisibility(View.VISIBLE);
+        }
+    }
+
+    /** Hides the branded loading screen (idempotent). */
+    private void hideLoading() {
+        if (loadingOverlay != null) {
+            loadingOverlay.setVisibility(View.GONE);
+        }
     }
 
     // ------------------------------------------------------------- navigation
@@ -368,6 +395,20 @@ public class MainActivity extends Activity {
     private class ShellClient extends WebViewClient {
 
         @Override
+        public void onPageStarted(WebView view, WebResourceRequest request, Bitmap favicon) {
+            if (request.isForMainFrame()) {
+                showLoading();
+            }
+        }
+
+        @Override
+        public void onPageFinished(WebView view, WebResourceRequest request) {
+            if (request.isForMainFrame()) {
+                hideLoading();
+            }
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             return handleNavigation(request.getUrl());
         }
@@ -395,6 +436,8 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
+                // Never leave the loading screen up over the fallback page.
+                hideLoading();
                 showOfflineFallback();
             }
         }
@@ -403,6 +446,7 @@ public class MainActivity extends Activity {
         @SuppressWarnings("deprecation")
         public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
             if (failingUrl != null && failingUrl.startsWith("https://" + LOCAL_HOST)) {
+                hideLoading();
                 showOfflineFallback();
             }
         }

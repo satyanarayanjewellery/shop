@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SJ Admin Desk</string>
+    <string name="loading_caption">Loading…</string>
     <string name="external_app_missing">No app on this phone can open that link.</string>
     <string name="download_started">Download started</string>
 </resources>
