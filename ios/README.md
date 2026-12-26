@@ -1,12 +1,21 @@
-# SJ Price Desk — iPhone app
+# SJ Price Desk & SJ Admin Desk — iPhone apps
 
-A dependency-free WKWebView wrapper around the customer Price Desk PWA —
-the iOS counterpart of [`android/`](../android/README.md). It exists so the
-shop owner and regular customers can run the desk as a real iPhone app; the
-PWA itself remains the primary customer channel, and Android keeps its own
-wrapper and F-Droid repo.
+Two dependency-free WKWebView wrappers, the iOS counterparts of the two
+Android apps in [`android/`](../android/README.md):
 
-## What it does differently from a home-screen bookmark
+| App | Android | iOS project | Serves |
+| --- | --- | --- | --- |
+| **SJ Price Desk** (customer) | `android/app/` | `SJPriceDesk.xcodeproj` | Bundled copy of the customer PWA; fully offline |
+| **SJ Admin Desk** (owner) | `android/admin/` | `SJAdminDesk.xcodeproj` | The Admin PWA, loaded **live** from GitHub Pages |
+
+They exist so the shop and its owner can run the desk as real iPhone apps;
+the PWAs themselves remain the primary channels, and Android keeps its own
+wrappers and F-Droid repo. The two apps are deliberately separate: installing
+one says nothing about the other, and their bundle ids differ
+(`io.github.satyanarayanjewellery.pricedesk` vs
+`io.github.satyanarayanjewellery.pricedesk.admin`).
+
+## SJ Price Desk (customer)
 
 - The customer shell (`index.html`, `legal.html`, `offline.html`,
   `shop-config.js`, icons, fonts, chart-history data and catalogue JSON/media)
@@ -33,11 +42,41 @@ wrapper and F-Droid repo.
   Android bridge (`permission()`, `requestPermission()`,
   `showPriceAlert(title, body, tag)` and the `sj-native-notify-permission`
   event), so `app.js` works unmodified.
+
+## SJ Admin Desk (owner)
+
+Mirrors `android/admin/` — an owner's tool, not for customers:
+
+- **Loads the Admin PWA live** from
+  `https://satyanarayanjewellery.github.io/shop/admin/` on every launch.
+  Nothing is bundled (`ios/SJAdminDesk/` contains only the shell), so desk
+  changes (billing rules, inventory tools, statutory editors) reach the phone
+  without an app release — exactly why the Android admin app loads live too.
+- **No offline mode.** WKWebView runs no service workers, and the live desk
+  is the product; a failed main-frame load shows the same branded
+  "Couldn't reach the showroom" page as the Android wrapper instead of a
+  blank screen. For offline Admin use, install the Admin PWA from Safari.
+- **Navigation is confined to the shop's own origin** — any `https://satyanarayanjewellery.github.io/shop/…`
+  path renders in-app (including `/shop/admin/` — this build is the desk);
+  everything else (WhatsApp, maps, the GitHub token portal, dialer links)
+  opens in Safari or the right app.
+- **No `SJNative` bridge** — the Admin PWA has no notification contract, so
+  the admin build wires none (unlike the customer app).
+- **No self-updater** — the Android build's APK self-update via DownloadManager
+  is intentionally not ported; see the table below.
+- No seasonal icon aliases, no launch-page swaps: same iOS rationale as the
+  customer app.
+
+## Shared properties (both apps)
+
 - **Zero dependencies** — UIKit/SwiftUI/WebKit straight from the SDK. No
-  SwiftPM packages, no CocoaPods, no analytics, no tracking (see
+  SwiftPM packages, no CocoaPods, no analytics, no tracking (see each
   `PrivacyInfo.xcprivacy`: no data collected, no tracking domains, no
   required-reason APIs). All network traffic is HTTPS; App Transport
   Security has no exceptions.
+- iOS 15.0+, portrait iPhone only (`TARGETED_DEVICE_FAMILY = 1`).
+- Same app icon and launch screen as Android (the Android app and admin app
+  use identical icons; iOS follows suit).
 
 ## What is deliberately *not* ported from Android
 
@@ -53,13 +92,14 @@ If a silent seasonal icon is ever wanted, the right iOS shape is an explicit
 ## Build & run (requires a Mac)
 
 Building and signing an iOS app is only possible on macOS with Xcode: there is
-no Linux/Windows toolchain for compiling or signing this project.
-CI (`.github/workflows/ios.yml`) builds the Simulator target on every change
-to `ios/` to prove the project compiles; it does not produce a signed IPA.
+no Linux/Windows toolchain for compiling or signing these projects.
+CI (`.github/workflows/ios.yml`) builds both Simulator targets on every change
+to `ios/` to prove the projects compile; it does not produce signed IPAs.
 
 ```bash
-open ios/SJPriceDesk.xcodeproj
-# pick the "SJPriceDesk" scheme and your iPhone / a Simulator, then Product > Run
+open ios/SJPriceDesk.xcodeproj   # customer app, scheme "SJPriceDesk"
+open ios/SJAdminDesk.xcodeproj   # owner app,   scheme "SJAdminDesk"
+# pick the iPhone / a Simulator, then Product > Run
 ```
 
 Command line (what CI runs):
@@ -68,6 +108,15 @@ Command line (what CI runs):
 xcodebuild \
   -project ios/SJPriceDesk.xcodeproj \
   -scheme SJPriceDesk \
+  -configuration Release \
+  -sdk iphonesimulator \
+  -destination 'generic/platform=iOS Simulator' \
+  CODE_SIGNING_ALLOWED=NO \
+  build
+
+xcodebuild \
+  -project ios/SJAdminDesk.xcodeproj \
+  -scheme SJAdminDesk \
   -configuration Release \
   -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' \
@@ -97,40 +146,55 @@ key stored as repo secrets; it is intentionally not wired up yet.
 ## Versioning
 
 `ios/Version.xcconfig` holds `MARKETING_VERSION` (CFBundleShortVersionString)
-and `CURRENT_PROJECT_VERSION` (CFBundleVersion). It is kept in lockstep with
-`package.json` by `npm run version:bump`, using the same build-number scheme
-as the Android `versionCode`: `major*10000 + minor*100 + patch`
-(v1.1.31 → 10131). Never hand-edit it.
+and `CURRENT_PROJECT_VERSION` (CFBundleVersion) and is shared by **both**
+projects. It is kept in lockstep with `package.json` by
+`npm run version:bump`, using the same build-number scheme as the Android
+`versionCode`: `major*10000 + minor*100 + patch` (v1.1.32 → 10132).
+Never hand-edit it.
 
 ## How it works
 
+Customer app (`SJPriceDesk.xcodeproj`):
+
 | Piece | File | Notes |
 | --- | --- | --- |
-| Entry point / lifecycle | `SJPriceDeskApp.swift` | SwiftUI `@main`; installs the notification delegate |
-| Root view + loading veil + toast | `ContentView.swift` | Branded veil mirrors the Android loading overlay (#070506 / #E5C55B) |
-| WKWebView host | `WebView.swift` | Navigation policy, window routing, JS alert/confirm panels, `SJNative` script-message handler |
-| Local origin + offline | `LocalSchemeHandler.swift` | `sjpricedesk://local/…`; bundled assets, live-first JSON, offline 404s for `sw.js` and `/admin/` |
-| Price-alert notifications | `NotificationBridge.swift` | `UNUserNotificationCenter`; keeps `window.__SJNativePermission` in sync |
+| Entry point / lifecycle | `SJPriceDesk/SJPriceDeskApp.swift` | SwiftUI `@main`; installs the notification delegate |
+| Root view + loading veil + toast | `SJPriceDesk/ContentView.swift` | Branded veil mirrors the Android loading overlay (#070506 / #E5C55B) |
+| WKWebView host | `SJPriceDesk/WebView.swift` | Navigation policy, window routing, JS alert/confirm panels, `SJNative` script-message handler |
+| Local origin + offline | `SJPriceDesk/LocalSchemeHandler.swift` | `sjpricedesk://local/…`; bundled assets, live-first JSON, offline 404s for `sw.js` and `/admin/` |
+| Price-alert notifications | `SJPriceDesk/NotificationBridge.swift` | `UNUserNotificationCenter`; keeps `window.__SJNativePermission` in sync |
 | Web asset sync | `scripts/sync-web-assets.sh` | Build phase; copies the PWA shell into the app at build time; fails the build if a required file is missing |
-| App identity | `Info.plist`, `PrivacyInfo.xcprivacy`, `Assets.xcassets` | Bundle id `io.github.satyanarayanjewellery.pricedesk`, portrait-only, light-content status bar, launch screen #070506 |
+| App identity | `SJPriceDesk/Info.plist`, `PrivacyInfo.xcprivacy`, `Assets.xcassets` | Bundle id `io.github.satyanarayanjewellery.pricedesk`, portrait-only, light-content status bar, launch screen #070506 |
+
+Admin app (`SJAdminDesk.xcodeproj`):
+
+| Piece | File | Notes |
+| --- | --- | --- |
+| Entry point | `SJAdminDesk/SJAdminDeskApp.swift` | SwiftUI `@main`; nothing to install |
+| Root view + loading veil | `SJAdminDesk/AdminContentView.swift` | Same branded veil as the admin Android loading overlay |
+| WKWebView host | `SJAdminDesk/AdminWebView.swift` | Loads the live desk, confines navigation to `satyanarayanjewellery.github.io/shop/…`, opens everything else externally, branded "couldn't reach" page on failure |
+| App identity | `SJAdminDesk/Info.plist`, `PrivacyInfo.xcprivacy`, `Assets.xcassets` | Bundle id `io.github.satyanarayanjewellery.pricedesk.admin`, portrait-only, launch screen #070506 |
 
 Design decisions, briefly:
 
-- **`sjpricedesk://local` instead of `file://`.** DOM storage and `fetch()`
-  from `file://` origins (opaque origin) are unreliable across iOS releases.
-  A custom-scheme `WKURLSchemeHandler` gives the app a stable origin with
-  working `localStorage`, agreeing with GitHub Pages semantics for the APIs
-  the site calls (they already allow any origin by returning `*`). This is
-  the same reason Android serves `sjpricedesk.local` over HTTPS instead of
-  loading `file:///android_asset/…`.
-- **No service worker by design.** WKWebView service workers only run on
-  real HTTPS origins; the bundle already provides offline behaviour, and a
-  stale worker would fight the live-first rules. `sw.js` is answered with
-  404 inside the app.
-- **Admin can never open here.** `isAdminPath` cancels any navigation (and
-  any new-window request) whose path contains an `admin` segment, on every
-  scheme, before any other policy is applied; the Admin Desk is not in the
-  bundle, so a 404 is the second line of defence.
+- **`sjpricedesk://local` instead of `file://`** (customer app). DOM storage
+  and `fetch()` from `file://` origins (opaque origin) are unreliable across
+  iOS releases. A custom-scheme `WKURLSchemeHandler` gives the app a stable
+  origin with working `localStorage`, agreeing with GitHub Pages semantics
+  for the APIs the site calls (they already allow any origin by returning
+  `*`). This is the same reason Android serves `sjpricedesk.local` over HTTPS
+  instead of loading `file:///android_asset/…`.
+- **No service worker by design** (customer app). WKWebView service workers
+  only run on real HTTPS origins; the bundle already provides offline
+  behaviour, and a stale worker would fight the live-first rules. `sw.js` is
+  answered with 404 inside the app.
+- **Admin can never open in the customer app.** `isAdminPath` cancels any
+  navigation (and any new-window request) whose path contains an `admin`
+  segment, on every scheme, before any other policy is applied; the Admin
+  Desk is not in the bundle, so a 404 is the second line of defence.
+- **The admin app loads live, by design.** The desk changes weekly; the
+  Android admin wrapper set the precedent this mirrors. It renders the same
+  connection-error page as Android when the showroom cannot be reached.
 - **Updates go through the store.** See the table above.
 
 ## Notes & caveats
@@ -138,12 +202,12 @@ Design decisions, briefly:
 - The app icon is generated from the 512px `icons/icon-512.png`; the 1024px
   App Store slot is an upscale. Ask the owner for a vector/1024px source if
   the App Store listing needs a sharper master.
-- `fonts/` *is* bundled (the styles reference it) — the Android wrapper's
-  whitelist omits it and silently falls back to system fonts; the iOS
-  whitelist does not repeat that mistake.
-- `ENABLE_USER_SCRIPT_SANDBOXING = NO` is set on the target because the
-  web-asset sync writes into the built `.app` (it runs after “Copy Bundle
-  Resources” and before code signing, so everything it adds is signed).
-- The Admin Desk (`admin/`) is intentionally absent; if an iOS Admin wrapper
-  is ever wanted, it follows the same pattern Android uses in `android/admin/`
-  (load the Admin PWA live from GitHub Pages — never bundle it).
+- `fonts/` *is* bundled in the customer app (the styles reference it) — the
+  Android wrapper's whitelist omits it and silently falls back to system
+  fonts; the iOS whitelist does not repeat that mistake.
+- `ENABLE_USER_SCRIPT_SANDBOXING = NO` is set on the customer target because
+  the web-asset sync writes into the built `.app` (it runs after “Copy Bundle
+  Resources” and before code signing, so everything it adds is signed). The
+  admin target has no script phases and does not need the exception.
+- The Admin Desk (`admin/`) is never in the customer bundle. The admin app
+  reaches the desk over the network, like mobile Safari does.
