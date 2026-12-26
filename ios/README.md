@@ -78,11 +78,39 @@ Mirrors `android/admin/` — an owner's tool, not for customers:
 - Same app icon and launch screen as Android (the Android app and admin app
   use identical icons; iOS follows suit).
 
+## The in-app update check (two steps, nothing self-installs)
+
+Both apps include a shared two-step update check (`Shared/UpdateCheck.swift`,
+compiled into each target from one file):
+
+1. **On launch** the app fetches a version marker the shop already publishes
+   on GitHub Pages — `package.json`, kept in lockstep with the app version by
+   `npm run version:bump` — and compares it with the app's own
+   `CFBundleShortVersionString` (numeric, lexicographic; "1.1.33" beats
+   "1.1.32"). A cache-busting query keeps the CDN from replying stale.
+2. **If the shop is ahead**, a one-tap gold banner appears over the web view:
+   *"Update available · v1.1.33 — tap to update."* Tapping it opens
+   `UpdateCheck.updateURL` — today the repository's Releases page,
+   `https://github.com/satyanarayanjewellery/shop/releases/latest`; once
+   TestFlight / App Store distribution exists, change that one line to the
+   TestFlight public link (or the App Store URL) and the banner hands the
+   user straight to the store's own Update button. iOS performs the actual
+   installation.
+
+Design rules: it runs **once per launch**; network or parse failure is
+**silent** (never nags); dismissing the banner (✕) silences it until the next
+launch; it downloads **no** code and executes **no** network payload — tap,
+meet the system installer, done. This is the closest legal iOS equivalent of
+Android's in-app updater — Apple App Store Review Guideline **2.5.2** still
+forbids the app installing anything itself. If the banner never appears
+because the app is old, the fix is the same as the disease: rebuild and
+re-install from Xcode (or ship via TestFlight).
+
 ## What is deliberately *not* ported from Android
 
 | Android feature | Why it is absent on iOS |
 | --- | --- |
-| In-app self-updater (downloads the signed APK from the shop's F-Droid repo and installs it) | Apple App Store Review Guideline **2.5.2** forbids an app downloading or installing code, and sideloaded builds change signing identity. iOS updates must arrive via TestFlight / the App Store, or by re-installing from Xcode. |
+| In-app self-updater (downloads the signed APK from the shop's F-Droid repo and installs it) | Apple App Store Review Guideline **2.5.2** forbids an app downloading or installing code, and sideloaded builds change signing identity. In its place both iPhone apps carry a two-step *update check* (see above): a banner that opens the update destination — TestFlight / the App Store, or today the Releases page. |
 | Seasonal launcher icon swap | Android switches activity-aliases silently. iOS asks the user with a system alert on **every** icon change — daily prompts — and Apple's HIG treats icon changes as user-initiated. The default icon is shown instead. |
 | F-Droid repository publishing | Distribution is TestFlight or the App Store (or a personal-team install for the owner). |
 
@@ -163,6 +191,7 @@ Customer app (`SJPriceDesk.xcodeproj`):
 | WKWebView host | `SJPriceDesk/WebView.swift` | Navigation policy, window routing, JS alert/confirm panels, `SJNative` script-message handler |
 | Local origin + offline | `SJPriceDesk/LocalSchemeHandler.swift` | `sjpricedesk://local/…`; bundled assets, live-first JSON, offline 404s for `sw.js` and `/admin/` |
 | Price-alert notifications | `SJPriceDesk/NotificationBridge.swift` | `UNUserNotificationCenter`; keeps `window.__SJNativePermission` in sync |
+| In-app update check | `Shared/UpdateCheck.swift` | One file compiled into both apps; fetches the published `package.json`, shows a one-tap banner, opens `updateURL` |
 | Web asset sync | `scripts/sync-web-assets.sh` | Build phase; copies the PWA shell into the app at build time; fails the build if a required file is missing |
 | App identity | `SJPriceDesk/Info.plist`, `PrivacyInfo.xcprivacy`, `Assets.xcassets` | Bundle id `io.github.satyanarayanjewellery.pricedesk`, portrait-only, light-content status bar, launch screen #070506 |
 
@@ -173,6 +202,7 @@ Admin app (`SJAdminDesk.xcodeproj`):
 | Entry point | `SJAdminDesk/SJAdminDeskApp.swift` | SwiftUI `@main`; nothing to install |
 | Root view + loading veil | `SJAdminDesk/AdminContentView.swift` | Same branded veil as the admin Android loading overlay |
 | WKWebView host | `SJAdminDesk/AdminWebView.swift` | Loads the live desk, confines navigation to `satyanarayanjewellery.github.io/shop/…`, opens everything else externally, branded "couldn't reach" page on failure |
+| In-app update check | `Shared/UpdateCheck.swift` | Same shared Swift file as the customer app |
 | App identity | `SJAdminDesk/Info.plist`, `PrivacyInfo.xcprivacy`, `Assets.xcassets` | Bundle id `io.github.satyanarayanjewellery.pricedesk.admin`, portrait-only, launch screen #070506 |
 
 Design decisions, briefly:

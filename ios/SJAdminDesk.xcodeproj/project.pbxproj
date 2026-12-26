@@ -12,6 +12,7 @@
 		23F9FAA0DA204373A9F7C423 /* AdminWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48021332935849F58425E806 /* AdminWebView.swift */; };
 		9AE3491047CF4324AD116F9A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8BF00FAD651D460D9D60F22E /* Assets.xcassets */; };
 		A32EBDB5670A4C12BB43DDA2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */; };
+		8FE2D4F602837AEB12C5B4F7 /* UpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD1C3E5F12769DA01B4A3E6 /* UpdateCheck.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,6 +24,7 @@
 		0221192004F14B7C9CC4E070 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BE8E649CD7B94959985C527D /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = SOURCE_ROOT; };
 		F3A1C92E5B7D4C638A2B6D10 /* SJAdminDesk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SJAdminDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7FD1C3E5F12769DA01B4A3E6 /* UpdateCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/UpdateCheck.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,6 +56,7 @@
 				8BF00FAD651D460D9D60F22E /* Assets.xcassets */,
 				150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */,
 				0221192004F14B7C9CC4E070 /* Info.plist */,
+				7FD1C3E5F12769DA01B4A3E6 /* UpdateCheck.swift */,
 			);
 			path = SJAdminDesk;
 			sourceTree = "<group>";
@@ -149,6 +152,7 @@
 				EECCD2D45FFC40D1A7F18557 /* SJAdminDeskApp.swift in Sources */,
 				2183F5C52B2B4E708263985D /* AdminContentView.swift in Sources */,
 				23F9FAA0DA204373A9F7C423 /* AdminWebView.swift in Sources */,
+				8FE2D4F602837AEB12C5B4F7 /* UpdateCheck.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

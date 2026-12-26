@@ -14,6 +14,7 @@
 		0585BC6F6CBB4CB9B1159BAA /* NotificationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82B9C4C00EF54CF78CCAB814 /* NotificationBridge.swift */; };
 		9AE3491047CF4324AD116F9A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8BF00FAD651D460D9D60F22E /* Assets.xcassets */; };
 		A32EBDB5670A4C12BB43DDA2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */; };
+		6ED0B2D4E01658C9B0A3F2D5 /* UpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB0A1C3D90547B8A9F2E1C4 /* UpdateCheck.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -27,6 +28,7 @@
 		0221192004F14B7C9CC4E070 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BE8E649CD7B94959985C527D /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = SOURCE_ROOT; };
 		E3E89AB53DF74CECA8904257 /* SJPriceDesk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SJPriceDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB0A1C3D90547B8A9F2E1C4 /* UpdateCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/UpdateCheck.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -60,6 +62,7 @@
 				8BF00FAD651D460D9D60F22E /* Assets.xcassets */,
 				150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */,
 				0221192004F14B7C9CC4E070 /* Info.plist */,
+				5EB0A1C3D90547B8A9F2E1C4 /* UpdateCheck.swift */,
 			);
 			path = SJPriceDesk;
 			sourceTree = "<group>";
@@ -171,6 +174,7 @@
 				23F9FAA0DA204373A9F7C423 /* WebView.swift in Sources */,
 				E25B763734D4475C8537E853 /* LocalSchemeHandler.swift in Sources */,
 				0585BC6F6CBB4CB9B1159BAA /* NotificationBridge.swift in Sources */,
+				6ED0B2D4E01658C9B0A3F2D5 /* UpdateCheck.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

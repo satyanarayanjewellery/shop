@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var isLoading = true
     @State private var toastText: String?
     @State private var toastGeneration = 0
+    @StateObject private var updateCheck = UpdateCheck()
     @Environment(\.scenePhase) private var scenePhase
 
     private let shellBlack = Color(red: 7.0 / 255.0, green: 5.0 / 255.0, blue: 6.0 / 255.0) // #070506
@@ -37,6 +38,16 @@ struct ContentView: View {
         }
         .animation(.easeOut(duration: 0.25), value: isLoading)
         .animation(.easeOut(duration: 0.25), value: toastText)
+        .animation(.easeOut(duration: 0.3), value: updateCheck.isAvailable)
+        .animation(.easeOut(duration: 0.2), value: updateCheck.isDismissed)
+        .overlay(alignment: .top) {
+            // Two-step update check: banner hands off to iOS; nothing self-installs.
+            UpdateBanner(check: updateCheck)
+                .padding(.top, 10)
+        }
+        .onAppear {
+            updateCheck.check()
+        }
         .onChange(of: scenePhase) { phase in
             // The customer can be away flipping the switch in Settings;
             // refresh the snapshot when they come back.

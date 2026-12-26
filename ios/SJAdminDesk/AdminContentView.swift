@@ -5,6 +5,7 @@ import SwiftUI
 /// block (it *is* the desk).
 struct AdminContentView: View {
     @State private var isLoading = true
+    @StateObject private var updateCheck = UpdateCheck()
 
     private let shellBlack = Color(red: 7.0 / 255.0, green: 5.0 / 255.0, blue: 6.0 / 255.0) // #070506
 
@@ -21,6 +22,16 @@ struct AdminContentView: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: isLoading)
+        .animation(.easeOut(duration: 0.3), value: updateCheck.isAvailable)
+        .animation(.easeOut(duration: 0.2), value: updateCheck.isDismissed)
+        .overlay(alignment: .top) {
+            // Two-step update check: banner hands off to iOS; nothing self-installs.
+            UpdateBanner(check: updateCheck)
+                .padding(.top, 10)
+        }
+        .onAppear {
+            updateCheck.check()
+        }
     }
 }
 
