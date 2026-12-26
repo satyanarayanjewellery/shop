@@ -1896,3 +1896,81 @@ test('saved jewellery can be shared as WhatsApp links without exposing drafts', 
   assert.match(js, /encodeURIComponent\(sku\)/);
   assert.match(js, /addEventListener\('click', shareSavedProducts\)/);
 });
+
+test('news ads: sponsored slots render only inside the news feed, labelled, with no third-party ad script', async () => {
+  const js = await loadJs();
+  const css = await loadCss();
+  const html = await loadHtml();
+
+  // The slot system sits immediately before renderNewsList, and only that
+  // renderer may insert a sponsored card into a feed.
+  const adsStart = js.indexOf('// Sponsored slots — NEWS FEED ONLY.');
+  const adsEnd = js.indexOf('function renderNewsList()', adsStart);
+  assert.ok(adsStart >= 0 && adsEnd > adsStart, 'the sponsored-slot system must sit immediately before renderNewsList');
+  const adsSrc = js.slice(adsStart, adsEnd);
+  const renderEnd = js.indexOf('async function loadLiveNews', adsEnd);
+  assert.ok(renderEnd > adsEnd, 'renderNewsList must be locatable');
+  const renderSrc = js.slice(adsEnd, renderEnd);
+  assert.match(renderSrc, /newsAdCardHtml\(adQueue\[adCursor\+\+ % adQueue\.length\]\)/, 'renderNewsList inserts the sponsored card');
+  assert.match(renderSrc, /\(idx \+ 1\) % NEWS_AD_EVERY === 0 && idx \+ 1 < filtered\.length/, 'ads are spaced between stories and never trail the feed');
+  assert.equal((js.match(/newsAdCardHtml\(/g) || []).length, 2, 'ad renderer: its definition plus the single news-feed call site');
+  assert.equal((js.match(/NEWS_ADS/g) || []).length, 2, 'the slot list is defined once and read once');
+
+  // No third-party ad network anywhere, and the shipped CSP still allows no external scripts.
+  assert.ok(!js.includes('adsbygoogle') && !js.includes('googlesyndication') && !html.includes('adsbygoogle'), 'no third-party ad script may ship');
+  assert.match(html, /script-src 'self'/, 'the CSP must stay self-only');
+  assert.ok(!/\b\d{10}\b/.test(adsSrc), 'ad slots must not hardcode a phone number — WhatsApp CTAs use shop-config.js');
+
+  // Functional: run the slot system with the real escape/sanitize helpers.
+  const escapeSrc = js.slice(js.indexOf('function escapeHtml(str) {'), js.indexOf('function showToast('));
+  const extSrc = js.slice(js.indexOf('function sanitizeExternalUrl(url) {'), js.indexOf('// Host-anchored check: only the real news.google.com origin'));
+  const imgSrc = js.slice(js.indexOf('function sanitizeImgUrl(url) {'), js.indexOf('function extractImgFromHtml('));
+  assert.ok(escapeSrc && extSrc && imgSrc, 'escape/sanitize helpers must be locatable');
+  const shop = {
+    profile: { whatsapp: '9999999999' },
+    whatsappNumber: () => '9999999999',
+    whatsappHref: (text) => `https://wa.me/919999999999?text=${encodeURIComponent(text)}`
+  };
+  const sandbox = { String, URL, window: { SJShop: shop } };
+  vm.runInNewContext([
+    escapeSrc, extSrc, imgSrc, adsSrc,
+    'globalThis.__ads = { NEWS_ADS, eligibleNewsAds, newsAdCardHtml, NEWS_AD_EVERY };'
+  ].join('\n'), sandbox);
+  const ads = sandbox.__ads;
+  assert.ok(Array.isArray(ads.NEWS_ADS) && ads.NEWS_ADS.length >= 2, 'house slots ship by default');
+  assert.ok(ads.NEWS_ADS.some((ad) => ad.id === 'house-shop'), 'the own-shop house slot exists');
+  assert.ok(ads.NEWS_ADS.some((ad) => ad.id === 'house-advertise'), 'the advertise-here house slot exists');
+  assert.equal(ads.eligibleNewsAds('all').length, ads.NEWS_ADS.length, 'unrestricted slots show on every tab');
+  assert.ok(ads.NEWS_AD_EVERY >= 3, 'ads stay sparse inside the feed');
+
+  // The house card is labelled, sponsored-rel and chats to the profile number.
+  const house = ads.NEWS_ADS.find((ad) => ad.id === 'house-shop');
+  const houseHtml = ads.newsAdCardHtml(house);
+  assert.match(houseHtml, /news-ad-card/, 'the card carries the ad styling hook');
+  assert.match(houseHtml, />Ad</, 'the Ad badge is visible');
+  assert.match(houseHtml, /Sponsored · Satyanarayan Jewellers/, 'the advertiser is named');
+  assert.match(houseHtml, /https:\/\/wa\.me\/919999999999\?text=/, 'the CTA uses the configured WhatsApp number');
+  assert.match(houseHtml, /rel="sponsored noopener noreferrer"/, 'paid links carry rel=sponsored');
+
+  // Category targeting + escaping + scheme filtering on a hostile slot.
+  ads.NEWS_ADS.push({
+    id: 'test-gold', advertiser: 'X <b>Y</b>', title: '<script>alert(1)</script>',
+    text: 't', url: 'javascript:alert(1)', cta: 'Click', categories: ['gold']
+  });
+  assert.ok(!ads.eligibleNewsAds('silver').some((ad) => ad.id === 'test-gold'), 'a gold-only slot stays out of the silver tab');
+  assert.ok(ads.eligibleNewsAds('gold').some((ad) => ad.id === 'test-gold'), 'a gold-only slot shows on the gold tab');
+  const hostileHtml = ads.newsAdCardHtml(ads.NEWS_ADS.find((ad) => ad.id === 'test-gold'));
+  assert.doesNotMatch(hostileHtml, /<script>alert/, 'advertiser copy is escaped, never injected');
+  assert.match(hostileHtml, /&lt;script&gt;/);
+  assert.doesNotMatch(hostileHtml, /javascript:/i, 'non-https advertiser URLs are dropped');
+  assert.doesNotMatch(hostileHtml, /news-ad-cta/, 'a slot with no safe destination renders no CTA');
+
+  // A plain https merchant slot renders its link.
+  const partnerHtml = ads.newsAdCardHtml({ title: 'Partner offer', advertiser: 'Cafe', text: '', url: 'https://example.com/offer', cta: 'Visit' });
+  assert.match(partnerHtml, /href="https:\/\/example\.com\/offer"/);
+  assert.match(partnerHtml, /rel="sponsored noopener noreferrer"/);
+
+  // Both rooms style the ad chrome.
+  assert.ok(css.includes('.news-ad-badge'), 'the ad badge needs base styling');
+  assert.ok(css.includes('html.theme-dark .news-ad-badge'), 'the ad badge needs gold-room styling');
+});
