@@ -697,24 +697,3 @@ html:not(.theme-dark) #rates-header-bar #whatsapp-channel-link,html:not(.theme-d
 html:not(.theme-dark) #rates-header-bar #goto-trigger{background:#28081680;border:1px solid #ffead44d;color:#fff6e6!important}
 html:not(.theme-dark) #rates-header-bar #goto-trigger:hover{background:#280816b3;border-color:#ffead48a}
 html:not(.theme-dark) #rates-header-bar #rates-title-trigger:hover{color:#F2DC88!important}
-
-/* --------------------------------------------------------------------------
-   Easter eggs (wired by easter-eggs.js). Pure decoration: a fixed, non-hit-
-   testing layer and a brief sweep. Nothing here changes layout, and both
-   animations are switched off when the visitor asks for reduced motion.
-   -------------------------------------------------------------------------- */
-.sj-gold-shower{position:fixed;inset:0;z-index:45;overflow:hidden;pointer-events:none;opacity:0;transition:opacity 220ms ease}
-.sj-gold-shower--on{opacity:1}
-.sj-gold-fleck{position:absolute;top:-14px;width:7px;height:7px;border-radius:1px;background:linear-gradient(135deg,#FFE9A8,#D9A72C);box-shadow:0 0 8px rgba(239,198,121,.85);transform:rotate(45deg);animation-name:sj-gold-fall;animation-timing-function:cubic-bezier(.35,.1,.6,1);animation-fill-mode:forwards}
-@keyframes sj-gold-fall{
-  from{transform:translateY(-24px) rotate(45deg);opacity:1}
-  to{transform:translateY(104vh) rotate(225deg);opacity:.12}
-}
-html.sj-24k::after{content:"";position:fixed;inset:-20%;z-index:44;pointer-events:none;background:linear-gradient(115deg,transparent 38%,rgba(239,198,121,.22) 50%,transparent 62%);animation:sj-24k-sweep 1.5s ease-in-out 3}
-@keyframes sj-24k-sweep{
-  from{transform:translateX(-72%)}
-  to{transform:translateX(72%)}
-}
-@media(prefers-reduced-motion:reduce){
-  .sj-gold-shower,html.sj-24k::after{display:none!important}
-}
