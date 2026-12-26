@@ -1,1 +1,7 @@
-One step, not two: the "Update required" screen now starts the verified download and Android's installer by itself, so the only press left is Android's own Install (none at all where Android allows a silent self-update). A cancelled install no longer re-opens the dialog. The Admin Desk sign-in screen is shorter and plainer, and both apps hide a few harmless extras for anyone curious enough to find them.
+One-tap updates: the app starts the install, Android only asks you to confirm.
+
+- The "Update required" screen installs the update in one step — no uninstall; inventory, bills, audit log, settings and saved rates stay intact.
+- The logo now dresses for the season: a Santa hat in December, a diya in October and November, a tricolour in August, and its own ornament for Holi, Utkal Dibasa and Raja. Tap it for a greeting.
+- A tidier Admin Desk sign-in screen.
+
+Both apps get it.
