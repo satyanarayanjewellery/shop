@@ -25,111 +25,228 @@
     return node;
   }
 
+  // ------------------------------------------------------------------ palette
+  // The shop's own colours: ink, gold, cream, ruby — plus emerald, navy and
+  // topaz where a festival genuinely needs its own colour.
+  const INK = '#2A0A14';
+  const GOLD = '#E5C55B';
+  const GOLD_LIGHT = '#F7E39A';
+  const GOLD_DEEP = '#B58E22';
+  const CREAM = '#FFF6E6';
+  const RUBY = '#C0273F';
+  const EMERALD = '#1F7A4C';
+  const SAPPHIRE = '#2B4B9B';
+  const TOPAZ = '#E8892B';
+
+  function starPoints(cx, cy, outer, inner, count) {
+    const points = [];
+    for (let i = 0; i < count * 2; i += 1) {
+      const radius = i % 2 === 0 ? outer : inner;
+      const angle = -Math.PI / 2 + (i * Math.PI) / count;
+      points.push(`${(cx + Math.cos(angle) * radius).toFixed(2)},${(cy + Math.sin(angle) * radius).toFixed(2)}`);
+    }
+    return points.join(' ');
+  }
+
+  /** A ray from (cx,cy) outward, as a path segment the callers can batch. */
+  function ray(cx, cy, angle, from, to) {
+    return `M${(cx + Math.cos(angle) * from).toFixed(2)} ${(cy + Math.sin(angle) * from).toFixed(2)}`
+      + `L${(cx + Math.cos(angle) * to).toFixed(2)} ${(cy + Math.sin(angle) * to).toFixed(2)}`;
+  }
+
+  // Every ornament is drawn in a 32-unit square with two units of margin all
+  // round, so nothing is clipped by the SVG viewport when it sits on the logo.
+  const VIEW = '-2 -2 36 36';
+  // Santa wears a pompom that hangs further right than the rest, so its box is
+  // wider than it is tall — same trick the old hand-drawn version used.
+  const VIEW_SANTA = '-2 -2 40 34';
+
   // ------------------------------------------------------------------ seasons
   const SEASONS = {
-    // December / early January — a Santa hat tilted on the logo.
+    // 1-6 January and all of December — a Santa hat cocked to the right.
     santa: {
-      viewBox: '0 0 34 28',
-      height: 0.82,
+      viewBox: VIEW_SANTA,
+      height: 0.85,
       greeting: 'Merry Christmas from Cuttack — Santa borrowed the logo, the rates stayed honest.',
       draw(svg) {
         svg.appendChild(svgNode('path', {
-          d: 'M7 23C4.6 14 13.4 0.8 25.4 2.6c6.4 1 8.4 7 3.2 11.1-4.4 3.5-12 6.2-21.6 9.3Z',
-          fill: '#D7263D'
+          d: 'M4 21.6C3.2 10 9.4 1.2 17.4 1.6C27 2.2 32.4 8.4 31 13.6C28.2 19 25 21 21.6 21.8Z',
+          fill: RUBY, stroke: INK, 'stroke-width': 1.2, 'stroke-linejoin': 'round'
         }));
-        svg.appendChild(svgNode('rect', { x: 2.6, y: 20.4, width: 23, height: 7, rx: 3.5, fill: '#FFF4EA' }));
-        svg.appendChild(svgNode('circle', { cx: 29.2, cy: 6.4, r: 4.3, fill: '#FFF4EA' }));
+        svg.appendChild(svgNode('path', {
+          d: 'M6.2 19.8C7.4 11.6 11.6 5 17.2 3',
+          fill: 'none', stroke: '#D4405A', 'stroke-width': 1, 'stroke-linecap': 'round'
+        }));
+        svg.appendChild(svgNode('circle', {
+          cx: 30.8, cy: 15, r: 4.6, fill: CREAM, stroke: INK, 'stroke-width': 1.1
+        }));
+        svg.appendChild(svgNode('rect', {
+          x: 1.8, y: 19.8, width: 21.6, height: 8, rx: 4,
+          fill: CREAM, stroke: INK, 'stroke-width': 1.2
+        }));
+        svg.appendChild(svgNode('path', {
+          d: 'M4.6 26.4H20.6', fill: 'none', stroke: GOLD_DEEP, 'stroke-width': 0.7
+        }));
+        svg.appendChild(svgNode('path', {
+          d: 'M8.4 17.6C10.6 12.4 14.6 9.4 19.4 9.6', fill: 'none', stroke: GOLD,
+          'stroke-width': 0.9, 'stroke-linecap': 'round'
+        }));
+        [0, 1, 2].forEach((i) => {
+          svg.appendChild(svgNode('circle', {
+            cx: 10.6 + i * 3.1, cy: 15.2 - i * 1.6, r: 0.75, fill: GOLD_LIGHT
+          }));
+        });
       }
     },
-    // January — a sparkler for the new year.
+
+    // 7-31 January — a gold star with four rays.
     newyear: {
-      viewBox: '0 0 32 32',
+      viewBox: VIEW,
       height: 1,
       greeting: 'New year, same honest scales — may the season be generous and the making charges kind.',
       draw(svg) {
-        const rays = svgNode('g', { stroke: '#F2C14E', 'stroke-width': 2.2, 'stroke-linecap': 'round' });
-        ['M16 3v8', 'M16 21v8', 'M3 16h8', 'M21 16h8', 'M7 7l5 5', 'M20 20l5 5', 'M25 7l-5 5', 'M12 20l-5 5']
-          .forEach((d) => rays.appendChild(svgNode('path', { d })));
+        const rays = svgNode('g', { stroke: GOLD_LIGHT, 'stroke-width': 2.4 });
+        for (let i = 0; i < 4; i += 1) {
+          rays.appendChild(svgNode('path', { d: ray(16, 16, (Math.PI / 2) * i + Math.PI / 4, 9.4, 14) }));
+        }
         svg.appendChild(rays);
-        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 3.4, fill: '#FFF3C4' }));
+        svg.appendChild(svgNode('polygon', {
+          points: starPoints(16, 15.6, 11.6, 5, 5),
+          fill: GOLD, stroke: INK, 'stroke-width': 1.2, 'stroke-linejoin': 'round'
+        }));
+        svg.appendChild(svgNode('circle', { cx: 16, cy: 15.6, r: 3.2, fill: GOLD, stroke: GOLD_DEEP, 'stroke-width': 0.5 }));
+        svg.appendChild(svgNode('circle', { cx: 16, cy: 15.6, r: 2.3, fill: RUBY }));
+        svg.appendChild(svgNode('circle', { cx: 15.2, cy: 14.8, r: 0.7, fill: CREAM }));
       }
     },
-    // March — Holi colour.
+
+    // March — gulal, the one ornament that keeps its own colours.
     holi: {
-      viewBox: '0 0 32 32',
+      viewBox: VIEW,
       height: 1,
       greeting: 'Happy Holi — every colour in the shop except the rate board.',
       draw(svg) {
         [
-          { cx: 10, cy: 11, r: 6.4, fill: '#E4405F', opacity: 0.88 },
-          { cx: 22, cy: 9, r: 5.2, fill: '#3FA34D', opacity: 0.88 },
-          { cx: 18, cy: 21, r: 6.6, fill: '#F2C14E', opacity: 0.9 },
-          { cx: 7, cy: 22, r: 3.8, fill: '#5B4BDB', opacity: 0.8 }
-        ].forEach((attrs) => svg.appendChild(svgNode('circle', attrs)));
+          [10.6, 10.8, 5.6, RUBY],
+          [21.4, 9.6, 4.6, EMERALD],
+          [18.6, 20.8, 5.8, TOPAZ],
+          [7.4, 21.4, 4, SAPPHIRE],
+          [25.8, 24.4, 3.2, '#7B3FA0']
+        ].forEach((drop) => {
+          svg.appendChild(svgNode('circle', {
+            cx: drop[0], cy: drop[1], r: drop[2], fill: drop[3],
+            stroke: GOLD_DEEP, 'stroke-width': 1
+          }));
+        });
+        svg.appendChild(svgNode('circle', { cx: 10, cy: 9.6, r: 1.1, fill: CREAM }));
       }
     },
-    // April — Utkal Dibasa / Pana Sankranti: Puri's Nilachakra, drawn rather
-    // than typed so it never turns into a missing-glyph box on a device without
-    // an Odia font.
+
+    // April — Utkal Dibasa: Puri's Nilachakra, drawn rather than typed so no
+    // device can show a missing-glyph box.
     utkal: {
-      viewBox: '0 0 32 32',
+      viewBox: VIEW,
       height: 1,
       greeting: 'ଉତ୍କଳ ଦିବସ — Utkal Dibasa, from the Nilachakra to the gold counter.',
       draw(svg) {
         svg.appendChild(svgNode('circle', {
-          cx: 16, cy: 16, r: 12.2, fill: 'none', stroke: '#E5C55B', 'stroke-width': 2.6
+          cx: 16, cy: 16, r: 12.6, fill: GOLD, stroke: INK, 'stroke-width': 1.2
         }));
-        const spokes = svgNode('g', { stroke: '#E5C55B', 'stroke-width': 1.7, 'stroke-linecap': 'round' });
-        for (let i = 0; i < 8; i += 1) {
-          const angle = (Math.PI / 4) * i;
-          const inner = 3.7;
-          const outer = 11.4;
-          spokes.appendChild(svgNode('path', {
-            d: `M${(16 + Math.cos(angle) * inner).toFixed(2)} ${(16 + Math.sin(angle) * inner).toFixed(2)}`
-              + `L${(16 + Math.cos(angle) * outer).toFixed(2)} ${(16 + Math.sin(angle) * outer).toFixed(2)}`
-          }));
+        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 8.6, fill: '#3A1220' }));
+        svg.appendChild(svgNode('circle', {
+          cx: 16, cy: 16, r: 9.6, fill: 'none', stroke: GOLD_LIGHT, 'stroke-width': 0.9
+        }));
+        const spokes = svgNode('g', { stroke: GOLD, 'stroke-width': 2.6 });
+        for (let i = 0; i < 4; i += 1) {
+          spokes.appendChild(svgNode('path', { d: ray(16, 16, (Math.PI / 2) * i, 2.6, 8.4) }));
         }
         svg.appendChild(spokes);
-        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 3.3, fill: '#E5C55B' }));
+        svg.appendChild(svgNode('circle', {
+          cx: 16, cy: 16, r: 3.5, fill: RUBY, stroke: CREAM, 'stroke-width': 0.8
+        }));
+        svg.appendChild(svgNode('circle', { cx: 14.9, cy: 14.9, r: 1, fill: CREAM }));
       }
     },
-    // June — Raja: the swing.
+
+    // June — the Raja doli: emerald canopy, gold ropes, ruby seat.
     raja: {
-      viewBox: '0 0 32 32',
+      viewBox: VIEW,
       height: 1,
       greeting: 'Raja: the swing, the pitha, and a counter that stays open.',
       draw(svg) {
-        svg.appendChild(svgNode('path', { d: 'M2 5h28', stroke: '#2E7D32', 'stroke-width': 3, 'stroke-linecap': 'round' }));
-        svg.appendChild(svgNode('path', { d: 'M7 5v15M25 5v15', stroke: '#C9A04A', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
-        svg.appendChild(svgNode('rect', { x: 3.5, y: 19, width: 25, height: 5.6, rx: 2.8, fill: '#8C5A2B' }));
-        svg.appendChild(svgNode('path', { d: 'M3.5 20.6h25', stroke: '#C9A04A', 'stroke-width': 1.1 }));
-      }
-    },
-    // August — Independence Day ribbon.
-    tricolour: {
-      viewBox: '0 0 32 32',
-      height: 1,
-      greeting: '15 August — independence, and a rate board that answers to nobody.',
-      draw(svg) {
-        svg.appendChild(svgNode('path', { d: 'M3 7q8-4 26 0v6q-18-4-26 0Z', fill: '#FF9933' }));
-        svg.appendChild(svgNode('path', { d: 'M3 13q8-4 26 0v6q-18-4-26 0Z', fill: '#F4F4F4' }));
-        svg.appendChild(svgNode('path', { d: 'M3 19q8-4 26 0v6q-18-4-26 0Z', fill: '#138808' }));
-        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 2.5, fill: '#0B3D91' }));
-        svg.appendChild(svgNode('circle', {
-          cx: 16, cy: 16, r: 2.5, fill: 'none', stroke: '#F4F4F4', 'stroke-width': 0.6
+        svg.appendChild(svgNode('rect', {
+          x: 2.4, y: 4.6, width: 27.2, height: 4.4, rx: 2.2,
+          fill: EMERALD, stroke: INK, 'stroke-width': 1.2
+        }));
+        svg.appendChild(svgNode('circle', { cx: 3.4, cy: 6.8, r: 1.7, fill: GOLD, stroke: INK, 'stroke-width': 0.9 }));
+        svg.appendChild(svgNode('circle', { cx: 28.6, cy: 6.8, r: 1.7, fill: GOLD, stroke: INK, 'stroke-width': 0.9 }));
+        svg.appendChild(svgNode('path', {
+          d: 'M5.2 8.2H26.8', fill: 'none', stroke: GOLD_LIGHT, 'stroke-width': 0.7
+        }));
+        svg.appendChild(svgNode('path', {
+          d: 'M7.6 9V19.6M24.4 9V19.6', fill: 'none', stroke: GOLD, 'stroke-width': 2
+        }));
+        svg.appendChild(svgNode('rect', {
+          x: 3.4, y: 18.4, width: 25.2, height: 8, rx: 4,
+          fill: RUBY, stroke: INK, 'stroke-width': 1.2
+        }));
+        svg.appendChild(svgNode('path', {
+          d: 'M6.6 20.8H25.4', fill: 'none', stroke: CREAM, 'stroke-width': 1.1
         }));
       }
     },
-    // October–November — a diya for Diwali, Kumar Purnima and Manabasa.
+
+    // August — a waving tricolour with a gold-rimmed chakra.
+    tricolour: {
+      viewBox: VIEW,
+      height: 1,
+      greeting: '15 August — independence, and a rate board that answers to nobody.',
+      draw(svg) {
+        svg.appendChild(svgNode('path', {
+          d: 'M2 6.4Q11 2.4 30 6.4L30 24.4Q11 26.6 2 24.4Z', fill: INK
+        }));
+        svg.appendChild(svgNode('path', {
+          d: 'M3.2 8.2Q11 4.4 28.8 8.2L28.8 22.8Q11 25.2 3.2 22.8Z', fill: '#FF9933'
+        }));
+        svg.appendChild(svgNode('path', { d: 'M3.2 12.2H28.8V18.8H3.2Z', fill: CREAM }));
+        svg.appendChild(svgNode('rect', { x: 2.2, y: 6, width: 1.5, height: 18.6, rx: 0.7, fill: GOLD }));
+        svg.appendChild(svgNode('path', {
+          d: 'M3.2 18.8Q11 21.2 28.8 18.8L28.8 22.8Q11 25.2 3.2 22.8Z', fill: '#1FA36B'
+        }));
+        svg.appendChild(svgNode('circle', { cx: 16, cy: 15.5, r: 4, fill: GOLD }));
+        svg.appendChild(svgNode('circle', {
+          cx: 16, cy: 15.5, r: 3.2, fill: '#12306B', stroke: CREAM, 'stroke-width': 0.9
+        }));
+        const spokes = svgNode('g', { stroke: CREAM, 'stroke-width': 0.5 });
+        for (let i = 0; i < 6; i += 1) {
+          spokes.appendChild(svgNode('path', { d: ray(16, 15.5, (Math.PI / 3) * i, 0.8, 2.3) }));
+        }
+        svg.appendChild(spokes);
+      }
+    },
+
+    // October & November — a lit diya for Diwali, Kumar Purnima and Manabasa.
     diya: {
-      viewBox: '0 0 32 28',
-      height: 0.875,
+      viewBox: VIEW,
+      height: 1,
       greeting: 'A diya for the counter — light for the books, gold for the family.',
       draw(svg) {
-        svg.appendChild(svgNode('path', { d: 'M3 16h26c0 7-6 10-13 10S3 23 3 16Z', fill: '#B5651D' }));
-        svg.appendChild(svgNode('ellipse', { cx: 16, cy: 16, rx: 13, ry: 2.6, fill: '#E09A52' }));
-        svg.appendChild(svgNode('path', { d: 'M16 2c3.6 3.6 4 7.6 0 10.4-4-2.8-3.6-6.8 0-10.4Z', fill: '#FFC531' }));
-        svg.appendChild(svgNode('circle', { cx: 16, cy: 8.6, r: 1.6, fill: '#FFF7D6' }));
+        svg.appendChild(svgNode('path', {
+          d: 'M2.6 15.4H29.4C29.4 23.4 23 26.6 16 26.6C9 26.6 2.6 23.4 2.6 15.4Z',
+          fill: '#B5651D', stroke: INK, 'stroke-width': 1.2, 'stroke-linejoin': 'round'
+        }));
+        svg.appendChild(svgNode('ellipse', {
+          cx: 16, cy: 15.4, rx: 13.4, ry: 3.2,
+          fill: GOLD_LIGHT, stroke: INK, 'stroke-width': 1.1
+        }));
+        [9, 16, 23].forEach((cx) => {
+          svg.appendChild(svgNode('circle', { cx, cy: 15, r: 1.15, fill: RUBY }));
+        });
+        svg.appendChild(svgNode('path', {
+          d: 'M16 1.8C22 6.6 22 11.4 16 14C10 11.4 10 6.6 16 1.8Z',
+          fill: '#FFC531', stroke: INK, 'stroke-width': 1.1, 'stroke-linejoin': 'round'
+        }));
+        svg.appendChild(svgNode('ellipse', { cx: 16, cy: 9.6, rx: 2, ry: 2.6, fill: CREAM }));
       }
     }
   };
