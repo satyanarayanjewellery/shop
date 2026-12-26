@@ -52,12 +52,7 @@
             </div>
           </div>
           <h1 id="auth-title" class="auth-title" style="margin-top:1.15rem;">Satyanarayan Jewellers</h1>
-          <p class="auth-sub">Cuttack · Odisha &nbsp;|&nbsp; GSTIN 21AFNPP7926E1ZC</p>
-        </div>
-        <div class="auth-panel-note">
-          <span class="auth-panel-rule" aria-hidden="true"></span>
-          <p><strong>The counter, in one place.</strong><br />Live bullion board, GST slips, customer order book, smart inventory and showroom QR tags — sized for the shop floor and safe to install on the phone behind the counter.</p>
-          <p>Signed in with a GitHub token scoped to <span class="mono">satyanarayanjewellery/shop</span>. Nothing is stored on a server.</p>
+          <p class="auth-sub">Cuttack · Odisha</p>
         </div>
       </div>
 
@@ -65,8 +60,7 @@
       <div class="auth-form-panel">
         <div>
           <p class="eyebrow">Owner sign-in</p>
-          <h2 class="display" style="font-size:1.32rem;color:var(--gold-cream);margin-top:0.2rem;">Verify access to the Admin Desk</h2>
-          <p class="section-sub" style="margin-top:0.3rem;">Use the GitHub fine-grained token issued to the owner's account.</p>
+          <h2 class="display" style="font-size:1.32rem;color:var(--gold-cream);margin-top:0.2rem;">Sign in to the Admin Desk</h2>
         </div>
 
         <div id="auth-checking" class="info-box hidden" role="status">
@@ -82,12 +76,12 @@
               <button id="btn-auth-toggle-vis" type="button" class="btn btn-ghost btn-sm" aria-label="Show or hide token">Show</button>
             </div>
             <p id="auth-token-help" style="font-size:var(--fs-2xs);color:var(--text-dim);margin-top:0.3rem;line-height:1.5;">
-              Needs <strong style="color:var(--text-2);">Contents: Read and write</strong> on <span class="mono">satyanarayanjewellery/shop</span>.
-              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="font-weight:700;">Create one on GitHub ↗</a>
+              <strong style="color:var(--text-2);">Contents: Read and write</strong>
+              · <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="font-weight:700;">Create one on GitHub ↗</a>
             </p>
           </div>
 
-          <p class="muted" style="font-size:var(--fs-2xs);">Your GitHub token is kept in this tab only and cleared when the tab closes.</p>
+          <p class="muted" style="font-size:var(--fs-2xs);">Your token is kept in this tab only.</p>
 
           <p id="auth-error" class="error-text hidden" role="alert"></p>
 
@@ -105,21 +99,6 @@
               <button id="btn-install-auth" type="button" class="btn btn-gold-outline btn-sm">Install Admin App</button>
             </div>
           </div>
-        </div>
-
-        <details id="auth-install-help" style="font-size:var(--fs-2xs);color:var(--text-muted);line-height:1.6;">
-          <summary style="cursor:pointer;color:var(--gold-soft);font-weight:650;">Installing alongside SJ Price Desk on Android?</summary>
-          <ol style="margin:0.5rem 0 0;padding-left:1.1rem;display:flex;flex-direction:column;gap:0.3rem;list-style:decimal;">
-            <li>Open this URL directly in <strong>Chrome</strong> (not an in-app preview).</li>
-            <li>If you installed <strong>SJ Price Desk</strong> earlier, uninstall that old copy once so Chrome clears its old site-wide install record.</li>
-            <li>Use the in-app <strong>Install Admin App</strong> button above (on Chrome 154–156 Android, Chrome's ⋮ menu can falsely say <em>"This app is already installed"</em> when another app on the same domain is installed; updating Chrome to 157+ also fixes the menu).</li>
-            <li>Alternatively, install <strong>SJ Price Desk</strong> in Chrome and <strong>SJ Admin</strong> in Edge / Samsung Internet for instant separate icons.</li>
-          </ol>
-        </details>
-
-        <div class="auth-version-row">
-          <span>SJ Admin Desk · offline-first PWA</span>
-          <span data-admin-version class="mono">v1.1.31 Beta</span>
         </div>
       </div>
     </div>

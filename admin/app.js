@@ -4530,7 +4530,6 @@
     $('btn-install-header')?.classList.toggle('hidden', installed || !hasPrompt);
     $('btn-install-settings')?.classList.toggle('hidden', installed || !hasPrompt);
     $('auth-install-wrap')?.classList.toggle('hidden', installed || !hasPrompt);
-    $('auth-install-help')?.classList.toggle('hidden', installed);
     const status = $('pwa-install-status');
     if (status) {
       status.textContent = installed

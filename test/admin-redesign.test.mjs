@@ -310,6 +310,33 @@ test('sign-in gate, skip link and focus styling survive the redesign', () => {
   assert.match(adminHtml, /token is kept in this tab only/);
 });
 
+test('the sign-in gate shows only what signing in needs', () => {
+  const gate = adminHtml.slice(
+    adminHtml.indexOf('id="auth-gate"'),
+    adminHtml.indexOf('AUTHENTICATED ADMIN DESK SHELL')
+  );
+  // Anything on this screen can be read over the counter, so the owner asked for
+  // less of it: no trade identity, no feature pitch, no token essay.
+  assert.doesNotMatch(gate, /GSTIN/);
+  assert.doesNotMatch(gate, /The counter, in one place/);
+  assert.doesNotMatch(gate, /Nothing is stored on a server/);
+  assert.doesNotMatch(gate, /auth-panel-note|auth-version-row|auth-install-help/);
+  // The essentials stay: brand, version, and every id app.js drives.
+  assert.match(gate, /Private Owner App/);
+  assert.match(gate, /data-admin-version/);
+  for (const id of ['auth-token-input', 'auth-error', 'btn-auth-submit', 'btn-auth-toggle-vis', 'btn-install-auth']) {
+    assert.ok(gate.includes(`id="${id}"`), `#${id} must stay in the gate`);
+  }
+  // Readable text, not markup: keep the whole gate under one short paragraph's
+  // worth of words so nothing essays at whoever walks up to the counter.
+  const visible = gate
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  assert.ok(visible.length <= 600, `sign-in gate shows ${visible.length} characters of text`);
+});
+
 test('the owner app titles itself as the owner app', () => {
   assert.match(adminHtml, /Private Owner App/);
   assert.match(adminHtml, /Owner sign-in/);
