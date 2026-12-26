@@ -114,7 +114,10 @@
         svg.appendChild(svgNode('path', { d: 'M3 7q8-4 26 0v6q-18-4-26 0Z', fill: '#FF9933' }));
         svg.appendChild(svgNode('path', { d: 'M3 13q8-4 26 0v6q-18-4-26 0Z', fill: '#F4F4F4' }));
         svg.appendChild(svgNode('path', { d: 'M3 19q8-4 26 0v6q-18-4-26 0Z', fill: '#138808' }));
-        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 1.9, fill: '#0B3D91' }));
+        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 2.5, fill: '#0B3D91' }));
+        svg.appendChild(svgNode('circle', {
+          cx: 16, cy: 16, r: 2.5, fill: 'none', stroke: '#F4F4F4', 'stroke-width': 0.6
+        }));
       }
     },
     // October–November — a diya for Diwali, Kumar Purnima and Manabasa.
