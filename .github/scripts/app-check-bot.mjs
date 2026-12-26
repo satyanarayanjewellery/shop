@@ -238,6 +238,23 @@ function ladderSummaries(results) {
   });
 }
 
+// One bullet of the weekly digest's health snapshot. A rung a provider refuses
+// for this runner (HTTP 403/451) is disclosed, never counted as a failure — so
+// it must not paint a working ladder yellow week after week (a permanent ⚠️ is
+// how real warnings get ignored). Two cases still keep the warning mark: a
+// ladder where nothing answered is unverified, not healthy, and a restricted
+// live page remains a customer-facing unknown.
+function digestLadderLine(ladder) {
+  const up = `${ladder.up}/${ladder.total}`;
+  if (ladder.down === 0 && ladder.restrictedCount === 0) return `- ✅ ${ladder.label} — ${up}`;
+  if (ladder.down === 0) {
+    return ladder.up === 0
+      ? `- ⚠️ ${ladder.label} — unverifiable from this runner (${ladder.restrictedCount}/${ladder.total} restricted)`
+      : `- ✅ ${ladder.label} — ${up} up · ${ladder.restrictedCount} restricted from this runner (not a failure)`;
+  }
+  return `- ❌ ${ladder.label} — ${up} up${ladder.kind === 'feed' && ladder.down === ladder.total ? ' (board would go stale)' : ''}`;
+}
+
 // Probe one ladder rung. Each check is isolated: one dead feed must never mask
 // the others, and no check may throw. Feeds reject redirects so a dead endpoint
 // that 30x's to a marketing page still fails; sites follow redirects like a
@@ -512,17 +529,14 @@ export async function runDigest({ github, context, core, fetchImpl = fetch }) {
     prs.length ? prs.map((pr) => `- #${pr.number} (${ageDays(pr)}d old)`).join('\n') : 'None open.', '',
     stale.length ? `⚠️ Stale (>7 days): ${stale.map((pr) => `#${pr.number}`).join(', ')}` : 'No stale PRs.', '',
     '### Health snapshot', '',
-    healthDown.length ? `❌ Degraded: ${healthDown.length} of ${health.length} checks failing`
+    healthDown.length ? `❌ Degraded: ${healthDown.length} of ${health.length} checks failing${healthRestricted.length
+      ? ` · ${healthRestricted.length} restricted from this runner` : ''}`
       : healthRestricted.length ? `✅ No failing checks · ${healthRestricted.length} of ${health.length} restricted from this runner`
         : '✅ All price feeds and live pages healthy.', '',
-    ...healthLadders.map((ladder) => ladder.down === 0 && ladder.restrictedCount === 0
-      ? `- ✅ ${ladder.label} — ${ladder.total}/${ladder.total}`
-      : ladder.down === 0
-        ? `- ⚠️ ${ladder.label} — ${ladder.up}/${ladder.total} up (${ladder.restrictedCount} restricted from this runner)`
-        : `- ❌ ${ladder.label} — ${ladder.up}/${ladder.total} up${ladder.kind === 'feed' && ladder.down === ladder.total ? ' (board would go stale)' : ''}`),
+    ...healthLadders.map(digestLadderLine),
     ...(healthDown.length ? ['', ...healthDown.map((item) => `- ❌ ${item.label} — ${item.detail}`)] : []),
     ...(healthRestricted.length ? ['', 'Restricted from this runner (not counted as failures):', '',
-      ...healthRestricted.map((item) => `- ⚠️ ${item.label} — ${item.detail}`)] : [])
+      ...healthRestricted.map((item) => `- ${ladderLabel(item.ladder)} · ${item.label} — ${item.detail}`)] : [])
   ];
   const report = lines.join('\n');
   await core.summary.addRaw(report).write();
