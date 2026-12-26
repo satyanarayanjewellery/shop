@@ -1,0 +1,1 @@
+Try a silent self-update session first on every phone, so eligible installs update after the in-app Update tap with no second Android Install confirmation. If Android or the phone firmware still insists on user action, the updater retries once automatically and shows the normal system Install dialog as before.
