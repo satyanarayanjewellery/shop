@@ -166,6 +166,15 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Update fallback only: hands the system installer a granted
+             content:// Uri for this app's own downloaded update APK (see
+             UpdateApkProvider). Not exported; serves nothing else. -->
+        <provider
+            android:name=".UpdateApkProvider"
+            android:authorities="io.github.satyanarayanjewellery.pricedesk.updateapk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
     </application>
 
 </manifest>
