@@ -55,11 +55,12 @@ from `java.util.Calendar` with the same month table as `seasonal-garnish.js`,
 and switches only when the answer differs from the alias recorded in
 SharedPreferences — so a normal launch never touches `PackageManager`.
 
-Each icon is a finished piece of artwork committed as an image asset: a WebP
-foreground in `drawable-nodpi/` for adaptive icons, plus a 192px PNG in
-`mipmap-xxxhdpi/` for API 24-25 devices, which predate adaptive icons. Nothing
-is generated or downloaded at runtime, and the app still ships only framework
-APIs.
+The seven seasonal icons are finished pieces of artwork committed as image
+assets: a WebP foreground in `drawable-nodpi/` for adaptive icons, plus a 192px
+PNG in `mipmap-xxxhdpi/` for API 24-25 devices, which predate adaptive icons.
+The four plain months keep the shop's original launcher artwork untouched
+(`drawable-nodpi/ic_launcher_foreground.png`). Nothing is generated or
+downloaded at runtime, and the app still ships only framework APIs.
 
 No permission is involved, nothing leaves the device, and the app works exactly
 as before if a launcher ignores the change.
