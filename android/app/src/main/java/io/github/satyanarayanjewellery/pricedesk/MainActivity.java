@@ -1402,7 +1402,7 @@ public class MainActivity extends Activity {
     };
     private static final String ICON_PREFS = "launcher-icon";
 
-    /** Which ornament today wears — the same calendar as seasonal-garnish.js. */
+    /** Which ornament today wears — the calendar that picks the launcher icon. */
     private static String seasonKeyFor(Calendar now) {
         int month = now.get(Calendar.MONTH);
         int day = now.get(Calendar.DAY_OF_MONTH);

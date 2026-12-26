@@ -51,7 +51,7 @@ one of them decides what the launcher draws. Both apps declare nine:
 `LauncherRaja`, `LauncherTricolour` and `LauncherDiya`.
 
 `MainActivity.syncLauncherIcon()` runs once in `onCreate`, works out the season
-from `java.util.Calendar` with the same month table as `seasonal-garnish.js`,
+from `java.util.Calendar` with the month table described here,
 and switches only when the answer differs from the alias recorded in
 SharedPreferences — so a normal launch never touches `PackageManager`.
 
