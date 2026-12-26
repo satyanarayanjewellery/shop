@@ -1,9 +1,0 @@
-// Single place to keep both iPhone wrappers' marketing/build version in
-// lockstep with package.json, kept in sync by `npm run version:bump` (see
-// scripts/bump-version.mjs). Shared by SJPriceDesk.xcodeproj and
-// SJAdminDesk.xcodeproj — one version for the whole shop, on both apps.
-// CFBundleShortVersionString = MARKETING_VERSION,
-// CFBundleVersion = CURRENT_PROJECT_VERSION. CURRENT_PROJECT_VERSION uses the
-// same scheme as the Android versionCode: major*10000 + minor*100 + patch.
-MARKETING_VERSION = 1.1.35
-CURRENT_PROJECT_VERSION = 10135
