@@ -4599,9 +4599,14 @@ function switchToolTab(tabName) {
     const active = btn.dataset.toolTab === tabName;
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
     btn.setAttribute('tabindex', active ? '0' : '-1');
-    btn.className = `tool-tab-btn px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition-colors duration-150 whitespace-nowrap ${
+    btn.className = `tool-tab-btn shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition-colors duration-150 whitespace-nowrap ${
       active ? 'font-semibold bg-amber-500 text-slate-950' : 'font-medium text-slate-300 hover:text-white'
     }`;
+    // The tab bar is one scrollable row on phones: bring the active tab into
+    // view (nearest = no movement when it is already visible).
+    if (active && typeof btn.scrollIntoView === 'function') {
+      try { btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch { /* older engines */ }
+    }
   });
 
   tabs.forEach((t) => {
