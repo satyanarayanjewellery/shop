@@ -322,10 +322,14 @@ test('the sign-in gate shows only what signing in needs', () => {
   assert.doesNotMatch(gate, /Nothing is stored on a server/);
   assert.doesNotMatch(gate, /auth-panel-note|auth-version-row|auth-install-help/);
   // No pointer to where a token comes from either: only the owner knows that.
-  assert.doesNotMatch(gate, /Create one on GitHub/);
+  // The field is a plain "Personal access token" - no provider name, no
+  // create-a-token link, no permission essay, no github_pat placeholder.
+  assert.doesNotMatch(gate, /GitHub/);
+  assert.doesNotMatch(gate, /github_pat/);
   assert.doesNotMatch(gate, /personal-access-tokens/);
   assert.doesNotMatch(gate, /Contents: Read and write/);
   assert.doesNotMatch(gate, /auth-token-help/);
+  assert.match(gate, /<label for="auth-token-input" class="field-label">Personal access token<\/label>/);
   // The essentials stay: brand, version, and every id app.js drives.
   assert.match(gate, /Private Owner App/);
   assert.match(gate, /data-admin-version/);

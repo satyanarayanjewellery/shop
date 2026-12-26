@@ -1897,7 +1897,7 @@
 
   async function verifyGitHubToken(token, fetchImpl = fetch) {
     const clean = String(token || '').trim().replace(/^Bearer\s+/i, '').replace(/^["']|["']$/g, '').trim();
-    if (!clean) throw new Error('Enter your GitHub Personal Access Token.');
+    if (!clean) throw new Error('Enter your personal access token.');
     const headers = {
       Authorization: `Bearer ${clean}`,
       Accept: 'application/vnd.github+json',
@@ -1907,24 +1907,24 @@
     try {
       repoRes = await fetchImpl(`https://api.github.com/repos/${CATALOG_REPO_ADMIN}/${CATALOG_REPO_NAME}`, { headers, cache: 'no-store' });
     } catch {
-      const err = new Error('Could not reach GitHub API. Check your internet connection.');
+      const err = new Error('Could not reach the server. Check your internet connection.');
       err.networkError = true;
       throw err;
     }
     if (repoRes.status === 401) {
-      const err = new Error('Token is invalid or expired. Generate a new Fine-Grained Token on GitHub.');
+      const err = new Error('Token is invalid or expired.');
       err.authError = true;
       throw err;
     }
     if (repoRes.status === 403 || repoRes.status === 404) {
-      const err = new Error('Token lacks access to satyanarayanjewellery/shop. Select this repository when creating the token.');
+      const err = new Error('Token lacks access to this repository.');
       err.authError = true;
       throw err;
     }
-    if (!repoRes.ok) throw new Error(`GitHub verification failed (HTTP ${repoRes.status}).`);
+    if (!repoRes.ok) throw new Error(`Token verification failed (HTTP ${repoRes.status}).`);
     const repo = await repoRes.json();
     if (!repo.permissions || repo.permissions.push !== true) {
-      const err = new Error('This token is read-only or lacks write access. Enable "Contents: Read and write" on satyanarayanjewellery/shop.');
+      const err = new Error('This token is read-only or lacks write access.');
       err.authError = true;
       throw err;
     }
@@ -1970,7 +1970,7 @@
   }
 
   async function ghContentsRequest(method, repoPath, body = null) {
-    if (!state.admin.token) throw new Error('Not signed in with a GitHub Admin Token.');
+    if (!state.admin.token) throw new Error('Not signed in with an admin token.');
     const url = `https://api.github.com/repos/${CATALOG_REPO_ADMIN}/${CATALOG_REPO_NAME}/contents/${repoPath}`;
     const opts = {
       method,
@@ -4906,10 +4906,10 @@
     $('btn-lock-admin')?.addEventListener('click', () => { lockWorkspace(false); showToast('Admin Desk locked.', 'info'); });
     $('btn-sec-lock')?.addEventListener('click', () => { lockWorkspace(false); showToast('Admin Desk locked.', 'info'); });
     $('btn-sec-disconnect')?.addEventListener('click', () => {
-      openConfirm('Disconnect Admin Token?', 'Your GitHub token will be removed from this device and you will need to paste it again to sign in.', 'Disconnect', () => {
+      openConfirm('Disconnect Admin Token?', 'Your admin token will be removed from this device and you will need to paste it again to sign in.', 'Disconnect', () => {
         closeConfirm();
         lockWorkspace(true);
-        showToast('GitHub token disconnected.', 'info');
+        showToast('Admin token disconnected.', 'info');
       });
     });
 
