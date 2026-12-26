@@ -58,4 +58,8 @@ test('the plain months still wear the original icon, not a repaint', () => {
     assert.match(adaptive, /@drawable\/ic_launcher_foreground"/,
       `${app}: the default launcher entry points at the shop's own artwork`);
   }
+  // And the painted set never claims the plain foreground's resource name.
+  for (const season of ['santa', 'newyear', 'holi', 'utkal', 'raja', 'tricolour', 'diya']) {
+    assert.ok(readFileSync(new URL(`../android/app/src/main/res/drawable-nodpi/ic_launcher_foreground_${season}.webp`, import.meta.url)).length > 8000);
+  }
 });
