@@ -105,45 +105,67 @@ Both APKs also update themselves without the F-Droid app: on launch they check
 `fdroid/repo/index-v1.json` on every launch/resume, and when they find a
 higher `versionCode` signed with the **same certificate** as the installed app,
 they download their official APK in the background, verify its SHA-256 against
-the index, and open Android's installer. That is an **in-place update** — one
-"Install" confirmation tap, no uninstall, and all local preferences/alerts
-(customer) or inventory/bills/audit log/settings (admin) stay intact. Installs
-signed with a different key (such as the old debug APK) are detected and shown
-a one-time uninstall/reinstall explanation instead. With F-Droid's *Automatic
-updates* enabled, the F-Droid client can still install updates silently as
-before.
+the index, and hand it to Android's installer. That is an **in-place update** —
+no uninstall, and all local preferences/alerts (customer) or
+inventory/bills/audit log/settings (admin) stay intact. Installs signed with a
+different key (such as the old debug APK) are detected and shown a one-time
+uninstall/reinstall explanation instead. With F-Droid's *Automatic updates*
+enabled, the F-Droid client can still install updates silently as before.
 
 From **v1.1.18+**, both APKs enforce a **mandatory update gate**: whenever a
 newer version is published, the old install does not open the desk at all — it
-shows a full-screen "Update required" screen with an **Update** button. Tapping
-it downloads the verified signed APK and installs it in place right there. The
-gate is remembered locally so an outdated app stays blocked even if it is
-reopened offline; it clears automatically once the updated version launches.
+shows a full-screen "Update required" screen. The gate is remembered locally so
+an outdated app stays blocked even if it is reopened offline; it clears
+automatically once the updated version launches.
 
-**Silent-first updates (no second tap where Android allows it):** every
-update first tries a silent (`USER_ACTION_NOT_REQUIRED`) PackageInstaller
-session — Android 12+, this app updating itself, same signer, install
-permission held, current `targetSdk`. Where all platform conditions are
-met, the update installs after the in-app **Update** tap with no Android
-**Install** confirmation at all. Where the system or OEM firmware refuses
-that session — e.g. Xiaomi/HyperOS (MIUI) aborting it with
-`INSTALL_FAILED_ABORTED: Permission denied`, update ownership held by the
-store that first installed the app, or Android below 12 — the session
-retries once with user action and then falls back to the classic installer
-intent, instead of dead-ending at "Tap Update to try again" and
-re-downloading the APK every tap. In those refused cases Android's own
-**Install** dialog is unavoidable: it is a system security confirmation no
-app code can bypass (tap-free updates on a phone are Google Play's own, via
-Play). Trying silent first on every device family (the pre-v1.1.30
-Xiaomi/Redmi/POCO pre-skip was removed) costs only a brief retry delay on
-refusing firmware — the same taps as before — while installs that have
-become eligible (e.g. after a first in-app update made the app its own
-installer of record) update silently. Phones still running **v1.1.27 or
-older** cannot install the fix through their own broken updater on
-HyperOS: download the newest APK once from
-<https://satyanarayanjewellery.github.io/shop/fdroid/repo/> in the browser,
-tap the downloaded file and Install (the two outdated `701 kB` copies in
-Downloads can be deleted); every later update then works in-app.
+**One tap, or none (v1.1.31+).** The gate no longer waits for an in-app
+**Update** press: it starts the verified download and Android's installer by
+itself the moment it appears. There are only two possible endings, and neither
+needs a second press in the app:
+
+| What Android does | Presses on the phone |
+| --- | --- |
+| Grants the silent session (`USER_ACTION_NOT_REQUIRED`) | **none** — the desk restarts on the new version |
+| Still wants its own confirmation | **one** — Android's **Install** button |
+
+The gate keeps an **Update** button for an explicit retry after a failed or
+cancelled attempt (it is *not* re-opened automatically on every resume, which
+would trap the user in a dialog loop), and one dim line under it names the
+reason the silent path was not taken on that phone.
+
+**Why a phone can still ask, and how to get to zero taps.** Android only skips
+its confirmation when *all* of the documented `setRequireUserAction`
+conditions hold:
+
+- Android 12 (API 31) or newer;
+- the installer holds `REQUEST_INSTALL_PACKAGES` ("Install unknown apps"
+  allowed for the app) and declares `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
+  (both manifests do);
+- the session asks for `USER_ACTION_NOT_REQUIRED` (the wrapper always does on
+  12+);
+- the installer is the update owner, the installer of record, **or the app is
+  updating itself** — which is this case, so a copy first installed from a
+  browser or file manager is not disqualified;
+- the installed app's `targetSdk` clears Android's moving floor (29 on 12, 30
+  on 13, 31 on 14, 33 on 15, 34 on 16, 35 on 17). `targetSdk 35` is shipped, so
+  every release so far qualifies — but the floor keeps rising, which is why the
+  wrapper keeps the confirmation path handled.
+
+When Android refuses — Android 11 or older, an OEM firmware such as
+Xiaomi/HyperOS (MIUI) or ColorOS aborting the session, update ownership
+enforcement held by a store, or the target-SDK floor rising past the shipped
+build — the session retries once asking for user action and Android's own
+**Install** screen appears. That screen is a system security confirmation no
+app code can bypass: tap-free installs on a phone belong to Google Play (and,
+from Android 17 QPR2, to stores in Google's Registered App Stores programme).
+The in-app updater's promise is therefore "**at most one tap, and the app
+starts it for you**", not "no taps on every phone".
+
+Phones still running **v1.1.27 or older** cannot install the fix through their
+own broken updater on HyperOS: download the newest APK once from
+<https://satyanarayanjewellery.github.io/shop/fdroid/repo/> in the browser, tap
+the downloaded file and Install (the two outdated `701 kB` copies in Downloads
+can be deleted); every later update then works in-app.
 
 **Signing-key bootstrap (one time):** if the secrets are not set, a manual
 run generates a fresh keystore for that run and uploads it as the

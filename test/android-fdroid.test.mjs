@@ -210,6 +210,43 @@ test('Android updates never depend on a silent session: OEM refusal retries with
   }
 });
 
+test('update gate starts the install itself: at most one tap, none where Android is silent', () => {
+  // The owner's complaint was "still taking two steps": the in-app Update press
+  // plus Android's Install screen. The gate now starts the verified download and
+  // the installer by itself, so the only press left is Android's own - and on a
+  // device that grants the silent session there is no press at all.
+  for (const [label, source] of [['admin', adminActivity], ['customer', activity]]) {
+    // 1. The gate auto-starts the update instead of waiting for a tap.
+    assert.match(source, /startGateUpdate\(sameSigner, apkName, hash, versionName\)/, label);
+    assert.match(source, /private void startGateUpdate\(boolean sameSigner, String apkName, String hash,/, label);
+    assert.match(source, /gateUpdateStarted = true;/, label);
+    // ...and its copy no longer tells the user to tap an in-app button.
+    assert.doesNotMatch(source, /Tap Update to install it right here/, label);
+    assert.match(source, /Press Install/, label);
+    // 2. The silent session is requested wherever Android can honour it, with
+    //    the permission and targetSdk the API reference requires.
+    assert.match(
+      source,
+      /installRequestedSilent = allowSilentInstall\s*&& Build\.VERSION\.SDK_INT >= 31 && canInstallUpdates\(\)/,
+      label
+    );
+    // 3. A cancelled or failed install is not re-opened in a loop: the installer
+    //    is remembered per version and the Update button retries it explicitly.
+    assert.match(source, /private void markInstallerPrompted\(\)/, label);
+    assert.match(source, /putString\(PREF_PROMPTED_VERSION, version\)/, label);
+    assert.match(source, /requested\.equals\(prefs\.getString\(PREF_PROMPTED_VERSION, ""\)\)/, label);
+    assert.match(source, /versionName\.equals\(prefs\.getString\(PREF_PROMPTED_VERSION, ""\)\)/, label);
+    assert.match(source, /\.remove\(PREF_PROMPTED_VERSION\)/, label);
+    // 4. When Android insists, the gate says whose screen it is instead of
+    //    leaving the owner guessing why a tap still appeared.
+    assert.match(source, /hint\.setText\(/, label);
+    assert.match(source, /always asks before an update installs/, label);
+    // 5. Nothing in the silent path may become the only path.
+    assert.match(source, /PackageInstaller\.STATUS_PENDING_USER_ACTION/, label);
+    assert.match(source, /openSystemInstaller\(pendingInstallUri\)/, label);
+  }
+});
+
 test('android wrapper shows price-alert notifications through a native bridge', () => {
   assert.match(manifest, /android\.permission\.POST_NOTIFICATIONS/);
   assert.match(activity, /addJavascriptInterface\(new NotificationBridge\(\), "SJNative"\)/);
