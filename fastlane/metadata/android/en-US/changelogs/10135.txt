@@ -1,0 +1,1 @@
+The two unfinished dependency-free iPhone apps have been removed; Android is unchanged (this is the same release re-versioned). Everything shop-side refreshed as usual.
