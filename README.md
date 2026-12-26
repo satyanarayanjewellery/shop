@@ -18,6 +18,10 @@ If Google Play Protect warns *“Harmful app blocked”* on a direct APK downloa
 the file's SHA-256 against the repo index before choosing *Install anyway* — see
 `docs/PLAY_PROTECT_APPEAL.md`.
 
+The customer Price Desk is also an installable, dependency-free **iPhone app** (WKWebView
+wrapper, bundled shell, works fully offline) in `ios/`. Build it on a Mac with Xcode —
+see [`ios/README.md`](ios/README.md) for build steps and free vs. TestFlight install paths.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -31,6 +35,7 @@ the file's SHA-256 against the repo index before choosing *Install anyway* — s
 | `offline.html` | Dedicated offline shell used when a navigation fails with no network |
 | `admin/` | Owner (Admin Desk) PWA — Studio Onyx / Showroom Ivory themes, counter billing, inventory, upload studio, audit log, backup restore, accuracy & statutory settings |
 | `admin/boot.js` | First-paint theme bootstrap + `beforeinstallprompt` capture (precached by `admin/sw.js`) |
+| `ios/` | **iPhone app** — dependency-free WKWebView wrapper (bundled shell, offline-first, `SJNative` notification bridge); see `ios/README.md` |
 | `catalog/products.json` | Published jewellery catalogue manifest (managed from the Admin Upload Studio) |
 | `catalog/media/` | Published jewellery photos/videos referenced by the catalogue |
 | `.well-known/security.txt` | RFC 9116 vulnerability-disclosure contact |
@@ -38,7 +43,7 @@ the file's SHA-256 against the repo index before choosing *Install anyway* — s
 | `sw.js`, `admin/sw.js` | Offline app-shell service workers (isolated scopes & cache namespaces) |
 | `manifest.webmanifest`, `admin/manifest.webmanifest` | PWA manifests (two disjoint apps) |
 | `scripts/` | Version bumper & syntax checker |
-| `test/` | Node test suite (`node --test`, 279 tests) |
+| `test/` | Node test suite (`node --test`, 327 tests) |
 | `.github/` | CI, security, release & audit automation |
 | `AGENTS.md` | Repository guidelines, incl. the mandatory `+1` version rule |
 | `SECURITY_TESTING.md` | Security testing notes & procedures |
@@ -159,7 +164,8 @@ deliberately not faked here.
 ## Releases & versioning
 
 - `npm run version:bump` increments the trailing version by `+1` across `package.json`,
-  both PWAs and both service workers — run it **once per update / pull request**.
+  both PWAs, both service workers and the iOS wrapper (`ios/Version.xcconfig`) —
+  run it **once per update / pull request**.
 - `npm run version:verify` checks that everything is in sync (CI runs this too).
 - A Release Bot publishes a GitHub release (e.g. *v1.0.17 — Customer v1.0.17 · Admin v1.0.17 Beta*)
   on every merge to `main`.

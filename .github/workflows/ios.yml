@@ -1,0 +1,103 @@
+name: iOS (SJ Price Desk)
+
+# Builds the dependency-free WKWebView wrapper in ios/ for the iOS Simulator
+# to prove the project compiles and the web-asset sync staged everything the
+# app needs. This workflow does NOT produce a signed IPA and does not
+# publish to TestFlight/App Store: that needs an Apple Developer account and
+# App Store Connect secrets, which are intentionally not configured today
+# (see ios/README.md). The customer PWA remains served from GitHub Pages.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'package.json'
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'sw.js'
+      - 'shop-config.js'
+      - 'offline.html'
+      - 'offline.js'
+      - 'legal.html'
+      - 'catalog/**'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'package.json'
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'sw.js'
+      - 'shop-config.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Build SJ Price Desk for the iOS Simulator
+        run: |
+          set +e
+          xcodebuild \
+            -project ios/SJPriceDesk.xcodeproj \
+            -scheme SJPriceDesk \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            build > /tmp/ios-build.log 2>&1
+          status=$?
+          tail -n 80 /tmp/ios-build.log
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### iOS Simulator build failed"
+              echo '```'
+              tail -n 150 /tmp/ios-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|FAILED|fatal error|The following build commands failed" /tmp/ios-build.log | head -n 40 \
+              | while IFS= read -r line; do echo "::error::${line//\%/\%25}"; done
+            exit "$status"
+          fi
+
+      - name: Verify the bundled web shell made it into the app
+        run: |
+          APP="$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/SJPriceDesk.app"
+          test -d "$APP"
+          for rel in www/index.html www/app.js www/styles.css www/shop-config.js \
+                     www/offline.html www/icons/icon-512.png \
+                     www/catalog/products.json www/catalog/statutory-rates.json; do
+            if [ ! -f "$APP/$rel" ]; then
+              echo "::error::missing bundled file in app: $rel"
+              exit 1
+            fi
+          done
+          # The Admin Desk must never be bundled.
+          if [ -d "$APP/www/admin" ]; then
+            echo "::error::the Admin Desk was bundled into the customer app"
+            exit 1
+          fi
+          echo "Bundled web shell OK ($(find "$APP/www" -type f | wc -l | tr -d ' ') files)"

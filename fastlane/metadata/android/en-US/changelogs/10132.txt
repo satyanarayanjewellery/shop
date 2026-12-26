@@ -1,0 +1,5 @@
+Repo maintenance: adds the dependency-free iPhone (iOS) wrapper under ios/ alongside the Android one. No customer-facing Android changes in this release; the app itself is unchanged.
+
+- New iPhone app target in the repo (bundled shell, offline-first, same SJNative notification contract).
+- Builds are verified by a macOS CI job on every change to ios/.
+- Version bumper and verifier now keep ios/Version.xcconfig in lockstep with package.json.
