@@ -3,7 +3,7 @@ import UIKit
 /// Seasonal launcher icons — the iPhone counterpart of Android's seasonal
 /// activity-aliases (see android/app/.../MainActivity.java `seasonKeyFor` and
 /// the aliases in AndroidManifest.xml). The calendar mirrors
-/// `seasonal-garnish.js`:
+/// the Android wrapper's `seasonKeyFor` calendar:
 ///
 ///   December              → AppIcon-Santa (through 6 January)
 ///   January 1–6           → AppIcon-Santa
@@ -36,7 +36,7 @@ enum SeasonalIcon {
     ]
 
     /// The season a date wears, or nil for the undressed months. Gregorian,
-    /// matching Android's default calendar and seasonal-garnish.js.
+    /// matching Android's default calendar.
     static func seasonKey(for date: Date) -> String? {
         let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: date)
         switch parts.month ?? 0 {

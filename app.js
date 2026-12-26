@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.32';
-const ADMIN_APP_VERSION = 'v1.1.32 Beta';
+const APP_VERSION = 'v1.1.33';
+const ADMIN_APP_VERSION = 'v1.1.33 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -6687,7 +6687,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.32 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.33 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6949,7 +6949,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.32 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.33 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7016,7 +7016,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.32 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.33 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
@@ -9611,6 +9611,12 @@ if (typeof globalThis !== 'undefined') {
   };
 }
 
+// Each boot step runs on its own: one failing step must not stop the rest of the page
+// (the header clock, the showroom strip and the menu all depend on later steps).
+function bootStep(label, fn) {
+  try { return fn(); } catch (err) { console.error('[boot] ' + label + ' failed', err); return undefined; }
+}
+
 (function bootApp() {
   // Remove obsolete browser-local credentials, retail override and alert settings from earlier versions.
   try {
@@ -9620,22 +9626,22 @@ if (typeof globalThis !== 'undefined') {
   document.querySelectorAll('[data-customer-version]').forEach(el => { el.textContent = APP_VERSION; });
   document.querySelectorAll('[data-admin-version]').forEach(el => { el.textContent = ADMIN_APP_VERSION; });
   // 1. Paint cached rates & start 3-exchange WebSocket race + parallel REST sync FIRST
-  renderMarketHoursUI();
+  bootStep('renderMarketHoursUI', () => { renderMarketHoursUI(); });
   // Statutory duty/GST first: it is a data source (catalog/statutory-rates.json) and every
   // ₹ price below depends on it. The cached copy paints instantly; the fetch revalidates.
-  loadStatutoryRates();
-  hydrateCachedRates();
-  connectLiveWebSocket();
-  syncLiveAPIs(false, true);
-  scheduleFxSync();
+  bootStep('loadStatutoryRates', () => { loadStatutoryRates(); });
+  bootStep('hydrateCachedRates', () => { hydrateCachedRates(); });
+  bootStep('connectLiveWebSocket', () => { connectLiveWebSocket(); });
+  bootStep('syncLiveAPIs', () => { syncLiveAPIs(false, true); });
+  bootStep('scheduleFxSync', () => { scheduleFxSync(); });
 
   // 2. Bind UI events immediately so taps work at T=0ms
-  bindEvents();
-  initGotoSheet();
-  initToolsExtras();
-  initPriceAlerts();
+  bootStep('bindEvents', () => { bindEvents(); });
+  bootStep('initGotoSheet', () => { initGotoSheet(); });
+  bootStep('initToolsExtras', () => { initToolsExtras(); });
+  bootStep('initPriceAlerts', () => { initPriceAlerts(); });
   // Paint the IST date/time in the header immediately and keep it ticking.
-  renderHeaderDateTime();
+  bootStep('renderHeaderDateTime', () => { renderHeaderDateTime(); });
   setInterval(renderHeaderDateTime, 1000);
   setInterval(renderMarketHoursUI, 30000);
   setInterval(updateRatesUpdatedLabel, 10000);
@@ -9670,10 +9676,10 @@ if (typeof globalThis !== 'undefined') {
 
   // Shop profile: language, structured data and local diagnostics (crash log,
   // usage counters, web vitals) are painted before the first rate frame.
-  initClientDiagnostics();
-  initLanguage();
-  renderStoreStructuredData();
-  renderShowroomStrip();
+  bootStep('initClientDiagnostics', () => { initClientDiagnostics(); });
+  bootStep('initLanguage', () => { initLanguage(); });
+  bootStep('renderStoreStructuredData', () => { renderStoreStructuredData(); });
+  bootStep('renderShowroomStrip', () => { renderShowroomStrip(); });
 
   // 3. Defer non-visible Mintu chat + IndexedDB avatar load until after first live frame;
   //    live news fetches lazily when the user opens the News tab via ensureNewsLoaded().

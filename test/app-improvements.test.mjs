@@ -164,7 +164,7 @@ test('header date/time is rendered at boot and ticks every second', async () => 
   const bootEnd = js.indexOf('})();', bootStart);
   assert.ok(bootStart >= 0 && bootEnd > bootStart);
   const boot = js.slice(bootStart, bootEnd);
-  assert.match(boot, /^ {2}renderHeaderDateTime\(\);$/m);
+  assert.match(boot, /^ {2}bootStep\('renderHeaderDateTime', \(\) => \{ renderHeaderDateTime\(\); \}\);$/m);
   assert.match(boot, /setInterval\(renderHeaderDateTime, 1000\)/);
   assert.ok(!js.slice(0, bootStart).includes('setInterval(renderHeaderDateTime, 1000)'), 'clock interval is only started once');
 

@@ -731,8 +731,9 @@ public class MainActivity extends Activity {
             return;
         }
         installSessionInProgress = true;
-        installRequestedSilent = allowSilentInstall
-                && Build.VERSION.SDK_INT >= 31 && canInstallUpdates();
+        // Two steps on every device: the app downloads, then Android always shows its own
+        // Install confirmation, so customer and admin behave the same.
+        installRequestedSilent = false;
         pendingInstallUri = uri;
         showUpdateBusy();
         updateExecutor.execute(() -> {
@@ -741,10 +742,9 @@ public class MainActivity extends Activity {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());
-                if (installRequestedSilent) {
-                    // Eligible self-updates can skip the extra confirmation; Android and Play
-                    // Protect may still require user action on some devices or APKs.
-                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                // Always ask for user action (Android shows its Install screen).
+                if (Build.VERSION.SDK_INT >= 29) {
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
                 }
                 int sessionId = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(sessionId)) {
@@ -1279,7 +1279,7 @@ public class MainActivity extends Activity {
     };
     private static final String ICON_PREFS = "launcher-icon";
 
-    /** Which ornament today wears — the same calendar as seasonal-garnish.js. */
+    /** Which ornament today wears — the calendar that picks the launcher icon. */
     private static String seasonKeyFor(Calendar now) {
         int month = now.get(Calendar.MONTH);
         int day = now.get(Calendar.DAY_OF_MONTH);

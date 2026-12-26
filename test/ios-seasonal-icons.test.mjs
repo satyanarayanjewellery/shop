@@ -28,7 +28,6 @@ const adminInfo = read('ios/SJAdminDesk/Info.plist');
 const customerRoot = read('ios/SJPriceDesk/ContentView.swift');
 const adminRoot = read('ios/SJAdminDesk/AdminContentView.swift');
 const androidMain = read('android/app/src/main/java/io/github/satyanarayanjewellery/pricedesk/MainActivity.java');
-const garnish = read('seasonal-garnish.js');
 const readme = read('ios/README.md');
 
 test('All seven seasonal alternates exist as full-bleed 1024px PNGs', () => {
@@ -83,7 +82,7 @@ test('Both projects compile the shared SeasonalIcon.swift exactly once', () => {
   assert.ok(!existsSync(new URL('../ios/SJAdminDesk/SeasonalIcon.swift', import.meta.url)));
 });
 
-test('Seasonal calendar matches Android seasonKeyFor and the web garnish', () => {
+test('Seasonal calendar matches the Android wrapper', () => {
   assert.match(seasonalSwift, /Calendar\(identifier: \.gregorian\)/);
   assert.match(seasonalSwift, /case 12:\s*\n\s*return "santa"/);
   assert.match(seasonalSwift, /case 1:[\s\S]*?<= 6 \? "santa" : "newyear"/);
@@ -93,9 +92,6 @@ test('Seasonal calendar matches Android seasonKeyFor and the web garnish', () =>
   // The same windows really do exist in the two implementations it mirrors.
   assert.match(androidMain, /Calendar\.DECEMBER && day >= 1/);
   assert.match(androidMain, /day <= 6 \? "santa" : "newyear"/);
-  assert.match(garnish, /month === 11 && day >= 1\) return 'santa'/);
-  assert.match(garnish, /month === 2\) return 'holi'/);
-  assert.match(garnish, /month === 9 \|\| month === 10\) return 'diya'/);
 });
 
 test('Calendar semantics, mirrored: representative dates map to the right icon', () => {

@@ -3,7 +3,7 @@
 # syncWebAssets Gradle task in android/app/build.gradle.
 #
 # The whitelist below is deliberately the same set as the Android wrapper's:
-#   index.html, styles.css, app.js, customer-theme.js, seasonal-garnish.js,
+#   index.html, styles.css, app.js, customer-theme.js,
 #   legal.html, legal.js, offline.html, offline.js, shop-config.js,
 #   manifest.webmanifest, sw.js, icons/, data/chart-history-*.json,
 #   catalog/products.json, catalog/statutory-rates.json, catalog/media/
@@ -35,7 +35,6 @@ index.html
 styles.css
 app.js
 customer-theme.js
-seasonal-garnish.js
 legal.html
 legal.js
 offline.html

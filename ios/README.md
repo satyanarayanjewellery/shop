@@ -87,7 +87,7 @@ compiled into each target from one file):
    on GitHub Pages — `package.json`, kept in lockstep with the app version by
    `npm run version:bump` — and compares it with the app's own
    `CFBundleShortVersionString` (numeric, lexicographic; "1.1.33" beats
-   "1.1.32"). A cache-busting query keeps the CDN from replying stale.
+   "1.1.33"). A cache-busting query keeps the CDN from replying stale.
 2. **If the shop is ahead**, a one-tap gold banner appears over the web view:
    *"Update available · v1.1.33 — tap to update."* Tapping it opens
    `UpdateCheck.updateURL` — today the repository's Releases page,
@@ -116,7 +116,7 @@ re-install from Xcode (or ship via TestFlight).
 ## Seasonal icons (ported from Android — with the iOS trade-off)
 
 Both apps wear the same festival wardrobe as the Android wrappers, driven by
-the same calendar (`seasonal-garnish.js`, Android `seasonKeyFor`):
+the same calendar (the Android wrapper's `seasonKeyFor`; the web ornament that used to mirror it was dropped in v1.1.32):
 
 | Month | Icon |
 | --- | --- |
@@ -207,7 +207,7 @@ key stored as repo secrets; it is intentionally not wired up yet.
 and `CURRENT_PROJECT_VERSION` (CFBundleVersion) and is shared by **both**
 projects. It is kept in lockstep with `package.json` by
 `npm run version:bump`, using the same build-number scheme as the Android
-`versionCode`: `major*10000 + minor*100 + patch` (v1.1.32 → 10132).
+`versionCode`: `major*10000 + minor*100 + patch` (v1.1.33 → 10133).
 Never hand-edit it.
 
 ## How it works
