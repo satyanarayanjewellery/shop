@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.38';
-const ADMIN_APP_VERSION = 'v1.1.38 Beta';
+const APP_VERSION = 'v1.1.39';
+const ADMIN_APP_VERSION = 'v1.1.39 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -4284,6 +4284,84 @@ function updateNewsStatusPill(mode) {
   }
 }
 
+// Sponsored slots — NEWS FEED ONLY. Ads never appear on the rate board,
+// charts, catalogue or tools: those surfaces are the shop's trust promise.
+// These are house/merchant cards rendered by renderNewsList between stories,
+// clearly labelled "Ad · Sponsored". No third-party ad network, no tracking
+// scripts and no cookies are involved (the privacy page stays accurate):
+// an advertiser slot is one entry below — { advertiser, title, text, image?,
+// url? (https only), whatsappText? (CTA goes to the profile number in
+// shop-config.js, never hardcoded here), cta?, categories? ([] = every tab) }.
+// To sell a slot, add an entry (with an https image if one is supplied); to
+// retire one, delete its entry. Slots rotate in order.
+const NEWS_AD_EVERY = 4; // one ad after every 4th story that is followed by another story
+const NEWS_ADS = [
+  {
+    id: 'house-shop',
+    advertiser: 'Satyanarayan Jewellers',
+    title: 'Gold coins, bars & jewellery at today\'s live rate',
+    text: 'See making charges and GST in the calculator, check your old gold\'s value, then enquire on WhatsApp or visit our Sector 7, CDA showroom.',
+    image: '',
+    url: '',
+    whatsappText: 'Hello Satyanarayan Jewellers, I want today\'s gold coin/bar price and making charges.',
+    cta: 'Enquire on WhatsApp',
+    categories: []
+  },
+  {
+    id: 'house-advertise',
+    advertiser: 'Advertise here',
+    title: 'Your business, seen by daily gold-rate visitors in Cuttack',
+    text: 'Sponsored slots run only inside this News feed — never on the rate board. Chat with us for today\'s slots and rates.',
+    image: '',
+    url: '',
+    whatsappText: 'Hello, I want to advertise in the Satyanarayan Jewellers price desk news feed. Please share rates and availability.',
+    cta: 'Ask for ad rates',
+    categories: []
+  }
+];
+
+function eligibleNewsAds(category) {
+  const cat = category || 'all';
+  return NEWS_ADS.filter((ad) => {
+    if (!ad || !ad.title) return false;
+    const cats = Array.isArray(ad.categories) ? ad.categories : [];
+    return cat === 'all' || cats.length === 0 || cats.includes(cat);
+  });
+}
+
+function newsAdCardHtml(ad) {
+  if (!ad) return '';
+  const shop = (typeof window !== 'undefined' && window.SJShop) || (typeof globalThis !== 'undefined' && globalThis.SJShop) || null;
+  let href = '';
+  if (ad.whatsappText && shop && typeof shop.whatsappHref === 'function' && shop.profile && shop.profile.whatsapp) {
+    href = shop.whatsappHref(ad.whatsappText);
+  } else if (ad.url) {
+    const safe = sanitizeExternalUrl(ad.url);
+    if (safe !== '#') href = safe;
+  }
+  const imgSrc = sanitizeImgUrl(ad.image || '');
+  const imgHtml = imgSrc
+    ? `<img class="news-ad-img w-full h-44 sm:h-52 object-cover" src="${escapeHtml(imgSrc)}" alt="${escapeHtml(ad.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`
+    : '';
+  const ctaHtml = href
+    ? `<a class="news-ad-cta inline-flex items-center gap-1 text-xs font-semibold text-amber-300/90 hover:text-amber-200 transition-colors duration-150" href="${escapeHtml(href)}" target="_blank" rel="sponsored noopener noreferrer">${escapeHtml(ad.cta || 'Learn more')} &rarr;</a>`
+    : '';
+  return `
+      <article class="news-card news-ad-card rounded-2xl overflow-hidden" aria-label="Sponsored advertisement: ${escapeHtml(ad.title)}">
+        ${imgHtml}
+        <div class="p-3.5">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="news-ad-badge">Ad</span>
+            <span class="news-meta text-[11px] font-medium text-slate-400 truncate">Sponsored · ${escapeHtml(ad.advertiser || '')}</span>
+          </div>
+          <h3 class="news-title block text-sm sm:text-base font-semibold text-slate-100 leading-relaxed">${escapeHtml(ad.title)}</h3>
+          ${ad.text ? `<p class="news-snippet text-[11px] text-slate-400 leading-relaxed mt-1">${escapeHtml(ad.text)}</p>` : ''}
+          ${ctaHtml ? `<div class="mt-3">${ctaHtml}</div>` : ''}
+        </div>
+      </article>
+    `;
+}
+
 function renderNewsList() {
   const listEl = getEl('news-feed-list');
   const subEl = getEl('news-status-subtitle');
@@ -4328,6 +4406,8 @@ function renderNewsList() {
 
   const usedScenes = new Set();
   const usedRealUrls = new Set();
+  const adQueue = eligibleNewsAds(cat);
+  let adCursor = 0;
   listEl.innerHTML = filtered.map((item, idx) => {
     const safeUrl = sanitizeExternalUrl(item.url);
     const sceneIdx = getUniqueNewsSceneIdx(item, idx, usedScenes);
@@ -4341,7 +4421,7 @@ function renderNewsList() {
     const snippetHtml = item.snippet
       ? `<p class="news-snippet text-[11px] text-slate-400 leading-relaxed line-clamp-2 mt-1">${escapeHtml(item.snippet)}</p>`
       : '';
-    return `
+    const cardHtml = `
       <article class="news-card rounded-2xl overflow-hidden">
         <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="news-media block w-full h-44 sm:h-52 overflow-hidden bg-slate-950/60 border-b border-amber-500/15">
           <img src="${escapeHtml(imgSrc)}" data-news-fallback="${sceneIdx}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
@@ -4369,6 +4449,8 @@ function renderNewsList() {
         </div>
       </article>
     `;
+    const insertAd = adQueue.length > 0 && (idx + 1) % NEWS_AD_EVERY === 0 && idx + 1 < filtered.length;
+    return cardHtml + (insertAd ? newsAdCardHtml(adQueue[adCursor++ % adQueue.length]) : '');
   }).join('');
 
   listEl.querySelectorAll('img[data-news-fallback]').forEach((img) => {
@@ -6687,7 +6769,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.38 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.39 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6949,7 +7031,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.38 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.39 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7016,7 +7098,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.38 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.39 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
