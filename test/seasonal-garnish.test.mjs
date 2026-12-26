@@ -225,6 +225,12 @@ test('the launcher icons wear the same calendar as the header ornament', () => {
       assert.ok(existsSync(new URL(`../${res}/mipmap-xxxhdpi/ic_launcher_${season}.png`, import.meta.url)),
         `${res}: legacy PNG for API 24-25`);
     }
+    // A plain month falls back to the shop's own launcher artwork, untouched.
+    assert.match(read(`${res}/mipmap-anydpi-v26/ic_launcher.xml`),
+      /@drawable\/ic_launcher_foreground"/);
+    assert.ok(!existsSync(new URL(`../${res}/drawable-nodpi/ic_launcher_foreground_plain.webp`, import.meta.url)),
+      `${res}: no repainted default icon`);
+
     assert.equal((manifest.match(/android:enabled="true"/g) || []).length, 1,
       `${manifestPath}: exactly one launcher entry is enabled`);
     assert.equal((manifest.match(/<activity-alias/g) || []).length, drinks.length + 1,

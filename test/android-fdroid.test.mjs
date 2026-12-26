@@ -315,7 +315,7 @@ test('fastlane listing metadata is present and F-Droid-shaped', () => {
   assert.ok(readFileSync(changelog, 'utf8').trim().length <= 500);
   const icon = new URL('../fastlane/metadata/android/en-US/images/icon.png', import.meta.url);
   assert.ok(existsSync(icon) && statSync(icon).size > 10000, 'listing icon must be a real PNG');
-  for (const res of ['android/app/src/main/res/drawable-nodpi/ic_launcher_foreground_plain.webp']) {
+  for (const res of ['android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png']) {
     assert.ok(statSync(new URL(`../${res}`, import.meta.url)).size > 10000, `${res} missing`);
   }
 });
