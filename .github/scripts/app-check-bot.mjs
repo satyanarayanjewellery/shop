@@ -429,6 +429,14 @@ export async function runHealth({ github, context, core, fetchImpl = fetch, rech
       if (ladder.up === 0 && ladder.down === 0) {
         return `| ${ladder.label} | ⚠️ Unverifiable from this runner (${ladder.restrictedCount}/${ladder.total} restricted) | ${detail} |`;
       }
+      // Mirror digestLadderLine: a feed ladder whose only non-up rungs are
+      // runner restrictions (e.g. Bybit geo-blocking US runners) is serving —
+      // painting it ⚠️ every hour contradicts the "Healthy" headline above
+      // and trains readers to ignore real warnings. A genuine partial outage
+      // (down > 0) still reads ⚠️ Serving below.
+      if (ladder.down === 0 && ladder.up > 0) {
+        return `| ${ladder.label} | ✅ Serving (${ladder.up}/${ladder.total} rungs up · ${ladder.restrictedCount} restricted from this runner) | ${detail} |`;
+      }
       if (ladder.up > 0) return `| ${ladder.label} | ⚠️ Serving (${ladder.up}/${ladder.total} rungs up) | ${detail} |`;
       return ladder.restrictedCount === 0
         ? `| ${ladder.label} | ❌ Down (0/${ladder.total}) | board would show stale/cached rates |`
