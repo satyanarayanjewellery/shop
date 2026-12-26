@@ -14,6 +14,9 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 Both apps are also available as installable, dependency-free Android APKs from the
 shop's own F-Droid repository at <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> —
 **SJ Price Desk** (customer) and **SJ Admin Desk** (owner). See `docs/FDROID.md`.
+If Google Play Protect warns *“Harmful app blocked”* on a direct APK download, verify
+the file's SHA-256 against the repo index before choosing *Install anyway* — see
+`docs/PLAY_PROTECT_APPEAL.md`.
 
 ## Repository layout
 

@@ -1,0 +1,1 @@
+Attach the signed release APKs (sj-price-desk-1.1.29.apk and the Admin Desk APK, the same files served by the shop's F-Droid repo) to each GitHub Release next to the debug test builds, so the current app can be downloaded straight from the Release page and updates in place. Debug APKs stay clearly labelled test builds and are never published to the F-Droid repo.

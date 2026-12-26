@@ -69,6 +69,36 @@ signing secrets are set. A **manual** run (Actions → *Android (F-Droid)* →
    inside F-Droid like any other listing. Share the URL/QR code — only
    people who add the repo see the app.
 
+The same signed release APKs are also attached to each version's GitHub
+Release (`sj-price-desk-<version>.apk` and
+`sj-price-desk-admin-<version>.apk`, identical files/hashes to the ones in
+`fdroid/repo/`), so a phone can download and install the current build
+directly from the Release page without F-Droid. The `*-debug.apk` assets on
+that page are **test builds only**, signed with the throwaway debug key:
+never install one over a release install (Android will reject it — different
+signer — and it can never receive release updates), and never index a debug
+APK in the F-Droid repo. If F-Droid on a phone shows an old version with
+*“Signature mismatch, can't install”*, that phone pinned the repo's first
+(bootstrap) certificate — remove the repo in F-Droid
+(*Settings → Repositories*), re-add it verifying the fingerprint above, and
+reinstall once; export an Admin Desk JSON backup first if the old-signed
+app has to be uninstalled.
+
+**Google Play Protect may warn on browser installs.** Because the wrappers
+declare `REQUEST_INSTALL_PACKAGES` /
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION` for their own self-updates (below),
+Play Protect can show *“Harmful app blocked”* for a direct APK download
+even though the file is the shop's own signed build. Verify the file's
+SHA-256 against `fdroid/repo/index-v1.json` before tapping
+*Install anyway*, and see [`PLAY_PROTECT_APPEAL.md`](PLAY_PROTECT_APPEAL.md)
+for the filed false-positive appeal pack (hashes, certificate fingerprint,
+and the permission justification). Each publish also auto-generates a
+fresh appeal pack (`play-protect-appeal-v<version>.txt` in the run summary,
+the `play-protect-appeal-pack` artifact, and the Release assets) via
+`.github/scripts/play-protect-appeal.mjs` — with an automatic VirusTotal
+upload when the `VIRUSTOTAL_API_KEY` secret is set — so a repeated appeal
+for a new version is only the owner's signed-in form submit.
+
 ### In-app updates (customer v1.1.16+, admin v1.1.17+)
 
 Both APKs also update themselves without the F-Droid app: on launch they check
