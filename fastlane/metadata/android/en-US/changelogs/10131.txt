@@ -1,7 +1,7 @@
 One-tap updates: the app starts the install, Android only asks you to confirm.
 
-- The "Update required" screen installs the update in one step — no uninstall; inventory, bills, audit log, settings and saved rates stay intact.
-- The logo now dresses for the season: a Santa hat in December, a diya in October and November, a tricolour in August, and its own ornament for Holi, Utkal Dibasa and Raja. Tap it for a greeting.
+- The "Update required" screen installs in one step — no uninstall; inventory, bills, audit log, settings and saved rates stay intact.
+- The logo and the app icon dress for the season: Santa in December, a diya in October and November, a tricolour in August, and their own ornament for Holi, Utkal Dibasa and Raja. Tap the logo for a greeting.
 - A tidier Admin Desk sign-in screen.
 
 Both apps get it.

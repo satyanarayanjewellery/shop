@@ -32,11 +32,35 @@ submit the same build to Route B (or to the curated IzzyOnDroid repo) when ready
 | Builds from source with command-line Gradle | ✅ `android/` + system Gradle 8.9 / JDK 17 (the `.github/workflows/android.yml` workflow runs the identical build) |
 | App works without the network | ✅ the PWA shell is bundled into the APK (`syncWebAssets`); live-first data (shop profile, catalogue) falls back to the bundled copy offline |
 | Native features beyond a website wrapper | ✅ native dialer/mail/WhatsApp/maps hand-off, real downloads, fullscreen video, Admin Desk path blocked (`MainActivity.java`) |
+| No tracking, no hidden switches | ✅ the nine `activity-alias` launcher entries exist only so the home-screen icon can wear the season (see *Seasonal launcher icons* below); one is enabled at a time, nothing is downloaded, and PackageManager is touched only when the season changes |
 | Store listing text | ✅ `fastlane/metadata/android/en-US/` |
 | Unique application ID from a public domain | ✅ `io.github.satyanarayanjewellery.pricedesk` |
 | Version tags for auto-updates | ✅ the Release Bot tags every version (`v1.1.11`, …) on merge to `main` |
 | Phone screenshots | ❌ **still to do** — capture real ones on a device/emulator into `fastlane/metadata/android/en-US/images/phoneScreenshots/` |
 | Declared network dependence | ✅ `NonFreeNet` anti-feature declared in the draft metadata (live rates/catalogue come from GitHub Pages and public market APIs) |
+
+## Seasonal launcher icons
+
+Android has no API for redrawing an app icon while the app runs. The supported
+workaround is a set of `activity-alias` entries in `AndroidManifest.xml`, each
+pointing at the same `MainActivity` but carrying its own icon; enabling exactly
+one of them decides what the launcher draws. Both apps declare nine:
+
+`LauncherDefault` (the undressed lockup, enabled on a fresh install) plus
+`LauncherSanta`, `LauncherNewYear`, `LauncherHoli`, `LauncherUtkal`,
+`LauncherRaja`, `LauncherTricolour` and `LauncherDiya`.
+
+`MainActivity.syncLauncherIcon()` runs once in `onCreate`, works out the season
+from `java.util.Calendar` with the same month table as `seasonal-garnish.js`,
+and switches only when the answer differs from the alias recorded in
+SharedPreferences — so a normal launch never touches `PackageManager`. The
+ornament itself is a VectorDrawable (`drawable/ic_launcher_ornament_*.xml`)
+generated from the same drawings the header uses, layered over the existing
+foreground; API 24-25 devices, which predate adaptive icons, get a composited
+PNG in `mipmap-xxxhdpi/`.
+
+No permission is involved, nothing leaves the device, and the app works exactly
+as before if a launcher ignores the change.
 
 Notes for reviewers, if asked: a plain Trusted Web Activity or live-URL
 WebView is **not** used, because F-Droid requires the shipped code to be the

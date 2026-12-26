@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Script, createContext } from 'node:vm';
 
 // The seasonal ornament is decided by the calendar, so the test pins every month
@@ -186,4 +186,56 @@ test('both apps load the garnish and precache it for offline use', () => {
   assert.match(read('admin/sw.js'), /'\.\.\/seasonal-garnish\.js'/);
   assert.match(read('android/app/build.gradle'), /include 'seasonal-garnish\.js'/);
   assert.match(read('scripts/check-syntax.mjs'), /'seasonal-garnish\.js'/);
+});
+
+test('the launcher icons wear the same calendar as the header ornament', () => {
+  const drinks = ['santa', 'newyear', 'holi', 'utkal', 'raja', 'tricolour', 'diya'];
+  const aliases = {
+    santa: 'LauncherSanta',
+    newyear: 'LauncherNewYear',
+    holi: 'LauncherHoli',
+    utkal: 'LauncherUtkal',
+    raja: 'LauncherRaja',
+    tricolour: 'LauncherTricolour',
+    diya: 'LauncherDiya'
+  };
+
+  for (const [manifestPath, javaPath, res] of [
+    ['android/app/src/main/AndroidManifest.xml',
+      'android/app/src/main/java/io/github/satyanarayanjewellery/pricedesk/MainActivity.java',
+      'android/app/src/main/res'],
+    ['android/admin/src/main/AndroidManifest.xml',
+      'android/admin/src/main/java/io/github/satyanarayanjewellery/pricedesk/admin/MainActivity.java',
+      'android/admin/src/main/res']
+  ]) {
+    const manifest = read(manifestPath);
+    assert.match(manifest, /android:name="\.LauncherDefault"/, `${manifestPath}: default entry`);
+    for (const season of drinks) {
+      const alias = aliases[season];
+      assert.match(manifest, new RegExp(`android:name="\\.${alias}"[\\s\\S]{0,220}?android:icon="@mipmap/ic_launcher_${season}"`),
+        `${manifestPath}: ${alias} points at its icon`);
+      // the icon resources an alias needs, on both sides of API 26
+      assert.match(read(`${res}/mipmap-anydpi-v26/ic_launcher_${season}.xml`),
+        new RegExp(`@drawable/ic_launcher_foreground_${season}`));
+      assert.match(read(`${res}/drawable/ic_launcher_foreground_${season}.xml`),
+        /android:drawable="@drawable\/ic_launcher_foreground"/);
+      assert.match(read(`${res}/drawable/ic_launcher_ornament_${season}.xml`), /<vector/);
+      assert.ok(existsSync(new URL(`../${res}/mipmap-xxxhdpi/ic_launcher_${season}.png`, import.meta.url)),
+        `${res}: legacy PNG for API 24-25`);
+    }
+    assert.equal((manifest.match(/android:enabled="true"/g) || []).length, 1,
+      `${manifestPath}: exactly one launcher entry is enabled`);
+    assert.equal((manifest.match(/<activity-alias/g) || []).length, drinks.length + 1,
+      `${manifestPath}: one alias per season plus the plain one`);
+
+    // The Java side decides the icon before the first frame, from the same months.
+    const java = read(javaPath);
+    assert.match(java, /syncLauncherIcon\(\);/, `${javaPath}: switches on start`);
+    for (const month of ['JANUARY', 'MARCH', 'APRIL', 'JUNE', 'AUGUST', 'OCTOBER', 'NOVEMBER', 'DECEMBER']) {
+      assert.match(java, new RegExp(`Calendar\\.${month}`), `${javaPath}: ${month}`);
+    }
+    for (const alias of Object.values(aliases)) {
+      assert.match(java, new RegExp(`"${alias}"`), `${javaPath}: ${alias} is reachable`);
+    }
+  }
 });
