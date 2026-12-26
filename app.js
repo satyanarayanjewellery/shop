@@ -1716,7 +1716,13 @@ async function syncLiveAPIs(isManual = false, isInitialConnect = false) {
       // Board repaint (history, flash colours, tools, charts) already happened inside
       // paintLiveSnapshot() for each metal as it landed, and inside the FX engine for the
       // rupee. Nothing left to paint here — just reflect status.
-      if (!havePrices) renderLiveStatusUI();
+      // Always repaint the status pill once the settle has decided the status:
+      // the per-metal paints above rendered it as "connecting", and the final
+      // paintLiveSnapshot() returns early when nothing changed, so gating this
+      // on !havePrices left the pill stuck on "Connecting..." after a
+      // successful sync (visible whenever the market is closed and no later
+      // tick repaints the board).
+      renderLiveStatusUI();
       renderFooterSyncMeta();
 
       if (firstEverConnect && !document.hidden) {

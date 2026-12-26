@@ -1337,6 +1337,13 @@ test('each metal paints on its own feed and FX hedges instead of blocking the bo
   assert.ok(/paintLiveSnapshot\('silver'\)/.test(sync), 'silver must paint as soon as its feed lands');
   assert.ok(!/const allOk =/.test(sync), 'no single all-or-nothing gate may hold the board back');
   assert.ok(sync.includes('if (goldOk || silverOk)'), 'one working metal must be enough to be live');
+  // The status pill must repaint after the settle decides "live" even when the
+  // final paint changed no price (paintLiveSnapshot returns early then) -
+  // otherwise it stays stuck showing "Connecting..." beside a live board.
+  assert.ok(!sync.includes('if (!havePrices) renderLiveStatusUI()'), 'the live-status repaint must not be gated on missing prices');
+  const liveAt = sync.indexOf("state.live.status = havePrices ? 'live' : 'connecting';");
+  const repaintAt = sync.indexOf('renderLiveStatusUI();', liveAt);
+  assert.ok(liveAt >= 0 && repaintAt > liveAt, 'sync must repaint the status pill after setting the live status');
   // The successful sync records its wall-clock duration for the footer/diagnostics readout.
   assert.ok(sync.includes('state.live.lastFetchMs = elapsedMs'), 'sync must record the fetch duration');
   assert.ok(sync.includes("recordVital('fetch', elapsedMs)"), 'sync must record the fetch duration in diagnostics');
