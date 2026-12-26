@@ -135,6 +135,77 @@ slot is worth far more than months of network pennies. Revisit only if the
 audience grows to lakhs of monthly news readers, as a separate deliberate
 change with its own privacy/legal update.
 
+## Other ways to earn without selling slots yourself
+
+Ranked for a single-city jewellery app. None of these is built yet except the
+direct slots above — treat this section as the menu to choose from.
+
+### 1. Sponsor the daily rate-card image (best fit after direct slots)
+
+The app already generates a shareable rates image that customers forward on
+WhatsApp Status and into family groups. A local business pays to be printed
+on it — *"Today's rates presented by _____ · Sector 6, CDA"* — so every
+forward carries their name far beyond your own customer list. Suggested
+₹2,999–5,999/month for the single presenting sponsor (illustrative; festival
+months command more). Needs one small build (a sponsor config entry drawn at
+the foot of the canvas in `shareRatesImage`); empty config = today's image,
+unchanged. Sell this to the same wedding/saree/local list as the news slots.
+
+### 2. Automatic ad networks (AdSense and friends) — slow money, real costs
+
+- **Google AdSense** is the only automatic network realistically open today:
+  create an account, add `satyanarayanjewellery.github.io/shop`, pass review,
+  then serve ads (news feed only, to keep the trust promise). Costs: external
+  ad scripts break the shipped `script-src 'self'` CSP, third-party cookies
+  need consent handling and a privacy/legal-page rewrite, and finance-content
+  ad policies restrict some ad categories. Note `ads.txt` normally sits at a
+  domain root, while this site is a project sub-path — another small friction.
+- **Journey by Mediavine** now requires ~5,000 sessions/month from the US,
+  UK, Canada, Australia, Germany, France or the Netherlands — Indian traffic
+  does not count toward that minimum, so a Cuttack audience cannot qualify.
+- **Ezoic** asks new sites for ~250,000 monthly active users. Also closed.
+- Low-quality pop-under/social-bar networks accept anyone and pay accordingly;
+  on a finance/trust app they cost more in reputation than they earn. Skip.
+
+Earnings maths (illustrative): `revenue = monthly news pageviews ÷ 1,000 ×
+page RPM`. Published India finance RPM estimates vary widely (roughly
+₹40–₹830 per 1,000 pageviews depending on source, season and placement), so
+plan conservatively at ~₹100–300: 10,000 news views ≈ ₹1,000–3,000/month,
+50,000 ≈ ₹5,000–15,000/month. One local slot at ₹1,999/month beats the first
+two rows with a single phone call — which is why networks are the *last*
+step, taken only if news traffic grows by an order of magnitude.
+
+### 3. Affiliate and referral commissions (no ads shown at all)
+
+- **Gold-loan partner:** introduce customers who need a loan against gold
+  to an NBFC branch you trust and negotiate a per-disbursement referral fee
+  directly — zero build (a WhatsApp introduction), usually the fattest payout
+  per lead. Keep it to partners whose rates/service you would vouch for.
+- **Marketplace affiliate:** silver pooja articles, wedding gifts and similar
+  goods you do *not* sell, via Amazon Associates etc. Small tickets, small
+  commissions; disclosure ("we may earn a commission") is required. Avoid
+  promoting gold coins on Amazon while selling your own.
+- **Demat/insurance referrals:** only through official partner programmes and
+  with no return promises or personalised advice — investment advice is a
+  regulated activity, a referral link is not advice if worded carefully.
+
+### 4. White-label the price desk to other jewellers (biggest long-term prize)
+
+The codebase is built for this: shop identity, phone, hours and town all live
+in one file (`shop-config.js`). Sell another Odisha jeweller the same desk
+under their name — setup fee plus a monthly update/support fee (suggested
+₹4,999 setup + ₹999/month to start, illustrative). This is services income,
+not ads; the licence is Apache-2.0 (commercial use allowed — keep their brand
+separate from Satyanarayan Jewellers').
+
+| Route | Effort | Money speed | Fit today |
+|---|---|---|---|
+| Direct local news slots (§ above) | Phone calls | Fastest | ✅ Built |
+| Rate-card presenting sponsor | Calls + small build | Fast | High — shares carry it |
+| Gold-loan referral | One partner conversation | Fast per lead | Zero build |
+| White-label to jewellers | Sales + support | Medium, compounding | High long-term |
+| AdSense auto-ads | Build + approval + consent | Slow, small | Poor until traffic ×10 |
+
 ## After a slot sells
 
 Tell the developer/Arena: *"Add an ad slot: [business, offer line, photo,
