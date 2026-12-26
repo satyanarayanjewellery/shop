@@ -431,6 +431,81 @@ test('runDigest: existing marker issue is updated, not duplicated', async () => 
   assert.match(seeded.body, /Weekly Digest/);
 });
 
+// Digest harness: no Actions history, one seeded digest issue whose body the
+// run rewrites. Kept separate from healthHarness (which owns alert issues).
+function digestHarness() {
+  const seeded = { number: 8, body: '<!-- shop-app-check:digest -->old', user: { login: 'github-actions[bot]' } };
+  const issueList = [seeded];
+  const output = { summaries: [], issueWrites: [], warnings: [] };
+  const core = {
+    summary: { addRaw: (text) => ({ write: async () => { output.summaries.push(text); } }) },
+    warning: (message) => output.warnings.push(message)
+  };
+  const rest = {
+    actions: { listWorkflowRuns: async () => ({ data: [] }) },
+    pulls: { list: async () => ({ data: [] }) },
+    issues: {
+      listForRepo: async () => ({ data: issueList }),
+      create: async () => { output.issueWrites.push('create'); return { data: {} }; },
+      update: async ({ body }) => { if (body) seeded.body = body; output.issueWrites.push('update:8'); return { data: seeded }; },
+      createComment: async () => {}, updateComment: async () => {}
+    }
+  };
+  const paginate = async () => [];
+  paginate.iterator = async function* () { yield { data: issueList }; };
+  const github = { rest, paginate };
+  const context = { serverUrl: 'https://github.com', repo: { owner: 'owner', repo: 'shop' },
+    payload: { schedule: '0 4 * * 1' } };
+  return { github, context, core, output, seeded };
+}
+
+const bybitGeoBlock = () => ({ ok: false, status: 403,
+  text: async () => JSON.stringify({ error: 'The Amazon CloudFront distribution is configured to block access from your country' }) });
+
+test('runDigest: a rung restricted from the runner never paints a serving ladder as a warning', async () => {
+  const { github, context, core, output, seeded } = digestHarness();
+  const provider = (url) => (new URL(url).hostname === 'api.bybit.com' ? bybitGeoBlock() : siteOk(url));
+  await runDigest({ github, context, core, fetchImpl: async (url) => provider(url) });
+  const report = output.summaries[0];
+  // The summary line already says "no failing checks": the ladder bullets must agree.
+  assert.match(report, /✅ No failing checks · 2 of 20 restricted from this runner/);
+  assert.match(report, /- ✅ Gold spot ladder — 4\/5 up · 1 restricted from this runner \(not a failure\)/);
+  assert.match(report, /- ✅ Silver spot ladder — 4\/5 up · 1 restricted from this runner \(not a failure\)/);
+  assert.match(report, /- ✅ USD\/INR FX ladder — 8\/8/);
+  assert.match(report, /- ✅ Customer storefront \(live\) — 1\/1/);
+  assert.doesNotMatch(report, /- ⚠️ Gold spot ladder/, 'a permanent provider geo-block must not read as a ladder warning');
+  assert.doesNotMatch(report, /- ❌/);
+  // The restriction is still disclosed, in the health report's wording and with its reason.
+  assert.match(report, /Restricted from this runner \(not counted as failures\):/);
+  assert.match(report, /- Gold spot ladder · Bybit XAUUSDT — HTTP 403/);
+  assert.match(seeded.body, /Weekly Digest/, 'the seeded digest issue is rewritten');
+});
+
+test('runDigest: a ladder with nothing verified stays a warning, and a real failure stays ❌', async () => {
+  const { github, context, core, output } = digestHarness();
+  // Both metals' Bybit rungs restricted on top of a genuine gold-api outage.
+  const withOutage = (url) => {
+    const host = new URL(url).hostname;
+    if (host === 'api.bybit.com') return bybitGeoBlock();
+    if (url.includes('gold-api.com/price/XAU')) return { ok: false, status: 502 };
+    return siteOk(url);
+  };
+  await runDigest({ github, context, core, fetchImpl: async (url) => withOutage(url) });
+  const report = output.summaries[0];
+  assert.match(report, /❌ Degraded: 1 of 20 checks failing · 2 restricted from this runner/);
+  assert.match(report, /- ❌ Gold spot ladder — 3\/5 up/);
+  assert.match(report, /- ❌ gold-api XAU — HTTP 502/);
+  assert.match(report, /- ✅ Silver spot ladder — 4\/5 up · 1 restricted from this runner \(not a failure\)/);
+
+  // A live page the provider refuses cannot be called healthy: customers may not reach it either.
+  await runDigest({ github, context, core, fetchImpl: async (url) => (
+    url === 'https://satyanarayanjewellery.github.io/shop/' ? { ok: false, status: 403 } : siteOk(url)) });
+  const pageReport = output.summaries[1];
+  assert.match(pageReport, /✅ No failing checks · 1 of 20 restricted from this runner/);
+  assert.match(pageReport, /- ⚠️ Customer storefront \(live\) — unverifiable from this runner \(1\/1 restricted\)/);
+  assert.match(pageReport, /- ✅ Admin desk \(live\) — 1\/1/);
+});
+
 test('site & asset audit bot: a failed audit gets job-level guidance and a PR comment', async () => {
   const { output, report } = fixture({
     event: { name: 'Site & Asset Audit Bot', path: '.github/workflows/site-audit-bot.yml', conclusion: 'failure' },
