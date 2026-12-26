@@ -270,6 +270,30 @@ test('switchToolTab keeps panel aria state and roving tabindex in sync', async (
   assert.ok(src.includes("panel.setAttribute('aria-hidden', 'true')"), 'closed panels must be hidden from AT');
 });
 
+test('tools tab bar is one scrollable row on phones, not a wrapping 3x2 grid', async () => {
+  const page = await read('index.html');
+  const list = page.match(/<div id="tools-subtab-list" class="([^"]+)"/);
+  assert.ok(list, 'the tools tab list must exist');
+  assert.match(list[1], /(^|\s)flex(\s|$)/, 'tabs must lay out in one flex row');
+  assert.match(list[1], /overflow-x-auto/, 'the row must scroll horizontally on narrow screens');
+  assert.match(list[1], /sm:grid/, 'the equal 6-column grid remains from sm up');
+  assert.doesNotMatch(list[1], /grid-cols-3/, 'tabs must not wrap into a 3-column grid');
+  const tabs = [...page.matchAll(/<button data-tool-tab="[^"]+"[^>]*class="([^"]*)"/g)];
+  assert.equal(tabs.length, 6);
+  for (const [, cls] of tabs) assert.match(cls, /(^|\s)shrink-0(\s|$)/, 'each tab keeps its natural width in the row');
+  // switchToolTab repaints every tab's className, so shrink-0 must survive the
+  // repaint, and the active tab must be scrolled into view in the row.
+  const js = await read('app.js');
+  const start = js.indexOf('function switchToolTab(');
+  const src = js.slice(start, js.indexOf('function setOldGoldHallmark(', start));
+  assert.match(src, /tool-tab-btn shrink-0/, 'repainted tabs must keep shrink-0');
+  assert.ok(src.includes("inline: 'nearest'"), 'the active tab must scroll into view (nearest)');
+  // The horizontal scrollbar itself is hidden; the row still scrolls by touch.
+  const css = await read('styles.css');
+  assert.match(css, /#tools-subtab-list\{scrollbar-width:none/);
+  assert.match(css, /#tools-subtab-list::-webkit-scrollbar\{display:none\}/);
+});
+
 // ---------- dialog engine behaviour ----------
 
 function makeDialogDom() {

@@ -182,16 +182,15 @@ test('customer app privately downloads, verifies and cleans only its own updates
 });
 
 test('Android updates never depend on a silent session: OEM refusal retries with user action', () => {
-  // Xiaomi/HyperOS (MIUI) aborts USER_ACTION_NOT_REQUIRED sessions with
-  // INSTALL_FAILED_ABORTED before any confirmation window, so a silent
-  // request must never be the only path: Xiaomi devices skip it up front,
-  // every other device retries once with user action when its firmware
-  // refuses, and the classic installer intent is the last resort.
+  // A silent session must never be the only path: every device tries one
+  // first (no device-family pre-skip - where Android's silent self-update
+  // conditions are met it installs with no second confirmation tap), and
+  // any system/OEM refusal (including Xiaomi/HyperOS INSTALL_FAILED_ABORTED)
+  // retries once with user action, with the classic installer intent last.
   for (const [label, source] of [['admin', adminActivity], ['customer', activity]]) {
-    assert.match(source, /installDownloadedApk\(uri, !isXiaomiFamilyDevice\(\)\)/, label);
-    assert.match(source, /manufacturer\.contains\("xiaomi"\)/, label);
-    assert.match(source, /brand\.contains\("redmi"\)/, label);
-    assert.match(source, /brand\.contains\("poco"\)/, label);
+    assert.match(source, /installDownloadedApk\(uri, true\)/, label);
+    assert.doesNotMatch(source, /isXiaomiFamilyDevice/, label);
+    assert.match(source, /USER_ACTION_NOT_REQUIRED/, label);
     assert.match(source, /installRequestedSilent = allowSilentInstall/, label);
     assert.match(source, /installRetriedWithUserAction = true;/, label);
     assert.match(source, /installDownloadedApk\(pendingInstallUri, false\)/, label);
@@ -396,7 +395,9 @@ test('appeal pack generator rebuilds fresh hashes and form-ready texts from the 
 });
 
 test('VirusTotal automation uploads the APK and polls to a completed analysis (mocked fetch)', async () => {
-  const apkPath = new URL('../fdroid/repo/sj-price-desk-1.1.28.apk', import.meta.url).pathname;
+  const customerApk = JSON.parse(read('fdroid/repo/index-v1.json'))
+    .packages['io.github.satyanarayanjewellery.pricedesk'][0].apkName;
+  const apkPath = new URL(`../fdroid/repo/${customerApk}`, import.meta.url).pathname;
   const calls = [];
   const queue = [
     { data: { id: 'analysis-1', attributes: { sha256: 'c676b93abb7cf87ca51d6f1cec59cf665fb862a37d003d6a9b2e103b4c7d5368' } } },

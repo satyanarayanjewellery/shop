@@ -695,9 +695,16 @@ public class MainActivity extends Activity {
 
     /** Installs the downloaded APK via PackageInstaller: same signer + higher versionCode = in-place update. */
     private void installApk(Uri uri) {
-        // Xiaomi/HyperOS (MIUI) firmware refuses silent sessions, so there the
-        // system default (user confirmation) is requested from the start.
-        installDownloadedApk(uri, !isXiaomiFamilyDevice());
+        // Always try a silent self-update session first (the Android 12+
+        // gate is inside installDownloadedApk): where Android's silent-
+        // update conditions are met - this app updating itself, same
+        // signer, current targetSdk, install permission held - the update
+        // installs with no second system confirmation tap. Where the
+        // system or OEM firmware refuses that session, the status
+        // receiver / catch below retries once with user action, so the
+        // fallback is exactly the previous behaviour, just without
+        // giving up on silence up front for any device family.
+        installDownloadedApk(uri, true);
     }
 
     private void installDownloadedApk(Uri uri, boolean allowSilentInstall) {
@@ -766,22 +773,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    /**
-     * Xiaomi-family firmware (MIUI/HyperOS on Xiaomi, Redmi and POCO phones)
-     * aborts PackageInstaller sessions that ask to skip user action with
-     * INSTALL_FAILED_ABORTED ("Permission denied") before any confirmation
-     * window appears, even though installs with user action work fine. Never
-     * request a silent session there; every other device still tries it first
-     * and retries with user action if the firmware refuses.
-     */
-    private static boolean isXiaomiFamilyDevice() {
-        String manufacturer = Build.MANUFACTURER == null ? ""
-                : Build.MANUFACTURER.toLowerCase(Locale.ROOT);
-        String brand = Build.BRAND == null ? ""
-                : Build.BRAND.toLowerCase(Locale.ROOT);
-        return manufacturer.contains("xiaomi") || brand.contains("xiaomi")
-                || brand.contains("redmi") || brand.contains("poco");
-    }
 
     /**
      * Last-resort classic installer intent (the pre-session flow). Used only

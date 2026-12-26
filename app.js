@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.29';
-const ADMIN_APP_VERSION = 'v1.1.29 Beta';
+const APP_VERSION = 'v1.1.30';
+const ADMIN_APP_VERSION = 'v1.1.30 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -1716,7 +1716,13 @@ async function syncLiveAPIs(isManual = false, isInitialConnect = false) {
       // Board repaint (history, flash colours, tools, charts) already happened inside
       // paintLiveSnapshot() for each metal as it landed, and inside the FX engine for the
       // rupee. Nothing left to paint here — just reflect status.
-      if (!havePrices) renderLiveStatusUI();
+      // Always repaint the status pill once the settle has decided the status:
+      // the per-metal paints above rendered it as "connecting", and the final
+      // paintLiveSnapshot() returns early when nothing changed, so gating this
+      // on !havePrices left the pill stuck on "Connecting..." after a
+      // successful sync (visible whenever the market is closed and no later
+      // tick repaints the board).
+      renderLiveStatusUI();
       renderFooterSyncMeta();
 
       if (firstEverConnect && !document.hidden) {
@@ -4593,9 +4599,14 @@ function switchToolTab(tabName) {
     const active = btn.dataset.toolTab === tabName;
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
     btn.setAttribute('tabindex', active ? '0' : '-1');
-    btn.className = `tool-tab-btn px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition-colors duration-150 whitespace-nowrap ${
+    btn.className = `tool-tab-btn shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs transition-colors duration-150 whitespace-nowrap ${
       active ? 'font-semibold bg-amber-500 text-slate-950' : 'font-medium text-slate-300 hover:text-white'
     }`;
+    // The tab bar is one scrollable row on phones: bring the active tab into
+    // view (nearest = no movement when it is already visible).
+    if (active && typeof btn.scrollIntoView === 'function') {
+      try { btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' }); } catch { /* older engines */ }
+    }
   });
 
   tabs.forEach((t) => {
@@ -6676,7 +6687,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.29 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.30 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6938,7 +6949,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.29 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.30 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7005,7 +7016,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.29 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.30 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
