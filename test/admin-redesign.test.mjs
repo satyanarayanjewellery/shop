@@ -321,6 +321,11 @@ test('the sign-in gate shows only what signing in needs', () => {
   assert.doesNotMatch(gate, /The counter, in one place/);
   assert.doesNotMatch(gate, /Nothing is stored on a server/);
   assert.doesNotMatch(gate, /auth-panel-note|auth-version-row|auth-install-help/);
+  // No pointer to where a token comes from either: only the owner knows that.
+  assert.doesNotMatch(gate, /Create one on GitHub/);
+  assert.doesNotMatch(gate, /personal-access-tokens/);
+  assert.doesNotMatch(gate, /Contents: Read and write/);
+  assert.doesNotMatch(gate, /auth-token-help/);
   // The essentials stay: brand, version, and every id app.js drives.
   assert.match(gate, /Private Owner App/);
   assert.match(gate, /data-admin-version/);
