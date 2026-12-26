@@ -24,8 +24,8 @@ android {
         applicationId 'io.github.satyanarayanjewellery.pricedesk'
         minSdk 24
         targetSdk 35
-        versionCode 10130
-        versionName "1.1.30"
+        versionCode 10131
+        versionName "1.1.31"
     }
 
     signingConfigs {
@@ -81,6 +81,7 @@ tasks.register('syncWebAssets', Copy) {
         include 'styles.css'
         include 'app.js'
         include 'customer-theme.js'
+        include 'seasonal-garnish.js'
         include 'legal.html'
         include 'legal.js'
         include 'offline.html'

@@ -8,6 +8,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -63,6 +64,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -94,8 +96,11 @@ import java.util.concurrent.Executors;
  *       index for a newer versionCode signed with the SAME certificate, downloads
  *       the official APK privately, verifies its SHA-256, and hands it to the
  *       system installer — an in-place update with no uninstall and no
- *       loss of local data. Installs from a different key (e.g. a debug APK) get
- *       a clear one-time uninstall/reinstall explanation instead.</li>
+ *       loss of local data. The blocking gate starts that download and the
+ *       installer by itself, so the only press is Android's own Install
+ *       confirmation — and Android skips even that (silent self-update) where
+ *       its conditions are met. Installs from a different key (e.g. a debug
+ *       APK) get a clear one-time uninstall/reinstall explanation instead.</li>
  *   <li>No AndroidX, no Google Play services, no Firebase, no analytics.</li>
  * </ul>
  */
@@ -124,6 +129,9 @@ public class MainActivity extends Activity {
     private static final String PREF_BLOCK_APK = "block_apk";
     private static final String PREF_BLOCK_HASH = "block_hash";
     private static final String PREF_BLOCK_SAME_SIGNER = "block_same_signer";
+    // Version Android's installer has already been shown for, so a cancelled
+    // install waits for the Update button instead of re-opening the dialog.
+    private static final String PREF_PROMPTED_VERSION = "installer_prompted_version";
     // Check on every open; short guard only avoids duplicate fetches between onCreate/onResume.
     private static final long UPDATE_CHECK_INTERVAL_MS = 30 * 1000L;
     private static final int HTTP_TIMEOUT_MS = 8000;
@@ -159,6 +167,8 @@ public class MainActivity extends Activity {
     // whether the one retry that asks for user action has already been used.
     private boolean installRequestedSilent;
     private boolean installRetriedWithUserAction;
+    // True once the update gate has auto-started its download by itself.
+    private boolean gateUpdateStarted;
     private Uri pendingInstallUri;
 
     @Override
@@ -176,6 +186,9 @@ public class MainActivity extends Activity {
                 .inflate(R.layout.loading_overlay, root, false);
         root.addView(loadingOverlay);
         setContentView(root);
+
+        // The launcher icon wears the season before the first frame is drawn.
+        syncLauncherIcon();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -527,7 +540,8 @@ public class MainActivity extends Activity {
 
     private void clearPendingUpdate() {
         clearPendingDownload();
-        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit().remove(PREF_REQUESTED_VERSION).apply();
+        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit().remove(PREF_REQUESTED_VERSION)
+                .remove(PREF_PROMPTED_VERSION).apply();
         cleanupOwnedUpdateDownloads(-1L);
     }
 
@@ -669,6 +683,7 @@ public class MainActivity extends Activity {
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
                     if (confirm != null) {
+                        markInstallerPrompted();
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         try {
                             startActivity(confirm);
@@ -719,15 +734,15 @@ public class MainActivity extends Activity {
 
     /** Installs the downloaded APK via PackageInstaller: same signer + higher versionCode = in-place update. */
     private void installApk(Uri uri) {
-        // Always try a silent self-update session first (the Android 12+
-        // gate is inside installDownloadedApk): where Android's silent-
-        // update conditions are met - this app updating itself, same
-        // signer, current targetSdk, install permission held - the update
-        // installs with no second system confirmation tap. Where the
-        // system or OEM firmware refuses that session, the status
-        // receiver / catch below retries once with user action, so the
-        // fallback is exactly the previous behaviour, just without
-        // giving up on silence up front for any device family.
+        // Ask for a silent self-update session wherever it can be honoured (the
+        // Android 12+ eligibility check is inside installDownloadedApk): where
+        // Android's silent self-update conditions are met - this app updating
+        // itself, same signer, current targetSdk, install permission held, and
+        // UPDATE_PACKAGES_WITHOUT_USER_ACTION declared - the update installs
+        // with no system confirmation at all. Where the system or OEM firmware
+        // refuses that session, the status receiver / catch below retries once
+        // with user action, so the fallback is Android's own Install screen,
+        // just without giving up on silence up front for any device family.
         installDownloadedApk(uri, true);
     }
 
@@ -740,7 +755,8 @@ public class MainActivity extends Activity {
             return;
         }
         installSessionInProgress = true;
-        installRequestedSilent = allowSilentInstall && Build.VERSION.SDK_INT >= 31;
+        installRequestedSilent = allowSilentInstall
+                && Build.VERSION.SDK_INT >= 31 && canInstallUpdates();
         pendingInstallUri = uri;
         showUpdateBusy();
         updateExecutor.execute(() -> {
@@ -812,6 +828,7 @@ public class MainActivity extends Activity {
             install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(install);
+            markInstallerPrompted();
             return true;
         } catch (RuntimeException e) {
             return false;
@@ -897,6 +914,11 @@ public class MainActivity extends Activity {
             // A download started by an older wrapper is still an explicit user request.
             requested = prefs.getString(PREF_PENDING_VERSION, "");
         }
+        // Android's installer was already shown for this version: keep the
+        // Update button for an explicit retry rather than re-opening the
+        // system dialog every time the app returns to the foreground.
+        if (!requested.isEmpty()
+                && requested.equals(prefs.getString(PREF_PROMPTED_VERSION, ""))) return;
         if (requested.isEmpty() || !requested.equals(prefs.getString(PREF_BLOCK_VERSION, ""))
                 || !prefs.getBoolean(PREF_BLOCK_SAME_SIGNER, false)) return;
         if (!canInstallUpdates()) {
@@ -956,13 +978,36 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         title.setTypeface(null, Typeface.BOLD);
 
+        // Say plainly what happens now: the gate starts the verified download by
+        // itself, so the only press left is Android's own Install confirmation,
+        // which disappears entirely when the platform grants the silent session.
         TextView msg = new TextView(this);
-        msg.setText(sameSigner
-                ? "A new version (" + versionName + ") is ready. Tap Update to install it right here — no uninstall, and your saved rates and alerts stay intact."
-                : "A new version (" + versionName + ") is ready, but this install has a different signing key (such as a debug APK). Uninstall it once and install SJ Price Desk from the shop's F-Droid repository; future updates will then install in place.");
+        msg.setText(!sameSigner
+                ? "A new version (" + versionName + ") is ready, but this install has a different signing key"
+                        + " (such as a debug APK). Uninstall it once and install SJ Price Desk from the shop's"
+                        + " F-Droid repository; future updates will then install in place."
+                : "Version " + versionName + " is ready and downloading now. Press Install"
+                        + " once if Android asks: the update installs in place, your saved rates and alerts stay intact,"
+                        + " and later updates install without asking.");
         msg.setTextColor(Color.parseColor("#EDE3D3"));
         msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         msg.setGravity(Gravity.CENTER);
+
+        // Why a tap may still appear, on the gate itself, so a screenshot of the
+        // phone tells us which Android rule is stopping the silent path.
+        TextView hint = new TextView(this);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        hint.setTextColor(Color.parseColor("#B8A98A"));
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, pad / 2, 0, 0);
+        if (!canInstallUpdates()) {
+            hint.setText("Allow \u201cInstall unknown apps\u201d for this app in Android Settings to update in place.");
+        } else if (Build.VERSION.SDK_INT < 31) {
+            hint.setText("Android " + Build.VERSION.RELEASE + " always asks before an update installs.");
+        } else {
+            hint.setText("Android " + Build.VERSION.RELEASE
+                    + ": any Install screen here is Android's own security check.");
+        }
 
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
@@ -983,13 +1028,51 @@ public class MainActivity extends Activity {
         gate.addView(msg);
         gate.addView(progress);
         gate.addView(action);
+        if (sameSigner) gate.addView(hint);
         root.addView(gate, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.setVisibility(View.GONE);
         updateGateView = gate;
         updateGateButton = action;
         updateGateProgress = progress;
-        resumeRequestedUpdate();
+        startGateUpdate(sameSigner, apkName, hash, versionName);
+    }
+
+    /**
+     * One-tap update. The gate already decided this install cannot open the
+     * desk, so the verified download and Android's installer start without a
+     * separate in-app tap. The only press left is Android's own Install
+     * confirmation, and Android drops even that when its silent self-update
+     * conditions are met: Android 12+, this app updating itself, the install
+     * permission held, a recent enough targetSdk, and the
+     * UPDATE_PACKAGES_WITHOUT_USER_ACTION permission declared (which this
+     * wrapper always asks for). A failed or cancelled attempt falls back to the
+     * Update button for an explicit retry instead of re-opening the dialog in a
+     * loop.
+     */
+    private void startGateUpdate(boolean sameSigner, String apkName, String hash,
+                                 String versionName) {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        if (!sameSigner || gateUpdateStarted
+                || versionName.equals(prefs.getString(PREF_PROMPTED_VERSION, ""))) {
+            resumeRequestedUpdate();
+            return;
+        }
+        gateUpdateStarted = true;
+        showUpdateBusy();
+        // startUpdateDownload() asks for the install permission when it is
+        // missing, resumes an interrupted download, and remembers the request
+        // so onResume can continue after the user returns from Settings.
+        startUpdateDownload(apkName, hash, versionName);
+    }
+
+    /** Remember that Android's installer has been shown for the blocked version. */
+    private void markInstallerPrompted() {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        String version = prefs.getString(PREF_BLOCK_VERSION, "");
+        if (!version.isEmpty()) {
+            prefs.edit().putString(PREF_PROMPTED_VERSION, version).apply();
+        }
     }
 
     private void showUpdateBusy() {
@@ -1304,6 +1387,106 @@ public class MainActivity extends Activity {
                 .build();
         // Same tag per metal: a newer alert replaces the previous one instead of stacking.
         nm.notify(tag, 0, note);
+    }
+
+    // ------------------------------------------------------------ launcher icon
+    // Nine launcher entries live in the manifest (see the activity-aliases): the
+    // undressed lockup plus one per season. Android has no API to repaint an icon
+    // at runtime, but it can enable one alias and disable the rest, and that is
+    // what the launcher draws. The choice is remembered so a normal launch never
+    // touches PackageManager.
+    private static final String DEFAULT_ALIAS = "LauncherDefault";
+    private static final String[] SEASON_ALIASES = {
+        "LauncherSanta", "LauncherNewYear", "LauncherHoli", "LauncherUtkal",
+        "LauncherRaja", "LauncherTricolour", "LauncherDiya"
+    };
+    private static final String ICON_PREFS = "launcher-icon";
+
+    /** Which ornament today wears — the same calendar as seasonal-garnish.js. */
+    private static String seasonKeyFor(Calendar now) {
+        int month = now.get(Calendar.MONTH);
+        int day = now.get(Calendar.DAY_OF_MONTH);
+        if (month == Calendar.DECEMBER && day >= 1) {
+            return "santa";
+        }
+        if (month == Calendar.JANUARY) {
+            return day <= 6 ? "santa" : "newyear";
+        }
+        if (month == Calendar.MARCH) {
+            return "holi";
+        }
+        if (month == Calendar.APRIL) {
+            return "utkal";
+        }
+        if (month == Calendar.JUNE) {
+            return "raja";
+        }
+        if (month == Calendar.AUGUST) {
+            return "tricolour";
+        }
+        if (month == Calendar.OCTOBER || month == Calendar.NOVEMBER) {
+            return "diya";
+        }
+        return "";
+    }
+
+    private static String aliasFor(String season) {
+        if ("santa".equals(season)) {
+            return "LauncherSanta";
+        }
+        if ("newyear".equals(season)) {
+            return "LauncherNewYear";
+        }
+        if ("holi".equals(season)) {
+            return "LauncherHoli";
+        }
+        if ("utkal".equals(season)) {
+            return "LauncherUtkal";
+        }
+        if ("raja".equals(season)) {
+            return "LauncherRaja";
+        }
+        if ("tricolour".equals(season)) {
+            return "LauncherTricolour";
+        }
+        if ("diya".equals(season)) {
+            return "LauncherDiya";
+        }
+        return DEFAULT_ALIAS;
+    }
+
+    /** Point the home screen at the alias dressed for today. */
+    private void syncLauncherIcon() {
+        try {
+            String alias = aliasFor(seasonKeyFor(Calendar.getInstance()));
+            SharedPreferences prefs = getSharedPreferences(ICON_PREFS, MODE_PRIVATE);
+            String recorded = prefs.getString("alias", "");
+            if (alias.equals(recorded) || (recorded.isEmpty() && DEFAULT_ALIAS.equals(alias))) {
+                // First launch in a plain month: the default entry is already the
+                // one enabled in the manifest, so there is nothing to switch.
+                prefs.edit().putString("alias", alias).apply();
+                return;
+            }
+            PackageManager pm = getPackageManager();
+            // Enable the new alias first, so no launcher ever sees an app with no icon.
+            pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + "." + alias),
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + "." + DEFAULT_ALIAS),
+                    alias.equals(DEFAULT_ALIAS)
+                            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP);
+            for (String other : SEASON_ALIASES) {
+                if (other.equals(alias)) {
+                    continue;
+                }
+                pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + "." + other),
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            }
+            prefs.edit().putString("alias", alias).apply();
+        } catch (Exception ignored) {
+            // A launcher that refuses the switch simply keeps yesterday's icon.
+        }
     }
 
     /** Exposed to the local web app as window.SJNative. */
