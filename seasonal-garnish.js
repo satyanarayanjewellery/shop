@@ -180,6 +180,10 @@
     return wrap;
   }
 
+  // Size and offset are ratios of the logo so the ornament still reads on a
+  // 30px logo in a folded header and on the 64px admin lockup: it claims the
+  // top-right quarter and only leans 26% of its width past the edge, which keeps
+  // it clear of the brand name beside it.
   function sizeFor(box) {
     return Math.max(20, Math.min(40, Math.round(box.width * 0.66)));
   }
@@ -198,7 +202,7 @@
     const ratio = Number(SEASONS[wrap.getAttribute('data-season')].height || 0.88);
     wrap.style.width = `${size}px`;
     wrap.style.height = `${Math.round(size * ratio)}px`;
-    wrap.style.left = `${box.right - parentBox.left - size * 0.62}px`;
+    wrap.style.left = `${box.right - parentBox.left - size * 0.74}px`;
     wrap.style.top = `${box.top - parentBox.top - size * 0.42}px`;
   }
 
