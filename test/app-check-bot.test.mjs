@@ -593,7 +593,12 @@ test('runHealth: persistent Bybit 403s are disclosed as runner restrictions, nev
   // Every actionable check passes; the two Bybit rungs are disclosed separately.
   assert.match(summary, /\*\*Healthy:\*\* 18\/18 checks passing · 2 restricted from this runner/);
   assert.doesNotMatch(summary, /\*\*Degraded:\*\*/);
-  assert.match(summary, /\| Gold spot ladder \| ⚠️ Serving \(4\/5 rungs? up\)/);
+  // The health table must agree with the "Healthy" headline and the weekly
+  // digest: a ladder whose only non-up rungs are runner restrictions is
+  // serving, not a warning (a permanent ⚠️ trains readers to ignore real ones).
+  assert.match(summary, /\| Gold spot ladder \| ✅ Serving \(4\/5 rungs up · 1 restricted from this runner\)/);
+  assert.match(summary, /\| Silver spot ladder \| ✅ Serving \(4\/5 rungs up · 1 restricted from this runner\)/);
+  assert.doesNotMatch(summary, /\| (?:Gold|Silver) spot ladder \| ⚠️ Serving/, 'a geo-blocked rung must not paint a serving ladder as a warning');
   assert.match(summary, /Bybit XAUUSDT: HTTP 403 · still failing on recheck · restricted from this runner/);
   assert.match(summary, /### Restricted from this runner/);
   assert.match(summary, /The Amazon CloudFront distribution is configured to block access from your country/,

@@ -1,0 +1,1 @@
+Hourly health checks no longer paint a serving gold/silver ladder as a warning just because Bybit geo-blocks the US check runner — it now reads ✅ Serving, matching the weekly digest, with the restriction still disclosed. Reporting only, so the Android app itself is unchanged. README/CLAUDE test count corrected to 300.
