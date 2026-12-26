@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { Script, createContext } from 'node:vm';
 
 // The seasonal ornament is decided by the calendar, so the test pins every month
@@ -217,9 +217,11 @@ test('the launcher icons wear the same calendar as the header ornament', () => {
       // the icon resources an alias needs, on both sides of API 26
       assert.match(read(`${res}/mipmap-anydpi-v26/ic_launcher_${season}.xml`),
         new RegExp(`@drawable/ic_launcher_foreground_${season}`));
-      assert.match(read(`${res}/drawable/ic_launcher_foreground_${season}.xml`),
-        /android:drawable="@drawable\/ic_launcher_foreground"/);
-      assert.match(read(`${res}/drawable/ic_launcher_ornament_${season}.xml`), /<vector/);
+      assert.match(read(`${res}/mipmap-anydpi-v26/ic_launcher_${season}.xml`),
+        /@color\/ic_launcher_background/);
+      const painted = new URL(`../${res}/drawable-nodpi/ic_launcher_foreground_${season}.webp`, import.meta.url);
+      assert.ok(existsSync(painted) && statSync(painted).size > 8000,
+        `${res}: painted ${season} foreground`);
       assert.ok(existsSync(new URL(`../${res}/mipmap-xxxhdpi/ic_launcher_${season}.png`, import.meta.url)),
         `${res}: legacy PNG for API 24-25`);
     }

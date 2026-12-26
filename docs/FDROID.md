@@ -53,11 +53,13 @@ one of them decides what the launcher draws. Both apps declare nine:
 `MainActivity.syncLauncherIcon()` runs once in `onCreate`, works out the season
 from `java.util.Calendar` with the same month table as `seasonal-garnish.js`,
 and switches only when the answer differs from the alias recorded in
-SharedPreferences — so a normal launch never touches `PackageManager`. The
-ornament itself is a VectorDrawable (`drawable/ic_launcher_ornament_*.xml`)
-generated from the same drawings the header uses, layered over the existing
-foreground; API 24-25 devices, which predate adaptive icons, get a composited
-PNG in `mipmap-xxxhdpi/`.
+SharedPreferences — so a normal launch never touches `PackageManager`.
+
+Each icon is a finished piece of artwork committed as an image asset: a WebP
+foreground in `drawable-nodpi/` for adaptive icons, plus a 192px PNG in
+`mipmap-xxxhdpi/` for API 24-25 devices, which predate adaptive icons. Nothing
+is generated or downloaded at runtime, and the app still ships only framework
+APIs.
 
 No permission is involved, nothing leaves the device, and the app works exactly
 as before if a launcher ignores the change.
