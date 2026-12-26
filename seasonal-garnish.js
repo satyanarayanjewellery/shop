@@ -68,18 +68,29 @@
         ].forEach((attrs) => svg.appendChild(svgNode('circle', attrs)));
       }
     },
-    // April — Utkal Dibasa / Pana Sankranti: the Odia letter.
+    // April — Utkal Dibasa / Pana Sankranti: Puri's Nilachakra, drawn rather
+    // than typed so it never turns into a missing-glyph box on a device without
+    // an Odia font.
     utkal: {
       viewBox: '0 0 32 32',
       height: 1,
-      greeting: 'ଉତ୍କଳ ଦିବସ — Utkal Dibasa. ଜୟ ଜଗନ୍ନାଥ.',
+      greeting: 'ଉତ୍କଳ ଦିବସ — Utkal Dibasa, from the Nilachakra to the gold counter.',
       draw(svg) {
-        const letter = svgNode('text', {
-          x: 16, y: 25, 'text-anchor': 'middle', 'font-size': 25,
-          'font-family': 'serif', fill: '#E5C55B'
-        });
-        letter.textContent = 'ଓ';
-        svg.appendChild(letter);
+        svg.appendChild(svgNode('circle', {
+          cx: 16, cy: 16, r: 12.2, fill: 'none', stroke: '#E5C55B', 'stroke-width': 2.6
+        }));
+        const spokes = svgNode('g', { stroke: '#E5C55B', 'stroke-width': 1.7, 'stroke-linecap': 'round' });
+        for (let i = 0; i < 8; i += 1) {
+          const angle = (Math.PI / 4) * i;
+          const inner = 3.7;
+          const outer = 11.4;
+          spokes.appendChild(svgNode('path', {
+            d: `M${(16 + Math.cos(angle) * inner).toFixed(2)} ${(16 + Math.sin(angle) * inner).toFixed(2)}`
+              + `L${(16 + Math.cos(angle) * outer).toFixed(2)} ${(16 + Math.sin(angle) * outer).toFixed(2)}`
+          }));
+        }
+        svg.appendChild(spokes);
+        svg.appendChild(svgNode('circle', { cx: 16, cy: 16, r: 3.3, fill: '#E5C55B' }));
       }
     },
     // June — Raja: the swing.
@@ -88,9 +99,10 @@
       height: 1,
       greeting: 'Raja: the swing, the pitha, and a counter that stays open.',
       draw(svg) {
-        svg.appendChild(svgNode('path', { d: 'M3 4h26', stroke: '#2E7D32', 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
-        svg.appendChild(svgNode('path', { d: 'M8 4v16M24 4v16', stroke: '#C9A04A', 'stroke-width': 2, 'stroke-linecap': 'round' }));
-        svg.appendChild(svgNode('rect', { x: 5, y: 19, width: 22, height: 4.4, rx: 2.2, fill: '#8C5A2B' }));
+        svg.appendChild(svgNode('path', { d: 'M2 5h28', stroke: '#2E7D32', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+        svg.appendChild(svgNode('path', { d: 'M7 5v15M25 5v15', stroke: '#C9A04A', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
+        svg.appendChild(svgNode('rect', { x: 3.5, y: 19, width: 25, height: 5.6, rx: 2.8, fill: '#8C5A2B' }));
+        svg.appendChild(svgNode('path', { d: 'M3.5 20.6h25', stroke: '#C9A04A', 'stroke-width': 1.1 }));
       }
     },
     // August — Independence Day ribbon.
@@ -203,7 +215,7 @@
     wrap.style.width = `${size}px`;
     wrap.style.height = `${Math.round(size * ratio)}px`;
     wrap.style.left = `${box.right - parentBox.left - size * 0.74}px`;
-    wrap.style.top = `${box.top - parentBox.top - size * 0.42}px`;
+    wrap.style.top = `${box.top - parentBox.top - size * 0.30}px`;
   }
 
   /** The season to wear: an explicit override, else the calendar. */
