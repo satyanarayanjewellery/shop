@@ -9611,6 +9611,12 @@ if (typeof globalThis !== 'undefined') {
   };
 }
 
+// Each boot step runs on its own: one failing step must not stop the rest of the page
+// (the header clock, the showroom strip and the menu all depend on later steps).
+function bootStep(label, fn) {
+  try { return fn(); } catch (err) { console.error('[boot] ' + label + ' failed', err); return undefined; }
+}
+
 (function bootApp() {
   // Remove obsolete browser-local credentials, retail override and alert settings from earlier versions.
   try {
@@ -9620,22 +9626,22 @@ if (typeof globalThis !== 'undefined') {
   document.querySelectorAll('[data-customer-version]').forEach(el => { el.textContent = APP_VERSION; });
   document.querySelectorAll('[data-admin-version]').forEach(el => { el.textContent = ADMIN_APP_VERSION; });
   // 1. Paint cached rates & start 3-exchange WebSocket race + parallel REST sync FIRST
-  renderMarketHoursUI();
+  bootStep('renderMarketHoursUI', () => { renderMarketHoursUI(); });
   // Statutory duty/GST first: it is a data source (catalog/statutory-rates.json) and every
   // ₹ price below depends on it. The cached copy paints instantly; the fetch revalidates.
-  loadStatutoryRates();
-  hydrateCachedRates();
-  connectLiveWebSocket();
-  syncLiveAPIs(false, true);
-  scheduleFxSync();
+  bootStep('loadStatutoryRates', () => { loadStatutoryRates(); });
+  bootStep('hydrateCachedRates', () => { hydrateCachedRates(); });
+  bootStep('connectLiveWebSocket', () => { connectLiveWebSocket(); });
+  bootStep('syncLiveAPIs', () => { syncLiveAPIs(false, true); });
+  bootStep('scheduleFxSync', () => { scheduleFxSync(); });
 
   // 2. Bind UI events immediately so taps work at T=0ms
-  bindEvents();
-  initGotoSheet();
-  initToolsExtras();
-  initPriceAlerts();
+  bootStep('bindEvents', () => { bindEvents(); });
+  bootStep('initGotoSheet', () => { initGotoSheet(); });
+  bootStep('initToolsExtras', () => { initToolsExtras(); });
+  bootStep('initPriceAlerts', () => { initPriceAlerts(); });
   // Paint the IST date/time in the header immediately and keep it ticking.
-  renderHeaderDateTime();
+  bootStep('renderHeaderDateTime', () => { renderHeaderDateTime(); });
   setInterval(renderHeaderDateTime, 1000);
   setInterval(renderMarketHoursUI, 30000);
   setInterval(updateRatesUpdatedLabel, 10000);
@@ -9670,10 +9676,10 @@ if (typeof globalThis !== 'undefined') {
 
   // Shop profile: language, structured data and local diagnostics (crash log,
   // usage counters, web vitals) are painted before the first rate frame.
-  initClientDiagnostics();
-  initLanguage();
-  renderStoreStructuredData();
-  renderShowroomStrip();
+  bootStep('initClientDiagnostics', () => { initClientDiagnostics(); });
+  bootStep('initLanguage', () => { initLanguage(); });
+  bootStep('renderStoreStructuredData', () => { renderStoreStructuredData(); });
+  bootStep('renderShowroomStrip', () => { renderShowroomStrip(); });
 
   // 3. Defer non-visible Mintu chat + IndexedDB avatar load until after first live frame;
   //    live news fetches lazily when the user opens the News tab via ensureNewsLoaded().
