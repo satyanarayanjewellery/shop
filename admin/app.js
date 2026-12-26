@@ -5924,6 +5924,43 @@
     };
   }
 
+  // --- Hidden extras -------------------------------------------------------
+  // Two quiet winks for the owner, wired after everything else so they can
+  // never interfere: five taps on a version badge, or typing "mintu" outside a
+  // field. Both only raise a toast - no storage, no network, no data touched.
+  function initEasterEggs() {
+    const taps = [];
+    document.querySelectorAll('[data-admin-version]').forEach((badge) => {
+      badge.addEventListener('click', () => {
+        const now = Date.now();
+        while (taps.length && now - taps[0] > 4000) taps.shift();
+        taps.push(now);
+        if (taps.length >= 5) {
+          taps.length = 0;
+          showToast('Five taps: the counter knows. Keep the gold counted and the books straight.', 'success');
+        }
+      });
+    });
+
+    let buffer = '';
+    document.addEventListener('keydown', (event) => {
+      const target = event.target;
+      const tag = target && target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable === true)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = String(event.key || '').toLowerCase();
+      if (key.length !== 1 || !/[a-z]/.test(key)) {
+        buffer = '';
+        return;
+      }
+      buffer = (buffer + key).slice(-6);
+      if (buffer.endsWith('mintu')) {
+        buffer = '';
+        showToast('Mintu: books balanced, gold counted, shutters down. Go home.', 'info');
+      }
+    });
+  }
+
   if (typeof document !== 'undefined') {
     document.querySelectorAll('[data-admin-version]').forEach((el) => {
       el.textContent = ADMIN_APP_VERSION;
@@ -5933,5 +5970,6 @@
     registerAdminServiceWorker();
     updateInstallUI();
     tryAutoRestoreSession();
+    initEasterEggs();
   }
 })();

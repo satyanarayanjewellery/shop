@@ -7,6 +7,7 @@ const SHELL = [
   './styles.css',
   './app.js',
   './customer-theme.js',
+  './easter-eggs.js',
   './legal.html',
   './legal.js',
   './offline.html',
@@ -30,7 +31,7 @@ function isCacheable(res) {
 }
 
 // The app's own classic scripts and stylesheet — exact names, nothing else.
-const SHELL_ASSET_NAMES = new Set(['shop-config.js', 'app.js', 'customer-theme.js', 'styles.css', 'legal.js', 'offline.js']);
+const SHELL_ASSET_NAMES = new Set(['shop-config.js', 'app.js', 'customer-theme.js', 'easter-eggs.js', 'styles.css', 'legal.js', 'offline.js']);
 
 // Which precache entry a same-origin request is for, or null. The path is compared with the
 // worker's own scope, so a look-alike such as /shop/evil/app.js is never treated as the shell.
