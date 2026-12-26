@@ -355,7 +355,7 @@ test('Play Protect appeal pack stays ready to file and the self-updater stays ke
   assert.match(appeal, /c676b93abb7cf87ca51d6f1cec59cf665fb862a37d003d6a9b2e103b4c7d5368/);
   assert.match(appeal, /09ce92a48184b50f9f203a679b2f144ddb5a1a321e3f3c4f3a28d83ee4b8ac53/);
   assert.match(appeal, /74FBF725353DA75F79480AF7B18BD11917C691A65C08FEFF37A9E151A5CD27C7/);
-  assert.match(appeal, /support\.google\.com\/googleplay\/android-developer\/contact\/protectappeals/);
+  assert.ok(appeal.includes('https://support.google.com/googleplay/android-developer/contact/protectappeals'));
   assert.match(appeal, /REQUEST_INSTALL_PACKAGES/);
   assert.match(appeal, /UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
   assert.match(appeal, /never installs other apps|never to install any other app/);
@@ -382,7 +382,7 @@ test('appeal pack generator rebuilds fresh hashes and form-ready texts from the 
     assert.match(entry.pasteText, /never installs other apps/);
   }
   assert.equal(pack.fingerprint, pack.entries[0].signer);
-  assert.match(pack.text, /support\.google\.com\/googleplay\/android-developer\/contact\/protectappeals/);
+  assert.ok(pack.text.includes('https://support.google.com/googleplay/android-developer/contact/protectappeals'));
   // With a VirusTotal result supplied, only that app's placeholder is filled.
   const [customer] = pack.entries;
   const withVt = buildAppealPack(index, {
@@ -416,10 +416,10 @@ test('VirusTotal automation uploads the APK and polls to a completed analysis (m
   assert.deepEqual(stats, { harmless: 70, malicious: 0, suspicious: 0, undetected: 2 });
   assert.equal(calls.length, 4);
   assert.equal(calls[0].options.method, 'POST');
-  assert.match(calls[0].url, /virustotal\.com\/api\/v3\/files$/);
+  assert.equal(calls[0].url, 'https://www.virustotal.com/api/v3/files');
   assert.ok(calls[0].options.body instanceof FormData);
   for (const call of calls) assert.equal(call.options.headers['x-apikey'], 'test-key');
-  assert.match(calls[3].url, /virustotal\.com\/api\/v3\/files\/c676b93a/);
+  assert.ok(calls[3].url.startsWith('https://www.virustotal.com/api/v3/files/c676b93a'));
 });
 
 test('Android workflow auto-generates the appeal pack after publishing the F-Droid index', () => {
