@@ -265,3 +265,216 @@ test('price alerts: several alerts for one metal share one message; other metals
   ]);
   assert.equal(h.toasts.length, 3);
 });
+
+test('shareSingleProduct supports Android native share, Web Share, and clipboard fallback', async () => {
+  const styles = await read('styles.css');
+  const toastZ = /#toast-container\{[^}]*z-index:(\d+)/.exec(styles);
+  const modalZ = /\.jewel-modal-backdrop\{[^}]*z-index:(\d+)/.exec(styles);
+  assert.ok(toastZ && modalZ, 'both #toast-container and .jewel-modal-backdrop must declare z-index');
+  assert.ok(Number(toastZ[1]) > Number(modalZ[1]), 'toasts must render above the fullscreen product lightbox');
+
+  const src = [
+    extractFn(appJs, 'nativeShareBridge'),
+    `async ${extractFn(appJs, 'copyTextWithFallback')}`,
+    `async ${extractFn(appJs, 'shareSingleProduct')}`
+  ].join('\n');
+
+  async function runShare({ native, navigatorShare, clipboardWrite, execCopy }) {
+    const toasts = [];
+    const copied = [];
+    const item = { id: 'p-1', sku: 'SJ-01', name: 'Temple Necklace' };
+    const ctx = vm.createContext({
+      window: native ? { SJNative: native } : {},
+      navigator: {
+        share: navigatorShare,
+        clipboard: clipboardWrite ? { writeText: clipboardWrite } : undefined
+      },
+      document: {
+        createElement: () => ({
+          value: '',
+          style: {},
+          setAttribute() {},
+          select() {},
+          setSelectionRange() {},
+          remove() {}
+        }),
+        body: { appendChild(el) { this.last = el; } },
+        execCommand(cmd) {
+          if (cmd === 'copy') copied.push(this.body.last.value);
+          return execCopy ? execCopy(cmd, this.body.last.value) : false;
+        }
+      },
+      findCatalogItem: () => item,
+      showToast: (msg, type) => toasts.push([msg, type]),
+      encodeURIComponent
+    });
+    vm.runInContext(src, ctx);
+    await ctx.shareSingleProduct('p-1', 'published');
+    return { toasts, copied };
+  }
+
+  // 1. Android WebView native share bridge wins when present.
+  const nativeCalls = [];
+  let res = await runShare({ native: { shareText: (t, txt) => { nativeCalls.push([t, txt]); return true; } } });
+  assert.deepEqual(nativeCalls, [['Temple Necklace', 'Temple Necklace\nhttps://satyanarayanjewellery.github.io/shop/#products?sku=SJ-01']]);
+  assert.equal(res.toasts.length, 0);
+
+  // 2. Native share returning false falls back to Web Share API.
+  const webShareCalls = [];
+  res = await runShare({
+    native: { shareText: () => false },
+    navigatorShare: async (data) => { webShareCalls.push({ ...data }); }
+  });
+  assert.deepEqual(webShareCalls, [{ title: 'Temple Necklace', url: 'https://satyanarayanjewellery.github.io/shop/#products?sku=SJ-01' }]);
+  assert.equal(res.toasts.length, 0);
+
+  // 3. Cancelling the Web Share sheet (AbortError) stays quiet and does not copy.
+  res = await runShare({
+    navigatorShare: async () => { const e = new Error('cancel'); e.name = 'AbortError'; throw e; },
+    clipboardWrite: async () => { throw new Error('must not copy'); }
+  });
+  assert.equal(res.toasts.length, 0);
+
+  // 4. Non-AbortError from navigator.share falls back to clipboard.writeText.
+  const clipCalls = [];
+  res = await runShare({
+    navigatorShare: async () => { throw new Error('blocked'); },
+    clipboardWrite: async (text) => { clipCalls.push(text); }
+  });
+  assert.deepEqual(clipCalls, ['https://satyanarayanjewellery.github.io/shop/#products?sku=SJ-01']);
+  assert.deepEqual(res.toasts, [['Product link copied.', 'success']]);
+
+  // 5. Missing/rejecting clipboard API falls back to execCommand('copy') and checks return value.
+  res = await runShare({
+    clipboardWrite: async () => { throw new Error('denied'); },
+    execCopy: () => true
+  });
+  assert.deepEqual(res.copied, ['https://satyanarayanjewellery.github.io/shop/#products?sku=SJ-01']);
+  assert.deepEqual(res.toasts, [['Product link copied.', 'success']]);
+
+  // 6. Total failure shows a visible alert toast (matching showToast's styled types).
+  res = await runShare({ execCopy: () => false });
+  assert.deepEqual(res.toasts, [['Could not share this piece.', 'alert']]);
+});
+
+test('product upload and edit forms offer video recording/selection and classify videos without MIME', async () => {
+  const adminHtml = await read('admin/index.html');
+  const adminJs = await read('admin/app.js');
+
+  // Storefront inline studio + edit modal + PDP button
+  assert.match(appJs, /id="product-video-input"[^>]*accept="video\/mp4,video\/webm,video\/quicktime"[^>]*capture="environment"/);
+  assert.match(appJs, /id="btn-product-add-video"[^>]*>Record \/ Add Video</);
+  assert.match(appJs, /id="oedit-video-input"[^>]*accept="video\/mp4,video\/webm,video\/quicktime"[^>]*capture="environment"/);
+  assert.match(appJs, /id="btn-oedit-add-video"/);
+  assert.match(appJs, /Add or remove photos \/ videos/);
+
+  // Standalone Admin Desk PWA upload form + edit modal
+  assert.match(adminHtml, /id="upload-video-input"[^>]*accept="video\/mp4,video\/webm,video\/quicktime"[^>]*capture="environment"/);
+  assert.match(adminHtml, /id="btn-record-video"[^>]*>Record \/ Add Video</);
+  assert.match(adminHtml, /id="edit-video-input"[^>]*accept="video\/mp4,video\/webm,video\/quicktime"[^>]*capture="environment"/);
+  assert.match(adminHtml, /id="btn-edit-record-video"/);
+  assert.match(adminJs, /btn-record-video/);
+  assert.match(adminJs, /btn-edit-record-video/);
+
+  // Behavioural: classifyProductMediaFile and classifyMediaFile accept videos even with empty/octet-stream MIME.
+  for (const [label, src, fnName] of [
+    ['customer', appJs, 'classifyProductMediaFile'],
+    ['admin', adminJs, 'classifyMediaFile']
+  ]) {
+    const ctx = vm.createContext({
+      ALLOWED_IMAGE_MIME: /^image\/(jpeg|jpg|png|webp|gif)$/i,
+      ALLOWED_VIDEO_MIME: /^video\/(mp4|webm|quicktime)$/i
+    });
+    vm.runInContext(`${extractFn(src, fnName)}\nthis.f = ${fnName};`, ctx);
+    assert.deepEqual({ ...ctx.f({ type: 'video/mp4', name: 'clip.mp4' }) }, { type: 'video', mime: 'video/mp4' }, label);
+    assert.deepEqual({ ...ctx.f({ type: '', name: 'necklace.MOV' }) }, { type: 'video', mime: 'video/quicktime' }, label);
+    assert.deepEqual({ ...ctx.f({ type: 'application/octet-stream', name: 'bangle.webm' }) }, { type: 'video', mime: 'video/webm' }, label);
+    assert.deepEqual({ ...ctx.f({ type: 'image/jpg', name: 'ring.jpg' }) }, { type: 'image', mime: 'image/jpeg' }, label);
+    assert.equal(ctx.f({ type: 'application/pdf', name: 'doc.pdf' }), null, label);
+    assert.equal(ctx.f({ type: '', name: 'script.exe' }), null, label);
+  }
+});
+
+test('product cards support YouTube-style hover and touch video previews', async () => {
+  const styles = await read('styles.css');
+  assert.match(styles, /\.shop-hover-video\{[^}]*opacity:0;pointer-events:none/);
+  assert.match(styles, /\.shop-card\.is-previewing \.shop-hover-video\{opacity:1\}/);
+  assert.match(appJs, /data-preview-src=/);
+  assert.match(appJs, /preload="none"/);
+  assert.match(appJs, /attachShopVideoPreviewHandlers/);
+  assert.match(appJs, /stopAllProductVideoPreviews\(\);[\s\S]{0,120}const pool = source === 'local'/);
+
+  // Behavioural: lazy-loads video src on start, pauses/resets on stop, keeps only one card previewing, respects reduced motion.
+  function makeCard(hasVideo, src) {
+    const classes = new Set();
+    const listeners = {};
+    const video = {
+      srcAttr: '',
+      dataset: { previewSrc: src },
+      muted: false,
+      loop: false,
+      playsInline: false,
+      readyState: 0,
+      paused: true,
+      currentTime: 5,
+      getAttribute(name) { return name === 'src' ? this.srcAttr : ''; },
+      setAttribute(name, val) { if (name === 'src') this.srcAttr = val; },
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      play() { this.paused = false; return Promise.resolve(); },
+      pause() { this.paused = true; }
+    };
+    return {
+      dataset: hasVideo ? { hasVideo: 'true' } : {},
+      video,
+      listeners,
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c)
+      },
+      querySelector: (sel) => (sel === 'video.shop-preview-video' ? video : null)
+    };
+  }
+
+  let reducedMotion = false;
+  const ctx = vm.createContext({
+    window: { matchMedia: () => ({ matches: reducedMotion }) },
+    document: { querySelectorAll: () => [] }
+  });
+  vm.runInContext(
+    [
+      'let activePreviewCard = null;',
+      extractFn(appJs, 'stopProductVideoPreview'),
+      extractFn(appJs, 'stopAllProductVideoPreviews'),
+      extractFn(appJs, 'startProductVideoPreview')
+    ].join('\n'),
+    ctx
+  );
+
+  const cardA = makeCard(true, 'catalog/media/a-1.mp4');
+  const cardB = makeCard(true, 'catalog/media/b-0.mp4');
+  ctx.startProductVideoPreview(cardA);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(cardA.video.srcAttr, 'catalog/media/a-1.mp4');
+  assert.equal(cardA.video.muted, true);
+  assert.equal(cardA.video.loop, true);
+  assert.equal(cardA.video.paused, false);
+  assert.equal(cardA.classList.contains('is-previewing'), true);
+
+  // Starting cardB stops and resets cardA so only one preview plays at once.
+  ctx.startProductVideoPreview(cardB);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(cardA.video.paused, true);
+  assert.equal(cardA.video.currentTime, 0);
+  assert.equal(cardA.classList.contains('is-previewing'), false);
+  assert.equal(cardB.classList.contains('is-previewing'), true);
+
+  // Reduced motion prevents auto-playing preview.
+  ctx.stopAllProductVideoPreviews();
+  reducedMotion = true;
+  const cardC = makeCard(true, 'catalog/media/c-0.mp4');
+  ctx.startProductVideoPreview(cardC);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(cardC.video.paused, true);
+  assert.equal(cardC.video.srcAttr, '');
+});

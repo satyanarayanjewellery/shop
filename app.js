@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.37';
-const ADMIN_APP_VERSION = 'v1.1.37 Beta';
+const APP_VERSION = 'v1.1.38';
+const ADMIN_APP_VERSION = 'v1.1.38 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -6687,7 +6687,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.37 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.38 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6715,10 +6715,17 @@ function adminSuiteMarkup() {
         <div>
           <div id="product-dropzone" class="jewel-dropzone cursor-pointer">
             <input id="product-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" aria-label="Add jewellery photos or videos for this item" />
+            <input id="product-photo-input" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo of this jewellery item" />
+            <input id="product-video-input" type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" class="hidden" aria-label="Record or add a video of this jewellery item" />
             <div class="flex flex-col items-center gap-1.5">
               <svg viewBox="0 0 24 24" class="w-7 h-7 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
               <p class="text-xs sm:text-sm font-semibold text-white">Tap or drop jewellery photos &amp; videos here</p>
               <p class="text-[10px] text-slate-400">JPG, PNG, WebP, GIF (up to 12 MB) · MP4, WebM, MOV video (up to 20 MB for website publish, 50 MB local) · Up to 6 files per item</p>
+              <div class="flex flex-wrap items-center justify-center gap-2 mt-1.5">
+                <button id="btn-product-pick-files" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-semibold">Choose Photos / Videos</button>
+                <button id="btn-product-take-photo" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-semibold">Take Photo</button>
+                <button id="btn-product-add-video" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-semibold">Record / Add Video</button>
+              </div>
             </div>
           </div>
           <div id="product-media-previews" class="hidden flex flex-wrap gap-2 mt-2.5"></div>
@@ -6949,7 +6956,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.37 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.38 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -6995,7 +7002,13 @@ function adminSuiteMarkup() {
       </label>
       <div class="col-span-2 text-[11px] text-slate-400">Photos &amp; videos (up to 6)
         <div id="oedit-media-list" class="flex flex-wrap gap-2 my-1"></div>
-        <input id="oedit-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="w-full text-xs" aria-label="Add photos or videos to this item" />
+        <input id="oedit-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" aria-label="Add photos or videos to this item" />
+        <input id="oedit-video-input" type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" class="hidden" aria-label="Record or add a video to this item" />
+        <div class="flex flex-wrap items-center gap-2 mt-1">
+          <button id="btn-oedit-pick-media" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-semibold">＋ Add Photos / Videos</button>
+          <button id="btn-oedit-add-video" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-semibold">＋ Record / Add Video</button>
+        </div>
+        <p class="text-[10px] text-slate-500 mt-1">MP4, WebM, MOV video up to 20 MB for website publish (50 MB local).</p>
       </div>
       <label class="col-span-2 inline-flex items-center gap-2 text-xs text-amber-200 cursor-pointer pt-1">
         <input id="oedit-featured" type="checkbox" class="accent-amber-500" />
@@ -7016,7 +7029,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.37 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.38 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
@@ -7097,11 +7110,40 @@ function renderPendingMediaPreviews() {
   }).join('');
 }
 
+function classifyProductMediaFile(file) {
+  const rawMime = String(file?.type || '').toLowerCase().trim();
+  if (rawMime === 'image/jpg' || ALLOWED_IMAGE_MIME.test(rawMime)) {
+    return { type: 'image', mime: rawMime === 'image/jpg' ? 'image/jpeg' : rawMime };
+  }
+  if (ALLOWED_VIDEO_MIME.test(rawMime)) {
+    return { type: 'video', mime: rawMime };
+  }
+  // Some Android/Windows pickers leave file.type blank or send octet-stream for videos/photos.
+  if (!rawMime || rawMime === 'application/octet-stream') {
+    const ext = String(file?.name || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] || '';
+    const map = {
+      jpg: ['image', 'image/jpeg'],
+      jpeg: ['image', 'image/jpeg'],
+      png: ['image', 'image/png'],
+      webp: ['image', 'image/webp'],
+      gif: ['image', 'image/gif'],
+      mp4: ['video', 'video/mp4'],
+      m4v: ['video', 'video/mp4'],
+      webm: ['video', 'video/webm'],
+      mov: ['video', 'video/quicktime']
+    };
+    if (map[ext]) return { type: map[ext][0], mime: map[ext][1] };
+  }
+  return null;
+}
+
 function clearPendingMedia() {
   productAdmin.pendingFiles.forEach((f) => { try { URL.revokeObjectURL(f.previewUrl); } catch { /* ignore */ } });
   productAdmin.pendingFiles = [];
-  const input = document.getElementById('product-media-input');
-  if (input) input.value = '';
+  ['product-media-input', 'product-photo-input', 'product-video-input'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   renderPendingMediaPreviews();
 }
 
@@ -7113,12 +7155,13 @@ function addPendingMediaFiles(fileList) {
       showToast(`Maximum ${MAX_MEDIA_PER_ITEM} photos/videos per jewellery item.`, 'alert');
       break;
     }
-    const isImg = ALLOWED_IMAGE_MIME.test(file.type || '');
-    const isVid = ALLOWED_VIDEO_MIME.test(file.type || '');
-    if (!isImg && !isVid) {
+    const info = classifyProductMediaFile(file);
+    if (!info) {
       showToast(`Unsupported file "${file.name}". Use JPG, PNG, WebP, GIF, MP4, WebM, or MOV.`, 'alert');
       continue;
     }
+    const isImg = info.type === 'image';
+    const isVid = info.type === 'video';
     if (isImg && file.size > MAX_IMAGE_BYTES) {
       showToast(`Image "${file.name}" is larger than 12 MB.`, 'alert');
       continue;
@@ -7129,8 +7172,8 @@ function addPendingMediaFiles(fileList) {
     }
     productAdmin.pendingFiles.push({
       file,
-      type: isVid ? 'video' : 'image',
-      mime: file.type,
+      type: info.type,
+      mime: info.mime,
       previewUrl: URL.createObjectURL(file)
     });
   }
@@ -7259,10 +7302,13 @@ function renderProducts() {
     return;
   }
 
+  stopAllProductVideoPreviews();
   list.innerHTML = sorted.map((p) => {
     const mediaList = resolveItemMediaList(p);
     const activeIdx = Math.min(productAdmin.activeMediaIndex.get(p.id) || 0, Math.max(0, mediaList.length - 1));
     const activeMedia = mediaList[activeIdx] || null;
+    const previewVideo = mediaList.find((m) => m.type === 'video') || null;
+    const hasVideo = Boolean(previewVideo);
     const isSaved = productAdmin.savedIds.has(p.id);
     const priceNum = Number(p.price) || 0;
     const stock = normalizeCatalogStockStatus(p.stockStatus);
@@ -7275,8 +7321,8 @@ function renderProducts() {
     </div>`;
     if (activeMedia) {
       mediaHtml = (activeMedia.type === 'video'
-        ? `<video src="${escapeHtml(activeMedia.src)}" controls playsinline preload="metadata"></video><span class="shop-badge shop-badge-video">▶ Video</span>`
-        : `<img loading="lazy" decoding="async" src="${escapeHtml(activeMedia.src)}" alt="${escapeHtml(p.name)}" class="product-open-lightbox cursor-pointer" data-product-id="${escapeHtml(p.id)}" data-source="${p._source}" data-media-idx="${activeIdx}" /><span class="shop-badge">${escapeHtml(p.purity || p.category || 'Gold')}</span>`)
+        ? `<video class="shop-card-video shop-preview-video product-open-lightbox cursor-pointer" data-product-id="${escapeHtml(p.id)}" data-source="${p._source}" data-media-idx="${activeIdx}" src="${escapeHtml(activeMedia.src)}" muted loop playsinline preload="metadata"></video><span class="shop-badge shop-badge-video">▶ Video</span>`
+        : `<img loading="lazy" decoding="async" src="${escapeHtml(activeMedia.src)}" alt="${escapeHtml(p.name)}" class="product-open-lightbox cursor-pointer" data-product-id="${escapeHtml(p.id)}" data-source="${p._source}" data-media-idx="${activeIdx}" />${previewVideo ? `<video class="shop-hover-video shop-preview-video" data-preview-src="${escapeHtml(previewVideo.src)}" muted loop playsinline preload="none" aria-hidden="true"></video>` : ''}<span class="shop-badge">${escapeHtml(p.purity || p.category || 'Gold')}</span>${previewVideo ? '<span class="shop-badge shop-badge-preview">▶ Preview</span>' : ''}`)
         + (isFeatured ? '<span class="shop-badge shop-badge-featured">★ Pick</span>' : '')
         + (mediaList.length > 1
           ? `<div class="shop-dots">${mediaList.map((m, idx) => `<button type="button" class="shop-dot product-thumb-btn ${idx === activeIdx ? 'is-active' : ''}" data-product-id="${escapeHtml(p.id)}" data-media-idx="${idx}" aria-label="Show media ${idx + 1}"></button>`).join('')}</div>`
@@ -7319,7 +7365,7 @@ function renderProducts() {
       : '';
 
     return `
-      <article class="shop-card${isFeatured ? ' is-featured' : ''}${isSoldOut ? ' is-sold-out' : ''}" data-product-card="${escapeHtml(p.id)}">
+      <article class="shop-card${isFeatured ? ' is-featured' : ''}${isSoldOut ? ' is-sold-out' : ''}" data-product-card="${escapeHtml(p.id)}"${hasVideo ? ' data-has-video="true"' : ''}>
         <div class="shop-card-media">
           ${mediaHtml}
           <button type="button" class="shop-wish product-save-btn ${isSaved ? 'is-saved' : ''}" data-product-id="${escapeHtml(p.id)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? 'Remove from' : 'Save'} ${escapeHtml(p.name)}">
@@ -7362,7 +7408,98 @@ function attachShopResetHandler() {
   });
 }
 
+let activePreviewCard = null;
+
+function stopProductVideoPreview(card) {
+  if (!card) return;
+  delete card.dataset.previewPending;
+  card.classList.remove('is-previewing');
+  const video = card.querySelector('video.shop-preview-video');
+  if (video) {
+    try { video.pause(); } catch { /* ignore */ }
+    try { video.currentTime = 0; } catch { /* ignore */ }
+  }
+  if (activePreviewCard === card) activePreviewCard = null;
+}
+
+function stopAllProductVideoPreviews() {
+  if (activePreviewCard) stopProductVideoPreview(activePreviewCard);
+  if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll('.shop-card.is-previewing').forEach((card) => stopProductVideoPreview(card));
+  }
+}
+
+function startProductVideoPreview(card) {
+  if (!card || card.dataset.hasVideo !== 'true') return;
+  if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (activePreviewCard && activePreviewCard !== card) stopProductVideoPreview(activePreviewCard);
+  const video = card.querySelector('video.shop-preview-video');
+  if (!video) return;
+  if (!video.getAttribute('src') && video.dataset.previewSrc) {
+    video.setAttribute('src', video.dataset.previewSrc);
+  }
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  activePreviewCard = card;
+  card.dataset.previewPending = '1';
+  const show = () => {
+    if (activePreviewCard === card && card.dataset.previewPending === '1') {
+      card.classList.add('is-previewing');
+    }
+  };
+  if (video.readyState >= 2) show();
+  else if (typeof video.addEventListener === 'function') video.addEventListener('playing', show, { once: true });
+  try {
+    const playResult = video.play();
+    if (playResult && typeof playResult.then === 'function') {
+      playResult.then(show).catch(() => {
+        if (activePreviewCard === card) stopProductVideoPreview(card);
+      });
+    }
+  } catch {
+    stopProductVideoPreview(card);
+  }
+}
+
+function attachShopVideoPreviewHandlers() {
+  const list = document.getElementById('product-list');
+  if (!list || list.dataset.previewBound === '1') return;
+  list.dataset.previewBound = '1';
+  list.addEventListener('pointerover', (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    const card = e.target.closest('.shop-card[data-has-video="true"]');
+    if (!card || card.contains(e.relatedTarget)) return;
+    startProductVideoPreview(card);
+  });
+  list.addEventListener('pointerout', (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    const card = e.target.closest('.shop-card[data-has-video="true"]');
+    if (!card || card.contains(e.relatedTarget)) return;
+    stopProductVideoPreview(card);
+  });
+  list.addEventListener('touchstart', (e) => {
+    const card = e.target.closest('.shop-card[data-has-video="true"]');
+    if (card) startProductVideoPreview(card);
+  }, { passive: true });
+  list.addEventListener('focusin', (e) => {
+    const card = e.target.closest('.shop-card[data-has-video="true"]');
+    if (card) startProductVideoPreview(card);
+  });
+  list.addEventListener('focusout', (e) => {
+    const card = e.target.closest('.shop-card[data-has-video="true"]');
+    if (!card || card.contains(e.relatedTarget)) return;
+    stopProductVideoPreview(card);
+  });
+  document.addEventListener('touchstart', (e) => {
+    if (activePreviewCard && !e.target.closest('.shop-card[data-has-video="true"]')) {
+      stopAllProductVideoPreviews();
+    }
+  }, { passive: true });
+}
+
 function openProductLightbox(itemId, source, startIdx = 0) {
+  stopAllProductVideoPreviews();
   const pool = source === 'local' ? productAdmin.localItems : productAdmin.publishedItems;
   const item = pool.find((x) => x.id === itemId);
   if (!item) return;
@@ -7406,7 +7543,7 @@ function renderLightboxStage() {
   const tile = (label, value) => value ? `<div><span>${label}</span><b class="pdp-serif">${escapeHtml(value)}</b></div>` : '';
   const source = productAdmin.localItems.includes(item) ? 'local' : 'published';
   if (meta) meta.innerHTML = `
-    ${productAdmin.unlocked && productAdmin.ghConnected ? `<button type="button" class="pdp-add-photos" data-product-id="${escapeHtml(item.id)}" data-source="${source}">＋ Add or remove photos</button>` : ''}
+    ${productAdmin.unlocked && productAdmin.ghConnected ? `<button type="button" class="pdp-add-photos" data-product-id="${escapeHtml(item.id)}" data-source="${source}">＋ Add or remove photos / videos</button>` : ''}
     <div class="pdp-price">
       ${priceNum > 0 ? '<em>Listed price</em>' : ''}
       <strong class="pdp-serif">${priceNum > 0 ? formatShopPrice(priceNum) : 'Price on request'}</strong>
@@ -7448,19 +7585,63 @@ function renderLightboxStage() {
   }
 }
 
+// The Android APK wraps this page in a WebView, which has no Web Share API either.
+// Returns window.SJNative when it exposes shareText(title, text); null in a normal browser.
+function nativeShareBridge() {
+  const n = typeof window !== 'undefined' ? window.SJNative : null;
+  return n && typeof n.shareText === 'function' ? n : null;
+}
+
+async function copyTextWithFallback(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch { /* fall through to execCommand */ }
+  }
+  let ta = null;
+  try {
+    ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, text.length);
+    return document.execCommand('copy') === true;
+  } catch {
+    return false;
+  } finally {
+    if (ta) ta.remove();
+  }
+}
+
 async function shareSingleProduct(id, source) {
   const item = findCatalogItem(id, source);
   if (!item) return;
   const url = `https://satyanarayanjewellery.github.io/shop/#products?sku=${encodeURIComponent(item.sku || item.id)}`;
-  try {
-    if (navigator.share) {
-      await navigator.share({ title: item.name, url });
-    } else {
-      await navigator.clipboard.writeText(url);
-      showToast('Product link copied.', 'success');
+  const title = String(item.name || 'Satyanarayan Jewellers');
+  const native = nativeShareBridge();
+  if (native) {
+    try {
+      if (native.shareText(title, `${title}\n${url}`)) return;
+    } catch { /* fall through to Web Share / clipboard */ }
+  }
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
     }
-  } catch (err) {
-    if (err?.name !== 'AbortError') showToast('Could not share this piece.', 'error');
+  }
+  if (await copyTextWithFallback(url)) {
+    showToast('Product link copied.', 'success');
+  } else {
+    showToast('Could not share this piece.', 'alert');
   }
 }
 
@@ -8055,7 +8236,7 @@ function renderEditMedia() {
   const box = document.getElementById('oedit-media-list');
   const edit = productAdmin.editMedia;
   if (!box || !edit) return;
-  const thumb = (type, src, attr) => `<div style="position:relative;width:4.5rem;height:4.5rem">${type === 'video' ? '<div style="display:flex;width:100%;height:100%;align-items:center;justify-content:center">▶</div>' : `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:0.5rem" />`}<button type="button" class="rounded-full bg-slate-900 border border-slate-700 text-xs text-white" ${attr} aria-label="Remove this photo" style="position:absolute;top:2px;right:2px;min-width:1.75rem;min-height:1.75rem">✕</button></div>`;
+  const thumb = (type, src, attr) => `<div style="position:relative;width:4.5rem;height:4.5rem;border-radius:0.5rem;overflow:hidden;background:#070506">${type === 'video' ? `<video src="${escapeHtml(src)}" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span style="position:absolute;left:3px;bottom:3px;padding:1px 4px;border-radius:4px;background:rgba(7,5,6,.82);color:#F2DC88;font-size:9px;font-weight:700">▶</span>` : `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover" />`}<button type="button" class="rounded-full bg-slate-900 border border-slate-700 text-xs text-white" ${attr} aria-label="Remove this ${type === 'video' ? 'video' : 'photo'}" style="position:absolute;top:2px;right:2px;min-width:1.75rem;min-height:1.75rem">✕</button></div>`;
   const kept = edit.existing.map((m, i) => {
     if (edit.removed.has(i)) return '';
     const shown = resolveItemMediaList({ media: [m] })[0];
@@ -8072,11 +8253,10 @@ function addEditMediaFiles(fileList) {
       showToast(`Maximum ${MAX_MEDIA_PER_ITEM} photos/videos per jewellery item.`, 'alert');
       break;
     }
-    const isImg = ALLOWED_IMAGE_MIME.test(file.type || '');
-    const isVid = ALLOWED_VIDEO_MIME.test(file.type || '');
-    if (!isImg && !isVid) { showToast(`Unsupported file "${file.name}".`, 'alert'); continue; }
-    if (file.size > (isImg ? MAX_IMAGE_BYTES : MAX_VIDEO_LOCAL_BYTES)) { showToast(`"${file.name}" is too large.`, 'alert'); continue; }
-    edit.added.push({ file, type: isVid ? 'video' : 'image', mime: file.type, previewUrl: URL.createObjectURL(file) });
+    const info = classifyProductMediaFile(file);
+    if (!info) { showToast(`Unsupported file "${file.name}". Use JPG, PNG, WebP, GIF, MP4, WebM, or MOV.`, 'alert'); continue; }
+    if (file.size > (info.type === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_LOCAL_BYTES)) { showToast(`"${file.name}" is too large.`, 'alert'); continue; }
+    edit.added.push({ file, type: info.type, mime: info.mime, previewUrl: URL.createObjectURL(file) });
   }
   renderEditMedia();
 }
@@ -8298,6 +8478,11 @@ async function initProductsCatalog() {
 function bindAdminSuiteEvents() {
   const dropzone = document.getElementById('product-dropzone');
   const mediaInput = document.getElementById('product-media-input');
+  const photoInput = document.getElementById('product-photo-input');
+  const videoInput = document.getElementById('product-video-input');
+  document.getElementById('btn-product-pick-files')?.addEventListener('click', (e) => { e.stopPropagation(); mediaInput?.click(); });
+  document.getElementById('btn-product-take-photo')?.addEventListener('click', (e) => { e.stopPropagation(); photoInput?.click(); });
+  document.getElementById('btn-product-add-video')?.addEventListener('click', (e) => { e.stopPropagation(); videoInput?.click(); });
   dropzone?.addEventListener('click', () => mediaInput && mediaInput.click());
   dropzone?.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('is-dragover'); });
   dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
@@ -8307,6 +8492,14 @@ function bindAdminSuiteEvents() {
     addPendingMediaFiles(e.dataTransfer?.files);
   });
   mediaInput?.addEventListener('change', (e) => {
+    addPendingMediaFiles(e.target.files);
+    e.target.value = '';
+  });
+  photoInput?.addEventListener('change', (e) => {
+    addPendingMediaFiles(e.target.files);
+    e.target.value = '';
+  });
+  videoInput?.addEventListener('change', (e) => {
     addPendingMediaFiles(e.target.files);
     e.target.value = '';
   });
@@ -8707,7 +8900,10 @@ function bindAdminSuiteEvents() {
     }
   });
 
+  document.getElementById('btn-oedit-pick-media')?.addEventListener('click', () => document.getElementById('oedit-media-input')?.click());
+  document.getElementById('btn-oedit-add-video')?.addEventListener('click', () => document.getElementById('oedit-video-input')?.click());
   document.getElementById('oedit-media-input')?.addEventListener('change', (e) => { addEditMediaFiles(e.target.files); e.target.value = ''; });
+  document.getElementById('oedit-video-input')?.addEventListener('change', (e) => { addEditMediaFiles(e.target.files); e.target.value = ''; });
   document.getElementById('oedit-media-list')?.addEventListener('click', removeEditMedia);
   document.getElementById('lightbox-meta')?.addEventListener('click', (e) => {
     const btn = e.target.closest('.pdp-add-photos');
@@ -8994,6 +9190,7 @@ function bindEvents() {
     if (e.key === 'Tab') trapDialogFocus(e);
   });
   bindShopEvents();
+  attachShopVideoPreviewHandlers();
   loadShopState();
   attachShopResetHandler();
   renderProducts();
@@ -9192,6 +9389,7 @@ function bindEvents() {
   // Pause WebSocket & background polling when tab/app is hidden; reconnect immediately on return
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      stopAllProductVideoPreviews();
       clearTimeout(newsRefreshTimer);
       newsRefreshTimer = null;
       if (state.live.timerId) {
@@ -9348,27 +9546,25 @@ function announceRates() {
 async function copyRatesText() {
   const text = buildRatesShareText();
   if (!text) { showToast('Rates are still loading — try again in a moment.', 'alert'); return; }
-  try {
-    await navigator.clipboard.writeText(text);
+  if (await copyTextWithFallback(text)) {
     showToast('Rates copied to clipboard.', 'success');
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); showToast('Rates copied to clipboard.', 'success'); }
-    catch { showToast('Copy failed — long-press the rates to copy manually.', 'alert'); }
-    ta.remove();
+  } else {
+    showToast('Copy failed — long-press the rates to copy manually.', 'alert');
   }
 }
 
 async function shareRates() {
   const text = buildRatesShareText();
   if (!text) { showToast('Rates are still loading — try again in a moment.', 'alert'); return; }
+  const title = 'Satyanarayan Jewellers — Daily rates';
+  const native = nativeShareBridge();
+  if (native) {
+    try {
+      if (native.shareText(title, text)) return;
+    } catch { /* fall through to Web Share / clipboard */ }
+  }
   if (navigator.share) {
-    try { await navigator.share({ title: 'Satyanarayan Jewellers — Daily rates', text }); return; }
+    try { await navigator.share({ title, text }); return; }
     catch (err) { if (err && err.name === 'AbortError') return; }
   }
   await copyRatesText();

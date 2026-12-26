@@ -1564,6 +1564,29 @@ public class MainActivity extends Activity {
             postPriceAlert(title == null ? "" : title, body == null ? "" : body, safeTag);
             return true;
         }
+
+        @JavascriptInterface
+        public boolean shareText(String title, String text) {
+            if (text == null || text.trim().isEmpty()) {
+                return false;
+            }
+            final String safeTitle = title == null ? "" : title;
+            final String safeText = text;
+            runOnUiThread(() -> {
+                if (!isLocalPage()) {
+                    return;
+                }
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, safeText);
+                if (!safeTitle.isEmpty()) {
+                    send.putExtra(Intent.EXTRA_SUBJECT, safeTitle);
+                }
+                openExternal(Intent.createChooser(
+                        send, safeTitle.isEmpty() ? getString(R.string.app_name) : safeTitle));
+            });
+            return true;
+        }
     }
 
     // --------------------------------------------------------------- clients

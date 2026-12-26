@@ -1,0 +1,1 @@
+Sharing a jewellery piece (and daily rates) now opens the native Android share sheet, falls back cleanly when copying, and shows toasts above the product page. Product forms also offer dedicated photo/video buttons (including camera video recording) and accept videos without MIME types, and product cards with videos now play a muted looping preview on hover or finger touch.

@@ -295,6 +295,15 @@ test('android wrapper shows price-alert notifications through a native bridge', 
   assert.match(app, /sj-native-notify-permission/);
 });
 
+test('android wrapper exposes a thread-safe native share bridge on SJNative', () => {
+  assert.match(activity, /@JavascriptInterface\s+public boolean shareText\(String title, String text\)/);
+  assert.match(activity, /Intent\.ACTION_SEND/);
+  assert.match(activity, /Intent\.createChooser\(/);
+  assert.match(activity, /runOnUiThread\(\(\) -> \{\s+if \(!isLocalPage\(\)\) \{\s+return;\s+\}/);
+  const app = read('app.js');
+  assert.match(app, /function nativeShareBridge\(\)/);
+});
+
 test('wrapper is dependency-free: no proprietary or AndroidX libraries', () => {
   assert.doesNotMatch(gradle, /implementation\s|api\s+['"]|compileOnly\s/);
   // Dependency coordinates and imports only — comments legitimately name the

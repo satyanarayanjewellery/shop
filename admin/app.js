@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.1.37 Beta';
+  const ADMIN_APP_VERSION = 'v1.1.38 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -3124,11 +3124,39 @@
     }).join('');
   }
 
+  function classifyMediaFile(file) {
+    const rawMime = String((file && file.type) || '').toLowerCase().trim();
+    if (ALLOWED_IMAGE_MIME.test(rawMime)) {
+      return { type: 'image', mime: rawMime === 'image/jpg' ? 'image/jpeg' : rawMime };
+    }
+    if (ALLOWED_VIDEO_MIME.test(rawMime)) {
+      return { type: 'video', mime: rawMime };
+    }
+    // Some Android/Windows pickers leave file.type blank or send octet-stream for videos/photos.
+    if (!rawMime || rawMime === 'application/octet-stream') {
+      const ext = (String((file && file.name) || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || '';
+      const map = {
+        jpg: ['image', 'image/jpeg'],
+        jpeg: ['image', 'image/jpeg'],
+        png: ['image', 'image/png'],
+        webp: ['image', 'image/webp'],
+        gif: ['image', 'image/gif'],
+        mp4: ['video', 'video/mp4'],
+        m4v: ['video', 'video/mp4'],
+        webm: ['video', 'video/webm'],
+        mov: ['video', 'video/quicktime']
+      };
+      if (map[ext]) return { type: map[ext][0], mime: map[ext][1] };
+    }
+    return null;
+  }
+
   function clearPendingFiles() {
     state.admin.pendingFiles.forEach((f) => { try { URL.revokeObjectURL(f.previewUrl); } catch { /* ignore */ } });
     state.admin.pendingFiles = [];
     if ($('upload-media-input')) $('upload-media-input').value = '';
     if ($('upload-camera-input')) $('upload-camera-input').value = '';
+    if ($('upload-video-input')) $('upload-video-input').value = '';
     renderPendingFiles();
   }
 
@@ -3139,12 +3167,13 @@
         showToast(`Maximum ${MAX_MEDIA_PER_ITEM} files per item.`, 'alert');
         break;
       }
-      const isImg = ALLOWED_IMAGE_MIME.test(file.type || '');
-      const isVid = ALLOWED_VIDEO_MIME.test(file.type || '');
-      if (!isImg && !isVid) {
+      const info = classifyMediaFile(file);
+      if (!info) {
         showToast(`Unsupported file "${file.name}". Use JPG, PNG, WebP, GIF, MP4, WebM, or MOV.`, 'alert');
         continue;
       }
+      const isImg = info.type === 'image';
+      const isVid = info.type === 'video';
       if (isImg && file.size > MAX_IMAGE_BYTES) {
         showToast(`Image "${file.name}" exceeds 12 MB.`, 'alert');
         continue;
@@ -3155,8 +3184,8 @@
       }
       state.admin.pendingFiles.push({
         file,
-        type: isVid ? 'video' : 'image',
-        mime: file.type,
+        type: info.type,
+        mime: info.mime,
         previewUrl: URL.createObjectURL(file)
       });
     }
@@ -3620,7 +3649,7 @@
     const box = $('edit-media-list');
     const edit = state.admin.editMedia;
     if (!box || !edit) return;
-    const thumb = (type, src, attr) => `<div style="position:relative;width:4.5rem;height:4.5rem">${type === 'video' ? '<div style="display:flex;width:100%;height:100%;align-items:center;justify-content:center">▶</div>' : `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:0.5rem" />`}<button type="button" class="btn btn-ghost btn-xs" ${attr} aria-label="Remove this photo" style="position:absolute;top:2px;right:2px;min-width:1.75rem;min-height:1.75rem">✕</button></div>`;
+    const thumb = (type, src, attr) => `<div style="position:relative;width:4.5rem;height:4.5rem;border-radius:0.5rem;overflow:hidden;background:var(--surface-inset)">${type === 'video' ? `<video src="${escapeHtml(src)}" muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><span style="position:absolute;left:3px;bottom:3px;padding:1px 4px;border-radius:4px;background:var(--surface-inset);color:var(--gold-label);border:1px solid var(--border-gold);font-size:9px;font-weight:700">▶</span>` : `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;object-fit:cover" />`}<button type="button" class="btn btn-ghost btn-xs" ${attr} aria-label="Remove this ${type === 'video' ? 'video' : 'photo'}" style="position:absolute;top:2px;right:2px;min-width:1.75rem;min-height:1.75rem">✕</button></div>`;
     const kept = edit.existing.map((m, i) => {
       if (edit.removed.has(i)) return '';
       const shown = resolveDisplayMedia({ media: [m] })[0];
@@ -3637,11 +3666,10 @@
         showToast(`Maximum ${MAX_MEDIA_PER_ITEM} photos/videos per jewellery item.`, 'alert');
         break;
       }
-      const isImg = ALLOWED_IMAGE_MIME.test(file.type || '');
-      const isVid = ALLOWED_VIDEO_MIME.test(file.type || '');
-      if (!isImg && !isVid) { showToast(`Unsupported file "${file.name}".`, 'alert'); continue; }
-      if (file.size > (isImg ? MAX_IMAGE_BYTES : MAX_VIDEO_LOCAL_BYTES)) { showToast(`"${file.name}" is too large.`, 'alert'); continue; }
-      edit.added.push({ file, type: isVid ? 'video' : 'image', mime: file.type, previewUrl: URL.createObjectURL(file) });
+      const info = classifyMediaFile(file);
+      if (!info) { showToast(`Unsupported file "${file.name}". Use JPG, PNG, WebP, GIF, MP4, WebM, or MOV.`, 'alert'); continue; }
+      if (file.size > (info.type === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_LOCAL_BYTES)) { showToast(`"${file.name}" is too large.`, 'alert'); continue; }
+      edit.added.push({ file, type: info.type, mime: info.mime, previewUrl: URL.createObjectURL(file) });
     }
     renderEditMedia();
   }
@@ -4979,8 +5007,10 @@
     const dz = $('upload-dropzone');
     const fileInput = $('upload-media-input');
     const camInput = $('upload-camera-input');
+    const vidInput = $('upload-video-input');
     $('btn-pick-files')?.addEventListener('click', (e) => { e.stopPropagation(); fileInput?.click(); });
     $('btn-take-photo')?.addEventListener('click', (e) => { e.stopPropagation(); camInput?.click(); });
+    $('btn-record-video')?.addEventListener('click', (e) => { e.stopPropagation(); vidInput?.click(); });
     dz?.addEventListener('click', () => fileInput?.click());
     dz?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput?.click(); } });
     dz?.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('is-dragover'); });
@@ -4992,6 +5022,7 @@
     });
     fileInput?.addEventListener('change', (e) => { addPendingFiles(e.target.files); e.target.value = ''; });
     camInput?.addEventListener('change', (e) => { addPendingFiles(e.target.files); e.target.value = ''; });
+    vidInput?.addEventListener('change', (e) => { addPendingFiles(e.target.files); e.target.value = ''; });
 
     $('upload-previews')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-remove-pending]');
@@ -5264,7 +5295,10 @@
     const closeEdit = () => closeDialog('edit-modal');
     $('btn-close-edit')?.addEventListener('click', closeEdit);
     $('btn-cancel-edit')?.addEventListener('click', closeEdit);
+    $('btn-edit-pick-media')?.addEventListener('click', () => $('edit-media-input')?.click());
+    $('btn-edit-record-video')?.addEventListener('click', () => $('edit-video-input')?.click());
     $('edit-media-input')?.addEventListener('change', (e) => { addEditMediaFiles(e.target.files); e.target.value = ''; });
+    $('edit-video-input')?.addEventListener('change', (e) => { addEditMediaFiles(e.target.files); e.target.value = ''; });
     $('edit-media-list')?.addEventListener('click', removeEditMedia);
     $('edit-modal')?.addEventListener('click', (e) => { if (e.target.id === 'edit-modal') closeEdit(); });
     $('btn-edit-autoprice')?.addEventListener('click', () => {

@@ -48,7 +48,7 @@
             </div>
             <div>
               <p class="auth-eyebrow">Private Owner App</p>
-              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.1.37 Beta</span>
+              <span id="auth-version-pill" data-admin-version class="pill pill-gold mono" style="margin-top:0.35rem;">v1.1.38 Beta</span>
             </div>
           </div>
           <h1 id="auth-title" class="auth-title" style="margin-top:1.15rem;">Satyanarayan Jewellers</h1>
@@ -113,7 +113,7 @@
           <div style="min-width:0;">
             <div class="brand-name-row">
               <span class="brand-name">SJ Admin Desk</span>
-              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.1.37 Beta</span>
+              <span id="admin-version-pill" data-admin-version class="pill pill-gold mono">v1.1.38 Beta</span>
               <span id="admin-user-pill" class="pill pill-green"><span class="dot dot-green"></span><span id="admin-user-label">@admin</span></span>
               <span id="live-status-pill" class="pill"><span class="dot"></span>Connecting…</span>
             </div>
@@ -562,11 +562,13 @@
               <div id="upload-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Choose jewellery photos or videos">
                 <input id="upload-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" aria-label="Choose jewellery photos or videos to upload" />
                 <input id="upload-camera-input" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo of the jewellery item" />
+                <input id="upload-video-input" type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" class="hidden" aria-label="Record or add a video of the jewellery item" />
                 <p style="font-size:0.86rem;font-weight:700;color:var(--gold-cream);">Tap or drop jewellery photos &amp; videos</p>
                 <p style="font-size:0.7rem;color:var(--text-muted);margin-top:0.2rem;">JPG, PNG, WebP, GIF (≤ 12 MB) · MP4, WebM, MOV (≤ 20 MB live publish, ≤ 50 MB local) · Max 6 files</p>
                 <div style="display:flex;justify-content:center;gap:0.5rem;margin-top:0.65rem;flex-wrap:wrap;">
                   <button id="btn-pick-files" type="button" class="btn btn-gold-outline btn-xs">Choose Gallery Files</button>
                   <button id="btn-take-photo" type="button" class="btn btn-ghost btn-xs">Take Counter Photo</button>
+                  <button id="btn-record-video" type="button" class="btn btn-ghost btn-xs">Record / Add Video</button>
                 </div>
               </div>
               <div id="upload-previews" class="media-previews hidden"></div>
@@ -1306,7 +1308,7 @@
               <h3 class="section-title" style="margin-bottom:0.2rem;">Admin Session &amp; GitHub Access</h3>
               <p id="sec-session-meta" class="section-sub" style="margin-bottom:0.85rem;">Connected to satyanarayanjewellery/shop (branch: main)</p>
               <div class="info-box" style="margin-bottom:0.85rem;">
-                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.1.37 Beta</span></p>
+                <p><strong>App Version:</strong> <span id="diag-version" data-admin-version class="mono" style="color:var(--gold-soft);">v1.1.38 Beta</span></p>
                 <p style="margin-top:0.25rem;"><strong>Service Worker:</strong> <span id="diag-sw">Checking…</span></p>
                 <p style="margin-top:0.25rem;"><strong>Display Mode:</strong> <span id="diag-display">Browser Tab</span></p>
                 <p style="margin-top:0.25rem;"><strong>Network:</strong> <span id="diag-net">Online</span></p>
@@ -1380,7 +1382,7 @@
 
       <footer id="admin-app-footer" class="admin-footer no-print">
         <span>Satyanarayan Jewellers · SJ Admin Desk</span>
-        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.1.37 Beta</span>
+        <span id="admin-footer-version" data-admin-version class="pill pill-gold mono">v1.1.38 Beta</span>
       </footer>
     </main>
 
@@ -1421,7 +1423,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="edit-modal-title" class="section-title">Edit Jewellery Item</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.1.37 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.1.38 Beta</span>
           </div>
           <p id="edit-modal-sub" class="section-sub">Update details and sync.</p>
         </div>
@@ -1485,7 +1487,13 @@
           <div class="field span-2">
             <span class="field-label">Photos &amp; videos (up to 6)</span>
             <div id="edit-media-list" style="display:flex;flex-wrap:wrap;gap:0.5rem;"></div>
-            <input id="edit-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" aria-label="Add photos or videos to this item" />
+            <input id="edit-media-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" aria-label="Add photos or videos to this item" />
+            <input id="edit-video-input" type="file" accept="video/mp4,video/webm,video/quicktime" capture="environment" class="hidden" aria-label="Record or add a video to this item" />
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.2rem;">
+              <button id="btn-edit-pick-media" type="button" class="btn btn-gold-outline btn-xs">＋ Add Photos / Videos</button>
+              <button id="btn-edit-record-video" type="button" class="btn btn-ghost btn-xs">＋ Record / Add Video</button>
+            </div>
+            <span style="font-size:0.7rem;color:var(--text-muted);">JPG, PNG, WebP, GIF (≤ 12 MB) · MP4, WebM, MOV video (≤ 20 MB live publish, ≤ 50 MB local).</span>
           </div>
           <label class="checkbox-row span-2" style="padding:0.2rem 0;">
             <input id="edit-featured" type="checkbox" />
@@ -1544,7 +1552,7 @@
         <div>
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
             <h3 id="tag-modal-title" class="section-title">Showroom QR Price Tag</h3>
-            <span data-admin-version class="pill pill-gold mono">v1.1.37 Beta</span>
+            <span data-admin-version class="pill pill-gold mono">v1.1.38 Beta</span>
           </div>
           <p class="section-sub">Scan opens item enquiry on Customer Storefront.</p>
         </div>
