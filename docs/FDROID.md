@@ -145,10 +145,22 @@ shows a full-screen "Update required" screen. The gate is remembered locally so
 an outdated app stays blocked even if it is reopened offline; it clears
 automatically once the updated version launches.
 
-**One tap, or none (v1.1.31+).** The gate no longer waits for an in-app
-**Update** press: it starts the verified download and Android's installer by
-itself the moment it appears. There are only two possible endings, and neither
-needs a second press in the app:
+**One tap, or none (v1.1.31+, restored in v1.1.36).** The gate no longer waits
+for an in-app **Update** press: it starts the verified download and Android's
+installer by itself the moment it appears. There are only two possible
+endings, and neither needs a second press in the app:
+
+> **v1.1.33–v1.1.34 regression:** those two releases removed the silent
+> attempt and forced `USER_ACTION_REQUIRED` on every device. On an Infinix
+> (XOS) phone the download then finished with **no Install screen at all** —
+> the confirm hand-off never surfaced, in both apps. v1.1.36 restores
+> silent-first, retries once with user action when Android/OEM refuses
+> silence, launches the confirm screen via the typed `EXTRA_INTENT` extra
+> (API 33+) with a classic-installer fallback when it is missing or will not
+> open, and serves that fallback APK as a granted `content://` Uri through
+> the apps' private `UpdateApkProvider` (a `file://` install intent throws
+> `FileUriExposedException` on Android 7+ and was previously swallowed as
+> "nothing happens").
 
 | What Android does | Presses on the phone |
 | --- | --- |
@@ -179,7 +191,8 @@ conditions hold:
   wrapper keeps the confirmation path handled.
 
 When Android refuses — Android 11 or older, an OEM firmware such as
-Xiaomi/HyperOS (MIUI) or ColorOS aborting the session, update ownership
+Xiaomi/HyperOS (MIUI), Infinix/XOS or ColorOS aborting the session or
+swallowing the confirm screen, update ownership
 enforcement held by a store, or the target-SDK floor rising past the shipped
 build — the session retries once asking for user action and Android's own
 **Install** screen appears. That screen is a system security confirmation no
@@ -193,6 +206,17 @@ own broken updater on HyperOS: download the newest APK once from
 <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> in the browser, tap
 the downloaded file and Install (the two outdated `701 kB` copies in Downloads
 can be deleted); every later update then works in-app.
+
+The same one-time manual step applies to **v1.1.33–v1.1.35 on Infinix/XOS**
+(the two-step regression above): that copy's own updater is the broken thing,
+so it cannot be trusted to install the fix by itself. Download
+`sj-price-desk-1.1.36.apk` (and/or `sj-price-desk-admin-1.1.36.apk`) once from
+<https://satyanarayanjewellery.github.io/shop/fdroid/repo/> in the browser and
+tap Install — same signer, so it is an in-place update and saved
+rates/alerts (customer) or inventory/bills/audit log/settings (admin) stay
+intact. If Play Protect warns, verify the SHA-256 against the repo index and
+choose *Install anyway* (see `PLAY_PROTECT_APPEAL.md`). Every later update
+then works in-app again.
 
 **Signing-key bootstrap (one time):** if the secrets are not set, a manual
 run generates a fresh keystore for that run and uploads it as the

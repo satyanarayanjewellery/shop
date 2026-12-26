@@ -681,19 +681,37 @@ public class MainActivity extends Activity {
             public void onReceive(Context context, Intent intent) {
                 int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                    Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    Intent confirm;
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+                    } else {
+                        confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    }
+                    boolean launched = false;
                     if (confirm != null) {
                         markInstallerPrompted();
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         try {
                             startActivity(confirm);
-                        } catch (RuntimeException e) {
-                            installSessionInProgress = false;
+                            launched = true;
+                        } catch (RuntimeException ignored) {
+                            launched = false;
+                        }
+                    }
+                    if (!launched) {
+                        // No (or unlaunchable) system confirm screen — some
+                        // firmwares (Infinix/XOS reported) hand back an empty
+                        // EXTRA_INTENT or refuse to surface it, leaving the
+                        // phone at "download finished, nothing happens". Fall
+                        // back to the classic installer with the verified APK
+                        // already in hand instead of failing and deleting it.
+                        installSessionInProgress = false;
+                        if (pendingInstallUri != null
+                                && openSystemInstaller(pendingInstallUri)) {
+                            finishClassicInstallerLaunch();
+                        } else {
                             failUpdate("Could not open Android's installer. Tap Update to try again.");
                         }
-                    } else {
-                        installSessionInProgress = false;
-                        failUpdate("Could not open Android's installer. Tap Update to try again.");
                     }
                 } else if (status == PackageInstaller.STATUS_SUCCESS) {
                     installSessionInProgress = false;
@@ -714,10 +732,7 @@ public class MainActivity extends Activity {
                             && openSystemInstaller(pendingInstallUri)) {
                         // Classic installer intent launched; the user confirms there.
                         // Keep the pending download so a cancelled install can retry.
-                        installRequestedSilent = false;
-                        installRetriedWithUserAction = false;
-                        pendingInstallUri = null;
-                        resetUpdateGate();
+                        finishClassicInstallerLaunch();
                     } else {
                         failUpdate(installFailureMessage(statusMessage));
                     }
@@ -755,9 +770,17 @@ public class MainActivity extends Activity {
             return;
         }
         installSessionInProgress = true;
-        // Two steps on every device: the app downloads, then Android always shows its own
-        // Install confirmation, so customer and admin behave the same.
-        installRequestedSilent = false;
+        // Silent first (restored in v1.1.36): v1.1.33/1.1.34 forced
+        // USER_ACTION_REQUIRED on every device, and on some firmwares the
+        // download then finished with no Install screen at all — the
+        // required-action confirm hand-off never surfaced (reported on
+        // Infinix/XOS, both apps). Ask for a silent self-update session
+        // wherever Android 12+ can honour it; the status receiver and the
+        // catch below retry once with user action when the system or OEM
+        // refuses silence, and the classic installer is the last resort.
+        // Silent is tried first, never depended on alone.
+        installRequestedSilent = allowSilentInstall
+                && Build.VERSION.SDK_INT >= 31 && canInstallUpdates();
         pendingInstallUri = uri;
         showUpdateBusy();
         updateExecutor.execute(() -> {
@@ -766,9 +789,12 @@ public class MainActivity extends Activity {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());
-                // Always ask for user action (Android shows its Install screen).
                 if (Build.VERSION.SDK_INT >= 29) {
-                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+                    // Silent where eligible above; on the retry (and before
+                    // Android 12) Android shows its own Install screen instead.
+                    params.setRequireUserAction(installRequestedSilent
+                            ? PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                            : PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
                 }
                 int sessionId = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(sessionId)) {
@@ -801,10 +827,7 @@ public class MainActivity extends Activity {
                     } else if (openSystemInstaller(uri)) {
                         // Classic installer intent launched; keep the pending
                         // download so a cancelled install can retry from Update.
-                        installRequestedSilent = false;
-                        installRetriedWithUserAction = false;
-                        pendingInstallUri = null;
-                        resetUpdateGate();
+                        finishClassicInstallerLaunch();
                     } else {
                         failUpdate("Could not start the update. Tap Update to try again.");
                     }
@@ -814,17 +837,32 @@ public class MainActivity extends Activity {
     }
 
 
+    /** Reset updater state after the classic installer screen has been launched. */
+    private void finishClassicInstallerLaunch() {
+        installRequestedSilent = false;
+        installRetriedWithUserAction = false;
+        pendingInstallUri = null;
+        resetUpdateGate();
+    }
+
     /**
      * Last-resort classic installer intent (the pre-session flow). Used only
      * when PackageInstaller sessions are refused even with user action, e.g.
      * by OEM firmware that blocks session installs from sideloaded apps; the
      * user confirms in Android's installer screen.
+     *
+     * <p>The APK is handed over as a content:// Uri (see UpdateApkProvider),
+     * never file://: since Android 7 a file:// intent to another app throws
+     * FileUriExposedException, which was swallowed here and read on the phone
+     * as "download finished, nothing happens" whenever DownloadManager had
+     * handed this updater a file path instead of a content Uri.
      */
     private boolean openSystemInstaller(Uri uri) {
         if (uri == null || isFinishing() || isDestroyed()) return false;
         try {
             Intent install = new Intent(Intent.ACTION_VIEW);
-            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.setDataAndType(installerUriFor(uri),
+                    "application/vnd.android.package-archive");
             install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(install);
@@ -833,6 +871,16 @@ public class MainActivity extends Activity {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    /** content:// Uri the system installer may read; file:// downloads go through our provider. */
+    private Uri installerUriFor(Uri uri) {
+        if (!"file".equals(uri.getScheme())) return uri;
+        String name = uri.getLastPathSegment();
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (name == null || dir == null || !new File(dir, name).isFile()) return uri;
+        return Uri.withAppendedPath(
+                Uri.parse("content://" + getPackageName() + ".updateapk"), name);
     }
 
     /** Human-readable install failure, naming the Android reason when it gives one. */

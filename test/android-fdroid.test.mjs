@@ -22,6 +22,12 @@ const adminManifest = read('android/admin/src/main/AndroidManifest.xml');
 const adminActivity = read(
   'android/admin/src/main/java/io/github/satyanarayanjewellery/pricedesk/admin/MainActivity.java'
 );
+const customerProvider = read(
+  'android/app/src/main/java/io/github/satyanarayanjewellery/pricedesk/UpdateApkProvider.java'
+);
+const adminProvider = read(
+  'android/admin/src/main/java/io/github/satyanarayanjewellery/pricedesk/admin/UpdateApkProvider.java'
+);
 const adminFdroidYml = read(`android/fdroid/${adminId}.yml`);
 const fdroidYml = read(`android/fdroid/${APP_ID}.yml`);
 const androidVersionCode = (v) => {
@@ -78,7 +84,9 @@ test('Admin Desk downloads and verifies updates before handing them to Android w
   assert.match(adminActivity, /if \(matches\) \{\s*installApk\(uri\);/);
   assert.match(adminActivity, /getPackageInstaller\(\)/);
   assert.match(adminActivity, /params\.setAppPackageName\(getPackageName\(\)\)/);
-  assert.match(adminActivity, /params\.setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED\)/);
+  assert.match(adminActivity, /params\.setRequireUserAction\(installRequestedSilent/);
+  assert.match(adminActivity, /PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED/);
+  assert.match(adminActivity, /PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED/);
   assert.match(adminActivity, /session\.commit\(statusPending\.getIntentSender\(\)\)/);
   assert.match(adminActivity, /PackageInstaller\.STATUS_PENDING_USER_ACTION/);
   assert.match(adminActivity, /startActivity\(confirm\)/);
@@ -151,7 +159,9 @@ test('customer app privately downloads, verifies and cleans only its own updates
   assert.match(activity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
   assert.match(activity, /if \(matches\) \{\s*installApk\(uri\);/);
   assert.match(activity, /getPackageInstaller\(\)/);
-  assert.match(activity, /params\.setRequireUserAction\(PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED\)/);
+  assert.match(activity, /params\.setRequireUserAction\(installRequestedSilent/);
+  assert.match(activity, /PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED/);
+  assert.match(activity, /PackageInstaller\.SessionParams\.USER_ACTION_REQUIRED/);
   assert.match(activity, /session\.commit\(statusPending\.getIntentSender\(\)\)/);
   assert.match(activity, /PackageInstaller\.STATUS_PENDING_USER_ACTION/);
   assert.match(activity, /startActivity\(confirm\)/);
@@ -190,8 +200,13 @@ test('Android updates never depend on a silent session: OEM refusal retries with
   for (const [label, source] of [['admin', adminActivity], ['customer', activity]]) {
     assert.match(source, /installDownloadedApk\(uri, true\)/, label);
     assert.doesNotMatch(source, /isXiaomiFamilyDevice/, label);
+    assert.match(source, /USER_ACTION_NOT_REQUIRED/, label);
     assert.match(source, /USER_ACTION_REQUIRED/, label);
-    assert.match(source, /installRequestedSilent = false;/, label);
+    assert.match(source, /installRequestedSilent = allowSilentInstall\s*&& Build\.VERSION\.SDK_INT >= 31 && canInstallUpdates\(\)/, label);
+    assert.match(source, /getParcelableExtra\(Intent\.EXTRA_INTENT, Intent\.class\)/, label);
+    assert.match(source, /finishClassicInstallerLaunch\(\)/, label);
+    assert.match(source, /installerUriFor\(uri\)/, label);
+    assert.match(source, /getPackageName\(\) \+ "\.updateapk"/, label);
     assert.match(source, /installRetriedWithUserAction = true;/, label);
     assert.match(source, /installDownloadedApk\(pendingInstallUri, false\)/, label);
     assert.match(source, /PackageInstaller\.EXTRA_STATUS_MESSAGE/, label);
@@ -207,6 +222,29 @@ test('Android updates never depend on a silent session: OEM refusal retries with
       .split('private void handleDownloadComplete')[0];
     assert.match(downloadRegistration, /ACTION_DOWNLOAD_COMPLETE/, label);
     assert.doesNotMatch(downloadRegistration, /RECEIVER_EXPORTED/, label);
+  }
+});
+
+test('classic installer fallback serves the verified APK as content:// through a private provider', () => {
+  // A file:// install intent throws FileUriExposedException on Android 7+ and
+  // was swallowed as "download finished, nothing happens" on firmwares whose
+  // DownloadManager returns a file path instead of a content Uri
+  // (Infinix/XOS reported, both apps). The fallback must hand the installer a
+  // granted content:// Uri from a provider that serves only this app's own
+  // private update downloads, read-only.
+  for (const [label, source, provider, providerManifest, authority] of [
+    ['customer', activity, customerProvider, manifest, `${APP_ID}.updateapk`],
+    ['admin', adminActivity, adminProvider, adminManifest, `${adminId}.updateapk`]
+  ]) {
+    assert.match(provider, /extends ContentProvider/, label);
+    assert.match(provider, /getExternalFilesDir\(Environment\.DIRECTORY_DOWNLOADS\)/, label);
+    assert.match(provider, /ParcelFileDescriptor\.MODE_READ_ONLY/, label);
+    assert.doesNotMatch(provider, /MODE_READ_WRITE|MODE_CREATE|getExternalStoragePublicDirectory/, label);
+    const declaration = providerManifest.split('<provider')[1].split('/>')[0];
+    assert.match(declaration, new RegExp(`android:authorities="${authority.replaceAll('.', '\\.')}"`), label);
+    assert.match(declaration, /android:exported="false"/, label);
+    assert.match(declaration, /android:grantUriPermissions="true"/, label);
+    assert.match(source, /"\.updateapk"/, label);
   }
 });
 
@@ -227,7 +265,7 @@ test('update gate starts the install itself: at most one tap, none where Android
     //    the permission and targetSdk the API reference requires.
     assert.match(
       source,
-      /installRequestedSilent = false;/,
+      /installRequestedSilent = allowSilentInstall\s*&& Build\.VERSION\.SDK_INT >= 31 && canInstallUpdates\(\)/,
       label
     );
     // 3. A cancelled or failed install is not re-opened in a loop: the installer
