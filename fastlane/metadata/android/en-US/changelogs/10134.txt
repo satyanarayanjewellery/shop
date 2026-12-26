@@ -1,0 +1,1 @@
+The repository now ships the dependency-free iPhone apps alongside the Android ones (SJ Price Desk customer and SJ Admin Desk owner, built from source under ios/). The Android apps themselves are unchanged in behaviour; this is the same release re-versioned after the iPhone addition merged.
