@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import {
+  buildAppealPack,
+  formatVirusTotalResult,
+  uploadAndScanVirusTotal
+} from '../.github/scripts/play-protect-appeal.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const pkg = JSON.parse(read('package.json'));
@@ -300,4 +305,133 @@ test('android CI workflow is SHA-pinned and builds the F-Droid way', () => {
   assert.match(workflow, /assembleRelease/);
   assert.match(workflow, /contents: read/);
   assert.ok(existsSync(new URL('../docs/FDROID.md', import.meta.url)));
+});
+
+test('GitHub Release carries the signed APKs that F-Droid serves, never a debug build', () => {
+  const workflow = read('.github/workflows/android.yml');
+  // The versioned release copies come from the signed release outputs, are
+  // uploaded under the plain (non-debug) names, and only when the stable
+  // signing secret is configured - a throwaway-key bootstrap build must
+  // never be published under a release name.
+  assert.match(workflow, /cp android\/sj-price-desk-release\.apk "sj-price-desk-\$\{VERSION\}\.apk"/);
+  assert.match(workflow, /cp android\/sj-price-desk-admin-release\.apk "sj-price-desk-admin-\$\{VERSION\}\.apk"/);
+  assert.match(workflow, /HAVE_SIGNING_SECRET: \$\{\{ secrets\.ANDROID_RELEASE_KEYSTORE_BASE64 != '' \}\}/);
+  assert.match(workflow, /if \[ "\$HAVE_SIGNING_SECRET" = "true" \]; then/);
+  assert.match(
+    workflow,
+    /gh release upload "v\$\{VERSION\}" "sj-price-desk-\$\{VERSION\}\.apk" "sj-price-desk-admin-\$\{VERSION\}\.apk" --clobber/
+  );
+  // Debug test builds stay attached under their "-debug" names...
+  assert.match(
+    workflow,
+    /gh release upload "v\$\{VERSION\}" "sj-price-desk-\$\{VERSION\}-debug\.apk" "sj-price-desk-admin-\$\{VERSION\}-debug\.apk" --clobber/
+  );
+  // ...and are never copied into the F-Droid repo working directory: the
+  // repo indexes only the signed release APKs, under the same plain names.
+  assert.doesNotMatch(workflow, /\$WORK\/repo\/[^"\n]*debug/);
+  assert.match(workflow, /cp "android\/sj-price-desk-release\.apk" "\$WORK\/repo\/sj-price-desk-\$\{VERSION\}\.apk"/);
+  assert.match(workflow, /cp "android\/sj-price-desk-admin-release\.apk" "\$WORK\/repo\/sj-price-desk-admin-\$\{VERSION\}\.apk"/);
+  // The owner-facing docs say the same, including the signature-mismatch fix.
+  const docs = read('docs/FDROID.md');
+  assert.match(docs, /sj-price-desk-<version>\.apk/);
+  assert.match(docs, /never[/ ]index a debug/);
+  assert.match(docs, /Signature mismatch, can't install/);
+});
+
+test('Play Protect appeal pack stays ready to file and the self-updater stays kept', () => {
+  // Owner decision (2026-12-26): keep the in-app self-updater and its
+  // permissions, and appeal the "Harmful app blocked" verdict instead of
+  // removing the feature - so both manifests must keep declaring them.
+  assert.match(manifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
+  assert.match(manifest, /android\.permission\.UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
+  assert.match(adminManifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
+  assert.match(adminManifest, /android\.permission\.UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
+  // The pack must carry everything the form needs for both blocked APKs:
+  // packages, file hashes, the shared certificate fingerprint, the appeal
+  // form, and the justification that installs are same-package only.
+  const appeal = read('docs/PLAY_PROTECT_APPEAL.md');
+  assert.match(appeal, /io\.github\.satyanarayanjewellery\.pricedesk[`\s]/);
+  assert.match(appeal, /io\.github\.satyanarayanjewellery\.pricedesk\.admin/);
+  assert.match(appeal, /c676b93abb7cf87ca51d6f1cec59cf665fb862a37d003d6a9b2e103b4c7d5368/);
+  assert.match(appeal, /09ce92a48184b50f9f203a679b2f144ddb5a1a321e3f3c4f3a28d83ee4b8ac53/);
+  assert.match(appeal, /74FBF725353DA75F79480AF7B18BD11917C691A65C08FEFF37A9E151A5CD27C7/);
+  assert.match(appeal, /^.*https:\/\/support\.google\.com\/googleplay\/android-developer\/contact\/protectappeals.*$/m);
+  assert.match(appeal, /REQUEST_INSTALL_PACKAGES/);
+  assert.match(appeal, /UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
+  assert.match(appeal, /never installs other apps|never to install any other app/);
+  assert.match(appeal, /VirusTotal/);
+  // And the user-facing docs must point installers at it before they tap
+  // "Install anyway" on a browser download.
+  assert.match(read('docs/FDROID.md'), /PLAY_PROTECT_APPEAL\.md/);
+  assert.match(read('README.md'), /PLAY_PROTECT_APPEAL\.md/);
+});
+
+test('appeal pack generator rebuilds fresh hashes and form-ready texts from the F-Droid index', () => {
+  const index = JSON.parse(read('fdroid/repo/index-v1.json'));
+  const pack = buildAppealPack(index);
+  assert.equal(pack.entries.length, 2);
+  assert.equal(pack.entries[0].packageName, 'io.github.satyanarayanjewellery.pricedesk');
+  assert.equal(pack.entries[1].packageName, 'io.github.satyanarayanjewellery.pricedesk.admin');
+  for (const entry of pack.entries) {
+    // Every published entry is reflected verbatim, and the paste text the
+    // owner submits stays inside the form's 1000-character limit.
+    assert.match(pack.text, new RegExp(entry.hash));
+    assert.match(pack.text, new RegExp(entry.apkName.replaceAll('.', '\\.')));
+    assert.ok(entry.pasteText.length <= 1000, `${entry.appName} paste text is ${entry.pasteText.length} chars`);
+    assert.match(entry.pasteText, /<PASTE RESULT>/);
+    assert.match(entry.pasteText, /never installs other apps/);
+  }
+  assert.equal(pack.fingerprint, pack.entries[0].signer);
+  assert.match(pack.text, /^.*https:\/\/support\.google\.com\/googleplay\/android-developer\/contact\/protectappeals.*$/m);
+  // With a VirusTotal result supplied, only that app's placeholder is filled.
+  const [customer] = pack.entries;
+  const withVt = buildAppealPack(index, {
+    virusTotalResults: { [customer.hash]: { malicious: 0, suspicious: 0, harmless: 70, undetected: 2 } }
+  });
+  assert.match(withVt.entries[0].pasteText, /VirusTotal result: 0 malicious, 0 suspicious \(72 engines\)\./);
+  assert.doesNotMatch(withVt.entries[0].pasteText, /<PASTE RESULT>/);
+  assert.match(withVt.entries[1].pasteText, /<PASTE RESULT>/);
+  assert.equal(formatVirusTotalResult(null), null);
+  assert.equal(formatVirusTotalResult('0/72 detections'), '0/72 detections');
+});
+
+test('VirusTotal automation uploads the APK and polls to a completed analysis (mocked fetch)', async () => {
+  const apkPath = new URL('../fdroid/repo/sj-price-desk-1.1.28.apk', import.meta.url).pathname;
+  const calls = [];
+  const queue = [
+    { data: { id: 'analysis-1', attributes: { sha256: 'c676b93abb7cf87ca51d6f1cec59cf665fb862a37d003d6a9b2e103b4c7d5368' } } },
+    { data: { attributes: { status: 'queued' } } },
+    { data: { attributes: { status: 'completed' } } },
+    { data: { attributes: { last_analysis_stats: { harmless: 70, malicious: 0, suspicious: 0, undetected: 2 } } } }
+  ];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), options });
+    return { ok: true, status: 200, json: async () => queue.shift() };
+  };
+  const stats = await uploadAndScanVirusTotal(apkPath, 'test-key', {
+    fetchImpl,
+    sleep: async () => {},
+    pollDelayMs: 1
+  });
+  assert.deepEqual(stats, { harmless: 70, malicious: 0, suspicious: 0, undetected: 2 });
+  assert.equal(calls.length, 4);
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].url, 'https://www.virustotal.com/api/v3/files');
+  assert.ok(calls[0].options.body instanceof FormData);
+  for (const call of calls) assert.equal(call.options.headers['x-apikey'], 'test-key');
+  assert.ok(calls[3].url.startsWith('https://www.virustotal.com/api/v3/files/c676b93a'));
+});
+
+test('Android workflow auto-generates the appeal pack after publishing the F-Droid index', () => {
+  const workflow = read('.github/workflows/android.yml');
+  assert.match(workflow, /name: Generate Play Protect appeal pack/);
+  assert.match(workflow, /node \.github\/scripts\/play-protect-appeal\.mjs --index fdroid\/repo\/index-v1\.json --repo-dir fdroid\/repo --out "\$OUT"/);
+  assert.match(workflow, /VIRUSTOTAL_API_KEY: \$\{\{ secrets\.VIRUSTOTAL_API_KEY \}\}/);
+  assert.match(workflow, /PLAY_PROTECT_APPEAL|play-protect-appeal-v\$\{VERSION\}\.txt/);
+  assert.match(workflow, /gh release upload "v\$\{VERSION\}" "\$OUT" --clobber/);
+  assert.match(workflow, /name: play-protect-appeal-pack/);
+  assert.match(workflow, /GITHUB_STEP_SUMMARY/);
+  // The automation must stay documentation-visible for the owner.
+  assert.match(read('docs/PLAY_PROTECT_APPEAL.md'), /VIRUSTOTAL_API_KEY/);
+  assert.match(read('docs/PLAY_PROTECT_APPEAL.md'), /play-protect-appeal\.mjs/);
 });

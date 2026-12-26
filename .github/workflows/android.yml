@@ -279,20 +279,40 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # Version-bump pushes and manual runs: attach the installable test APK on
-      # the version's GitHub Release so it can be downloaded without signing in
-      # to Actions. The filename keeps "-debug" so it is never mistaken for a
-      # signed public release build (F-Droid/Play builds are signed separately).
-      - name: Attach debug APK to the version release
+      # Version-bump pushes and manual runs: attach APKs on the version's
+      # GitHub Release so they can be downloaded without signing in to Actions.
+      # Two distinct builds are attached, and the names keep them apart:
+      #   * sj-price-desk-<version>.apk / sj-price-desk-admin-<version>.apk -
+      #     the signed RELEASE builds (only when the stable signing secret is
+      #     configured). These are the exact files indexed by the own F-Droid
+      #     repo below, so downloading one from the Release page installs /
+      #     updates in place exactly like installing it from F-Droid.
+      #   * sj-price-desk-<version>-debug.apk / *-admin-<version>-debug.apk -
+      #     installable test builds signed with the throwaway debug key. The
+      #     "-debug" in the name marks them as never-to-ship: their signer
+      #     differs, so a debug build can never update a release install (or
+      #     vice versa) and must never be indexed by the F-Droid repo.
+      # A throwaway-key bootstrap build is deliberately NOT attached as a
+      # release asset: publishing it under the release name would pin a signer
+      # that the next run cannot reproduce (same guard as the F-Droid publish).
+      - name: Attach APKs to the version release
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          HAVE_SIGNING_SECRET: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
         run: |
           VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          cp android/sj-price-desk-release.apk "sj-price-desk-${VERSION}.apk"
+          cp android/sj-price-desk-admin-release.apk "sj-price-desk-admin-${VERSION}.apk"
           if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            if [ "$HAVE_SIGNING_SECRET" = "true" ]; then
+              gh release upload "v${VERSION}" "sj-price-desk-${VERSION}.apk" "sj-price-desk-admin-${VERSION}.apk" --clobber
+            else
+              echo "::warning::No release signing secret configured; signed release APKs are not attached to v${VERSION} (debug test builds only), so no throwaway-key build is published under a release name"
+            fi
             gh release upload "v${VERSION}" "sj-price-desk-${VERSION}-debug.apk" "sj-price-desk-admin-${VERSION}-debug.apk" --clobber
           else
-            echo "::warning::Release v${VERSION} does not exist yet; debug APK is in the artifacts instead"
+            echo "::warning::Release v${VERSION} does not exist yet; APKs are in the artifacts instead"
           fi
 
       # Own F-Droid repository: fdroidserver indexes the signed release APK,
@@ -465,3 +485,48 @@ jobs:
           VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
           git commit -m "Publish own F-Droid repository (v${VERSION})"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+
+      # Automation for the Play Protect false-positive appeals (see
+      # docs/PLAY_PROTECT_APPEAL.md): after the F-Droid index above is
+      # published, generate a ready-to-file appeal pack for THIS version -
+      # fresh hashes/sizes from the new index, copy-paste form texts, and
+      # (only when the VIRUSTOTAL_API_KEY repo secret is set) an automatic
+      # VirusTotal upload of both signed APKs with the real detection
+      # result filled in. The pack lands in the run summary (copy from
+      # there), as a downloadable artifact, and as a Release asset when the
+      # version's Release already exists. The Google form itself still
+      # needs the owner's sign-in and Submit click - it has no API - so
+      # this step never blocks or retries around that. VirusTotal failures
+      # fall back to the manual-upload placeholder inside the script.
+      - name: Generate Play Protect appeal pack
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: |
+          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          OUT="play-protect-appeal-v${VERSION}.txt"
+          node .github/scripts/play-protect-appeal.mjs --index fdroid/repo/index-v1.json --repo-dir fdroid/repo --out "$OUT"
+          {
+            echo "## Play Protect appeal pack (v${VERSION})"
+            echo ""
+            echo "Test-install the new APK first: no warning = nothing to do. Blocked = file the two appeals from this pack (docs/PLAY_PROTECT_APPEAL.md). Pass the signed-in owner step: no VIRUSTOTAL_API_KEY secret means the VirusTotal upload inside is manual."
+            echo ""
+            echo '```text'
+            cat "$OUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            gh release upload "v${VERSION}" "$OUT" --clobber
+          else
+            echo "::warning::Release v${VERSION} does not exist yet; appeal pack is in the run summary and artifact instead"
+          fi
+
+      - name: Upload Play Protect appeal pack artifact
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-protect-appeal-pack
+          path: play-protect-appeal-v*.txt
+          if-no-files-found: warn
+          retention-days: 90
