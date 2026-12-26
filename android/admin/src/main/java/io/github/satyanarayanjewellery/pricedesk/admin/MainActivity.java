@@ -161,8 +161,8 @@ public class MainActivity extends Activity {
         root.addView(loadingOverlay);
         setContentView(root);
 
-        // The launcher icon wears the season before the first frame is drawn.
-        syncLauncherIcon();
+        // The launcher shows the plain app icon only.
+        resetLauncherIcon();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -1267,102 +1267,33 @@ public class MainActivity extends Activity {
         }
     }
     // ------------------------------------------------------------ launcher icon
-    // Nine launcher entries live in the manifest (see the activity-aliases): the
-    // undressed lockup plus one per season. Android has no API to repaint an icon
-    // at runtime, but it can enable one alias and disable the rest, and that is
-    // what the launcher draws. The choice is remembered so a normal launch never
-    // touches PackageManager.
-    private static final String DEFAULT_ALIAS = "LauncherDefault";
+    // The app icon is the only launcher entry. The seasonal activity-aliases are
+    // kept in the manifest, disabled, so an install that once switched to one can
+    // be moved back: this enables the app icon and disables the rest, once.
+    private static final String ICON_PREFS = "launcher-icon";
     private static final String[] SEASON_ALIASES = {
         "LauncherSanta", "LauncherNewYear", "LauncherHoli", "LauncherUtkal",
         "LauncherRaja", "LauncherTricolour", "LauncherDiya"
     };
-    private static final String ICON_PREFS = "launcher-icon";
 
-    /** Which ornament today wears — the same calendar as seasonal-garnish.js. */
-    private static String seasonKeyFor(Calendar now) {
-        int month = now.get(Calendar.MONTH);
-        int day = now.get(Calendar.DAY_OF_MONTH);
-        if (month == Calendar.DECEMBER && day >= 1) {
-            return "santa";
-        }
-        if (month == Calendar.JANUARY) {
-            return day <= 6 ? "santa" : "newyear";
-        }
-        if (month == Calendar.MARCH) {
-            return "holi";
-        }
-        if (month == Calendar.APRIL) {
-            return "utkal";
-        }
-        if (month == Calendar.JUNE) {
-            return "raja";
-        }
-        if (month == Calendar.AUGUST) {
-            return "tricolour";
-        }
-        if (month == Calendar.OCTOBER || month == Calendar.NOVEMBER) {
-            return "diya";
-        }
-        return "";
-    }
-
-    private static String aliasFor(String season) {
-        if ("santa".equals(season)) {
-            return "LauncherSanta";
-        }
-        if ("newyear".equals(season)) {
-            return "LauncherNewYear";
-        }
-        if ("holi".equals(season)) {
-            return "LauncherHoli";
-        }
-        if ("utkal".equals(season)) {
-            return "LauncherUtkal";
-        }
-        if ("raja".equals(season)) {
-            return "LauncherRaja";
-        }
-        if ("tricolour".equals(season)) {
-            return "LauncherTricolour";
-        }
-        if ("diya".equals(season)) {
-            return "LauncherDiya";
-        }
-        return DEFAULT_ALIAS;
-    }
-
-    /** Point the home screen at the alias dressed for today. */
-    private void syncLauncherIcon() {
+    /** Make sure the launcher shows the plain app icon. */
+    private void resetLauncherIcon() {
         try {
-            String alias = aliasFor(seasonKeyFor(Calendar.getInstance()));
             SharedPreferences prefs = getSharedPreferences(ICON_PREFS, MODE_PRIVATE);
-            String recorded = prefs.getString("alias", "");
-            if (alias.equals(recorded) || (recorded.isEmpty() && DEFAULT_ALIAS.equals(alias))) {
-                // First launch in a plain month: the default entry is already the
-                // one enabled in the manifest, so there is nothing to switch.
-                prefs.edit().putString("alias", alias).apply();
+            if (prefs.getBoolean("app-icon-only", false)) {
                 return;
             }
             PackageManager pm = getPackageManager();
-            // Enable the new alias first, so no launcher ever sees an app with no icon.
-            pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + "." + alias),
+            // Enable the app icon first, so no launcher ever sees an app with no icon.
+            pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + ".LauncherDefault"),
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-            pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + "." + DEFAULT_ALIAS),
-                    alias.equals(DEFAULT_ALIAS)
-                            ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                            : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP);
             for (String other : SEASON_ALIASES) {
-                if (other.equals(alias)) {
-                    continue;
-                }
                 pm.setComponentEnabledSetting(new ComponentName(this, getPackageName() + "." + other),
                         PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
             }
-            prefs.edit().putString("alias", alias).apply();
+            prefs.edit().putBoolean("app-icon-only", true).apply();
         } catch (Exception ignored) {
-            // A launcher that refuses the switch simply keeps yesterday's icon.
+            // A launcher that refuses the change simply keeps the icon it has.
         }
     }
 

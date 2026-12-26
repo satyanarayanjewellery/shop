@@ -445,7 +445,7 @@ test('service worker shell precaches the new pages and config', async () => {
     await stat(file(asset.replace('./', '')));
   }
   // shop-config.js is precached through the exact-name shell asset list (it is network-first at runtime).
-  assert.ok(sw.includes("'shop-config.js', 'app.js', 'customer-theme.js', 'seasonal-garnish.js', 'styles.css', 'legal.js', 'offline.js'"), 'shop-config.js must be a precached shell asset');
+  assert.ok(sw.includes("'shop-config.js', 'app.js', 'customer-theme.js', 'styles.css', 'legal.js', 'offline.js'"), 'shop-config.js must be a precached shell asset');
   assert.ok(sw.includes("`./${name}`"), 'each shell asset is precached under its ./ path');
   await stat(file('shop-config.js'));
   const adminSw = await read('admin/sw.js');

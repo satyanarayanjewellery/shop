@@ -32,46 +32,21 @@ submit the same build to Route B (or to the curated IzzyOnDroid repo) when ready
 | Builds from source with command-line Gradle | ✅ `android/` + system Gradle 8.9 / JDK 17 (the `.github/workflows/android.yml` workflow runs the identical build) |
 | App works without the network | ✅ the PWA shell is bundled into the APK (`syncWebAssets`); live-first data (shop profile, catalogue) falls back to the bundled copy offline |
 | Native features beyond a website wrapper | ✅ native dialer/mail/WhatsApp/maps hand-off, real downloads, fullscreen video, Admin Desk path blocked (`MainActivity.java`) |
-| No tracking, no hidden switches | ✅ the nine `activity-alias` launcher entries exist only so the home-screen icon can wear the season (see *Seasonal launcher icons* below); one is enabled at a time, nothing is downloaded, and PackageManager is touched only when the season changes |
+| No tracking, no hidden switches | ✅ the `activity-alias` launcher entries only point the home-screen icon at the app icon; nothing is downloaded and PackageManager is touched at most once per install |
 | Store listing text | ✅ `fastlane/metadata/android/en-US/` |
 | Unique application ID from a public domain | ✅ `io.github.satyanarayanjewellery.pricedesk` |
 | Version tags for auto-updates | ✅ the Release Bot tags every version (`v1.1.11`, …) on merge to `main` |
 | Phone screenshots | ❌ **still to do** — capture real ones on a device/emulator into `fastlane/metadata/android/en-US/images/phoneScreenshots/` |
 | Declared network dependence | ✅ `NonFreeNet` anti-feature declared in the draft metadata (live rates/catalogue come from GitHub Pages and public market APIs) |
 
-## Seasonal launcher icons
+## Launcher icon
 
-Android has no API for redrawing an app icon while the app runs. The supported
-workaround is a set of `activity-alias` entries in `AndroidManifest.xml`, each
-pointing at the same `MainActivity` but carrying its own icon; enabling exactly
-one of them decides what the launcher draws. Both apps declare nine:
-
-`LauncherDefault` (the undressed lockup, enabled on a fresh install) plus
-`LauncherSanta`, `LauncherNewYear`, `LauncherHoli`, `LauncherUtkal`,
-`LauncherRaja`, `LauncherTricolour` and `LauncherDiya`.
-
-`MainActivity.syncLauncherIcon()` runs once in `onCreate`, works out the season
-from `java.util.Calendar` with the same month table as `seasonal-garnish.js`,
-and switches only when the answer differs from the alias recorded in
-SharedPreferences — so a normal launch never touches `PackageManager`.
-
-The seven seasonal icons are finished pieces of artwork committed as image
-assets: a WebP foreground in `drawable-nodpi/` for adaptive icons, plus a 192px
-PNG in `mipmap-xxxhdpi/` for API 24-25 devices, which predate adaptive icons.
-The four plain months keep the shop's original launcher artwork untouched
-(`drawable-nodpi/ic_launcher_foreground.png`). Nothing is generated or
-downloaded at runtime, and the app still ships only framework APIs.
-
-No permission is involved, nothing leaves the device, and the app works exactly
-as before if a launcher ignores the change.
-
-Notes for reviewers, if asked: a plain Trusted Web Activity or live-URL
-WebView is **not** used, because F-Droid requires the shipped code to be the
-app. The customer app (`android/app`) bundles the customer PWA offline and
-**blocks** the Admin Desk path at runtime. The Admin Desk has its own wrapper
-(`android/admin`) that loads the private Admin PWA **live** from GitHub Pages;
-nothing private is bundled into either APK, and the admin PWA's own service
-worker still provides offline use after the first open.
+Both apps show the shop's original app icon on the home screen all year. The
+manifest keeps the `LauncherDefault` activity-alias enabled; the seven seasonal
+aliases (`LauncherSanta` … `LauncherDiya`) remain declared but disabled, so an
+install that once switched to one is moved back to the app icon on its next
+launch (`MainActivity.resetLauncherIcon()`, run once and recorded in
+SharedPreferences). The app uses only framework APIs and nothing is downloaded.
 
 ## Route A — your own F-Droid repo (fastest, automated)
 
