@@ -355,7 +355,7 @@ test('Play Protect appeal pack stays ready to file and the self-updater stays ke
   assert.match(appeal, /c676b93abb7cf87ca51d6f1cec59cf665fb862a37d003d6a9b2e103b4c7d5368/);
   assert.match(appeal, /09ce92a48184b50f9f203a679b2f144ddb5a1a321e3f3c4f3a28d83ee4b8ac53/);
   assert.match(appeal, /74FBF725353DA75F79480AF7B18BD11917C691A65C08FEFF37A9E151A5CD27C7/);
-  assert.ok(appeal.includes('https://support.google.com/googleplay/android-developer/contact/protectappeals'));
+  assert.match(appeal, /^.*https:\/\/support\.google\.com\/googleplay\/android-developer\/contact\/protectappeals.*$/m);
   assert.match(appeal, /REQUEST_INSTALL_PACKAGES/);
   assert.match(appeal, /UPDATE_PACKAGES_WITHOUT_USER_ACTION/);
   assert.match(appeal, /never installs other apps|never to install any other app/);
@@ -382,7 +382,7 @@ test('appeal pack generator rebuilds fresh hashes and form-ready texts from the 
     assert.match(entry.pasteText, /never installs other apps/);
   }
   assert.equal(pack.fingerprint, pack.entries[0].signer);
-  assert.ok(pack.text.includes('https://support.google.com/googleplay/android-developer/contact/protectappeals'));
+  assert.match(pack.text, /^.*https:\/\/support\.google\.com\/googleplay\/android-developer\/contact\/protectappeals.*$/m);
   // With a VirusTotal result supplied, only that app's placeholder is filled.
   const [customer] = pack.entries;
   const withVt = buildAppealPack(index, {
