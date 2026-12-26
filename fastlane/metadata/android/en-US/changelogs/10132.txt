@@ -1,0 +1,3 @@
+The season now shows on the app icon only. The small ornament inside the app header and sign-in screen is gone.
+
+Both apps get it.
