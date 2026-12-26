@@ -1,7 +1,7 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v157';
+const CACHE = 'sj-price-desk-v158';
 const SHELL = [
   './index.html',
   './styles.css',
