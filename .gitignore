@@ -11,3 +11,12 @@ GRAPH_REPORT.md
 *.keystore
 *.p12
 keystore.properties
+
+# iOS (Xcode) build artifacts — the web shell is synced at build time
+ios/build/
+ios/DerivedData/
+ios/**/*.xcuserstate
+ios/**/xcuserdata/
+ios/**/*.ipa
+ios/**/*.dSYM
+ios/SJPriceDesk/www/

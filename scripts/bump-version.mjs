@@ -14,7 +14,8 @@ const DEFAULT_BASE_REF = 'origin/main';
  * Example: "1.1.00" -> "1.1.01", "1.1.09" -> "1.1.10", "1.1.99" -> "1.2.00".
  */
 /**
- * Android versionCode for the F-Droid wrapper (android/app/build.gradle):
+ * Android versionCode for the F-Droid wrapper (android/app/build.gradle) and
+ * the iOS build number (ios/Version.xcconfig CURRENT_PROJECT_VERSION):
  * major * 10000 + minor * 100 + patch (patch is always two digits, 00-99, per the
  * +1 rule above), so it stays monotonic across the 1.1.99 -> 1.2.00 rollover.
  */
@@ -160,12 +161,33 @@ export function verifyRepoVersions(rootDir = DEFAULT_ROOT) {
   const customerSwCache = parseSwCacheNumber(customerSw, 'sj-price-desk-v', 'sw.js');
   const adminSwCache = parseSwCacheNumber(adminSw, 'sj-admin-desk-v', 'admin/sw.js');
 
+  // iOS wrapper (ios/Version.xcconfig), when present. Fixture repos built by
+  // the tests have no ios/ tree, so this stays optional.
+  let iosVersionCode = null;
+  const iosConfigPath = path.join(rootDir, 'ios', 'Version.xcconfig');
+  if (hasFile(rootDir, path.join('ios', 'Version.xcconfig'))) {
+    const iosConfig = fs.readFileSync(iosConfigPath, 'utf8');
+    const marketing = iosConfig.match(/MARKETING_VERSION\s*=\s*([^\s]+)/);
+    const build = iosConfig.match(/CURRENT_PROJECT_VERSION\s*=\s*(\d+)/);
+    if (!marketing) {
+      throw new Error('ios/Version.xcconfig is missing MARKETING_VERSION');
+    }
+    if (marketing[1] !== version) {
+      throw new Error(`ios/Version.xcconfig MARKETING_VERSION "${marketing[1]}" does not match package.json "${version}"`);
+    }
+    iosVersionCode = androidVersionCode(version);
+    if (!build || Number(build[1]) !== iosVersionCode) {
+      throw new Error(`ios/Version.xcconfig CURRENT_PROJECT_VERSION "${build ? build[1] : 'missing'}" does not match expected ${iosVersionCode}`);
+    }
+  }
+
   return {
     version,
     normalLabel,
     betaLabel,
     customerSwCache,
-    adminSwCache
+    adminSwCache,
+    iosVersionCode
   };
 }
 
@@ -267,10 +289,31 @@ export function applyVersionToRepo(rootDir = DEFAULT_ROOT, targetVersion, { bump
     }
   }
 
+  // 7. iOS wrapper version (ios/Version.xcconfig), when present.
+  // CFBundleShortVersionString = MARKETING_VERSION, CFBundleVersion =
+  // CURRENT_PROJECT_VERSION (same major*10000+minor*100+patch scheme).
+  // Fixture repos built by the tests have no ios/ tree, so this stays
+  // optional here; test/ios-wrapper.test.mjs pins the real project.
+  let iosCode = null;
+  const iosConfigPath = path.join(rootDir, 'ios', 'Version.xcconfig');
+  let iosConfig = null;
+  try {
+    iosConfig = fs.readFileSync(iosConfigPath, 'utf8');
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  if (iosConfig !== null) {
+    iosCode = androidVersionCode(cleanVersion);
+    fs.writeFileSync(iosConfigPath, iosConfig
+      .replace(/MARKETING_VERSION\s*=\s*[^\s]+/, `MARKETING_VERSION = ${cleanVersion}`)
+      .replace(/CURRENT_PROJECT_VERSION\s*=\s*\d+/, `CURRENT_PROJECT_VERSION = ${iosCode}`), 'utf8');
+  }
+
   const verified = verifyRepoVersions(rootDir);
   return {
     previousVersion,
     androidVersionCode: androidCode,
+    iosVersionCode: iosCode,
     ...verified
   };
 }

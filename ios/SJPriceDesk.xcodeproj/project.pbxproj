@@ -1,0 +1,331 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		EECCD2D45FFC40D1A7F18557 /* SJPriceDeskApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB7618E1757C4E37B1AB28BF /* SJPriceDeskApp.swift */; };
+		2183F5C52B2B4E708263985D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80224E1EE68A451DB58C7749 /* ContentView.swift */; };
+		23F9FAA0DA204373A9F7C423 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48021332935849F58425E806 /* WebView.swift */; };
+		E25B763734D4475C8537E853 /* LocalSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8252BF9A97AC45ACAA169389 /* LocalSchemeHandler.swift */; };
+		0585BC6F6CBB4CB9B1159BAA /* NotificationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82B9C4C00EF54CF78CCAB814 /* NotificationBridge.swift */; };
+		9AE3491047CF4324AD116F9A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8BF00FAD651D460D9D60F22E /* Assets.xcassets */; };
+		A32EBDB5670A4C12BB43DDA2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */; };
+		6ED0B2D4E01658C9B0A3F2D5 /* UpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB0A1C3D90547B8A9F2E1C4 /* UpdateCheck.swift */; };
+		F613AE110D3B48E2B0BA64D5 /* AppIcon-Santa.png in Resources */ = {isa = PBXBuildFile; fileRef = ECF6A221B1002313127B51AB /* AppIcon-Santa.png */; };
+		C5C0D6280DFE72C43D01A983 /* AppIcon-NewYear.png in Resources */ = {isa = PBXBuildFile; fileRef = 817BEE36081BF41729F4B500 /* AppIcon-NewYear.png */; };
+		6DB300F949770DDB019AD2E6 /* AppIcon-Holi.png in Resources */ = {isa = PBXBuildFile; fileRef = 0FC0F1C1DEA6F52656966A4A /* AppIcon-Holi.png */; };
+		355BEA087DDEDC5A7B715027 /* AppIcon-Utkal.png in Resources */ = {isa = PBXBuildFile; fileRef = 61AB69F473BA124434331804 /* AppIcon-Utkal.png */; };
+		2CEFF601A9316C67F94579FE /* AppIcon-Raja.png in Resources */ = {isa = PBXBuildFile; fileRef = 0C928EBDFCA9C5790E9B7C30 /* AppIcon-Raja.png */; };
+		4149B7BED531BB4931C370FD /* AppIcon-Tricolour.png in Resources */ = {isa = PBXBuildFile; fileRef = 84E81D61FF8CC82AFF0364F4 /* AppIcon-Tricolour.png */; };
+		61201CB93E5E42F38BFE4690 /* AppIcon-Diya.png in Resources */ = {isa = PBXBuildFile; fileRef = DFBF1A6D299438CDD7774EBD /* AppIcon-Diya.png */; };
+		779E4D8CD51F0AA4458A85AF /* SeasonalIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05112AE0FAD5700787D68638 /* SeasonalIcon.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		EB7618E1757C4E37B1AB28BF /* SJPriceDeskApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SJPriceDeskApp.swift; sourceTree = "<group>"; };
+		80224E1EE68A451DB58C7749 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		48021332935849F58425E806 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
+		8252BF9A97AC45ACAA169389 /* LocalSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSchemeHandler.swift; sourceTree = "<group>"; };
+		82B9C4C00EF54CF78CCAB814 /* NotificationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationBridge.swift; sourceTree = "<group>"; };
+		8BF00FAD651D460D9D60F22E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		0221192004F14B7C9CC4E070 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BE8E649CD7B94959985C527D /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = SOURCE_ROOT; };
+		E3E89AB53DF74CECA8904257 /* SJPriceDesk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SJPriceDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB0A1C3D90547B8A9F2E1C4 /* UpdateCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/UpdateCheck.swift; sourceTree = SOURCE_ROOT; };
+		ECF6A221B1002313127B51AB /* AppIcon-Santa.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Santa.png; sourceTree = SOURCE_ROOT; };
+		817BEE36081BF41729F4B500 /* AppIcon-NewYear.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-NewYear.png; sourceTree = SOURCE_ROOT; };
+		0FC0F1C1DEA6F52656966A4A /* AppIcon-Holi.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Holi.png; sourceTree = SOURCE_ROOT; };
+		61AB69F473BA124434331804 /* AppIcon-Utkal.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Utkal.png; sourceTree = SOURCE_ROOT; };
+		0C928EBDFCA9C5790E9B7C30 /* AppIcon-Raja.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Raja.png; sourceTree = SOURCE_ROOT; };
+		84E81D61FF8CC82AFF0364F4 /* AppIcon-Tricolour.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Tricolour.png; sourceTree = SOURCE_ROOT; };
+		DFBF1A6D299438CDD7774EBD /* AppIcon-Diya.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Diya.png; sourceTree = SOURCE_ROOT; };
+		05112AE0FAD5700787D68638 /* SeasonalIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/SeasonalIcon.swift; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		25B4525FB40449FB95D39824 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		00A5215DCB5E4139BD841D75 = {
+			isa = PBXGroup;
+			children = (
+				C4B8840DEAC249D49370ACAA /* SJPriceDesk */,
+				0FECF12537A142F186E35C40 /* Configuration */,
+				EED880FABC13476DACE93ACE /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C4B8840DEAC249D49370ACAA /* SJPriceDesk */ = {
+			isa = PBXGroup;
+			children = (
+				EB7618E1757C4E37B1AB28BF /* SJPriceDeskApp.swift */,
+				80224E1EE68A451DB58C7749 /* ContentView.swift */,
+				48021332935849F58425E806 /* WebView.swift */,
+				8252BF9A97AC45ACAA169389 /* LocalSchemeHandler.swift */,
+				82B9C4C00EF54CF78CCAB814 /* NotificationBridge.swift */,
+				8BF00FAD651D460D9D60F22E /* Assets.xcassets */,
+				150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */,
+				0221192004F14B7C9CC4E070 /* Info.plist */,
+				5EB0A1C3D90547B8A9F2E1C4 /* UpdateCheck.swift */,
+				ECF6A221B1002313127B51AB /* AppIcon-Santa.png */,
+				817BEE36081BF41729F4B500 /* AppIcon-NewYear.png */,
+				0FC0F1C1DEA6F52656966A4A /* AppIcon-Holi.png */,
+				61AB69F473BA124434331804 /* AppIcon-Utkal.png */,
+				0C928EBDFCA9C5790E9B7C30 /* AppIcon-Raja.png */,
+				84E81D61FF8CC82AFF0364F4 /* AppIcon-Tricolour.png */,
+				DFBF1A6D299438CDD7774EBD /* AppIcon-Diya.png */,
+				05112AE0FAD5700787D68638 /* SeasonalIcon.swift */,
+			);
+			path = SJPriceDesk;
+			sourceTree = "<group>";
+		};
+		0FECF12537A142F186E35C40 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				BE8E649CD7B94959985C527D /* Version.xcconfig */,
+			);
+			path = .;
+			sourceTree = "<group>";
+		};
+		EED880FABC13476DACE93ACE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E3E89AB53DF74CECA8904257 /* SJPriceDesk.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C9EC14C9F1F9476AA54A0CA7 /* SJPriceDesk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2E7321A8F520453CA396925D /* Build configuration list for PBXNativeTarget "SJPriceDesk" */;
+			buildPhases = (
+				302E8A5049594E24AAEEC86B /* Sources */,
+				25B4525FB40449FB95D39824 /* Frameworks */,
+				63CFEF8AAA6E46B193D0B49F /* Resources */,
+				C9733D76FB654308943B7F7A /* Sync web assets */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SJPriceDesk;
+			productName = SJPriceDesk;
+			productReference = E3E89AB53DF74CECA8904257 /* SJPriceDesk.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1B647EE97C1B4501817633DF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					C9EC14C9F1F9476AA54A0CA7 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = A65894029D9B48C6B47303B1 /* Build configuration list for PBXProject "SJPriceDesk" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				hi,
+				or,
+				Base,
+			);
+			mainGroup = 00A5215DCB5E4139BD841D75;
+			productRefGroup = EED880FABC13476DACE93ACE /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C9EC14C9F1F9476AA54A0CA7 /* SJPriceDesk */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		63CFEF8AAA6E46B193D0B49F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9AE3491047CF4324AD116F9A /* Assets.xcassets in Resources */,
+				A32EBDB5670A4C12BB43DDA2 /* PrivacyInfo.xcprivacy in Resources */,
+				F613AE110D3B48E2B0BA64D5 /* AppIcon-Santa.png in Resources */,
+				C5C0D6280DFE72C43D01A983 /* AppIcon-NewYear.png in Resources */,
+				6DB300F949770DDB019AD2E6 /* AppIcon-Holi.png in Resources */,
+				355BEA087DDEDC5A7B715027 /* AppIcon-Utkal.png in Resources */,
+				2CEFF601A9316C67F94579FE /* AppIcon-Raja.png in Resources */,
+				4149B7BED531BB4931C370FD /* AppIcon-Tricolour.png in Resources */,
+				61201CB93E5E42F38BFE4690 /* AppIcon-Diya.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		C9733D76FB654308943B7F7A /* Sync web assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = "Sync web assets";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/sync-web-assets.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		302E8A5049594E24AAEEC86B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EECCD2D45FFC40D1A7F18557 /* SJPriceDeskApp.swift in Sources */,
+				2183F5C52B2B4E708263985D /* ContentView.swift in Sources */,
+				23F9FAA0DA204373A9F7C423 /* WebView.swift in Sources */,
+				E25B763734D4475C8537E853 /* LocalSchemeHandler.swift in Sources */,
+				0585BC6F6CBB4CB9B1159BAA /* NotificationBridge.swift in Sources */,
+				6ED0B2D4E01658C9B0A3F2D5 /* UpdateCheck.swift in Sources */,
+				779E4D8CD51F0AA4458A85AF /* SeasonalIcon.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2A87FC949611485D9D454EA4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BE8E649CD7B94959985C527D /* Version.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_NS_ASSERTIONS = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		7F6852445FF44E95AB1EE5E4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = BE8E649CD7B94959985C527D /* Version.xcconfig */;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_NS_ASSERTIONS = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				VALIDATE_PRODUCT = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		4A4C1029EE2D46E6B7FA1F3B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = SJPriceDesk/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.satyanarayanjewellery.pricedesk;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+
+			};
+			name = Debug;
+		};
+		795B47B7526B42828FE74569 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = SJPriceDesk/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.satyanarayanjewellery.pricedesk;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A65894029D9B48C6B47303B1 /* Build configuration list for PBXProject "SJPriceDesk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A87FC949611485D9D454EA4 /* Debug */,
+				7F6852445FF44E95AB1EE5E4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2E7321A8F520453CA396925D /* Build configuration list for PBXNativeTarget "SJPriceDesk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4A4C1029EE2D46E6B7FA1F3B /* Debug */,
+				795B47B7526B42828FE74569 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = 1B647EE97C1B4501817633DF /* Project object */;
+}

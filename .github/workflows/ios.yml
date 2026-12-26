@@ -1,0 +1,146 @@
+name: iOS (SJ Price Desk + Admin Desk)
+
+# Builds both dependency-free WKWebView wrappers in ios/ for the iOS Simulator
+# to prove the projects compile and (for the customer app) that the web-asset
+# sync staged everything the app needs. This workflow does NOT produce signed
+# IPAs and does not publish to TestFlight/App Store: that needs an Apple
+# Developer account and App Store Connect secrets, which are intentionally not
+# configured today (see ios/README.md). Both PWAs remain served from GitHub
+# Pages; the Admin Desk app bundles nothing at all.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'package.json'
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'sw.js'
+      - 'shop-config.js'
+      - 'offline.html'
+      - 'offline.js'
+      - 'legal.html'
+      - 'catalog/**'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'package.json'
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'sw.js'
+      - 'shop-config.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Xcode version
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Build SJ Price Desk for the iOS Simulator
+        run: |
+          set +e
+          xcodebuild \
+            -project ios/SJPriceDesk.xcodeproj \
+            -scheme SJPriceDesk \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            build > /tmp/ios-build.log 2>&1
+          status=$?
+          tail -n 80 /tmp/ios-build.log
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### iOS Simulator build failed"
+              echo '```'
+              tail -n 150 /tmp/ios-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|FAILED|fatal error|The following build commands failed" /tmp/ios-build.log | head -n 40 \
+              | while IFS= read -r line; do echo "::error::${line//\%/\%25}"; done
+            exit "$status"
+          fi
+
+      - name: Verify the bundled web shell made it into the app
+        run: |
+          APP="$RUNNER_TEMP/derived/Build/Products/Release-iphonesimulator/SJPriceDesk.app"
+          test -d "$APP"
+          for rel in www/index.html www/app.js www/styles.css www/shop-config.js \
+                     www/offline.html www/icons/icon-512.png \
+                     www/catalog/products.json www/catalog/statutory-rates.json; do
+            if [ ! -f "$APP/$rel" ]; then
+              echo "::error::missing bundled file in app: $rel"
+              exit 1
+            fi
+          done
+          # The Admin Desk must never be bundled.
+          if [ -d "$APP/www/admin" ]; then
+            echo "::error::the Admin Desk was bundled into the customer app"
+            exit 1
+          fi
+          echo "Bundled web shell OK ($(find "$APP/www" -type f | wc -l | tr -d ' ') files)"
+      - name: Build SJ Admin Desk for the iOS Simulator
+        run: |
+          set +e
+          xcodebuild \
+            -project ios/SJAdminDesk.xcodeproj \
+            -scheme SJAdminDesk \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived-admin" \
+            CODE_SIGNING_ALLOWED=NO \
+            build > /tmp/ios-admin-build.log 2>&1
+          status=$?
+          tail -n 80 /tmp/ios-admin-build.log
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### iOS Simulator build failed (Admin Desk)"
+              echo '```'
+              tail -n 150 /tmp/ios-admin-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|FAILED|fatal error|The following build commands failed" /tmp/ios-admin-build.log | head -n 40 \
+              | while IFS= read -r line; do echo "::error::${line//\%/\%25}"; done
+            exit "$status"
+          fi
+
+      - name: Verify the Admin Desk app shell (no web bundle, right identity)
+        run: |
+          APP="$RUNNER_TEMP/derived-admin/Build/Products/Release-iphonesimulator/SJAdminDesk.app"
+          test -d "$APP"
+          # The admin app IS the live desk: it must ship zero web assets.
+          if [ -d "$APP/www" ]; then
+            echo "::error::the admin app must not bundle web assets"
+            exit 1
+          fi
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          SHORT_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          PKG_VERSION=$(sed -n 's/^  \"version\": \"\([^\"]*\)\".*/\1/p' package.json | head -n 1)
+          echo "bundle=$BUNDLE_ID marketing=$SHORT_VERSION package=$PKG_VERSION"
+          test "$BUNDLE_ID" = "io.github.satyanarayanjewellery.pricedesk.admin"
+          test "$SHORT_VERSION" = "$PKG_VERSION"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist" | grep -qx "SJ Admin Desk"
