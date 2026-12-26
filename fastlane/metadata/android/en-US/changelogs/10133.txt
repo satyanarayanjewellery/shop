@@ -1,0 +1,4 @@
+The showroom card shows the full address and Call, WhatsApp and Directions buttons.
+The header clock and the rest of the page keep working if one startup step fails.
+
+Both apps get it.
