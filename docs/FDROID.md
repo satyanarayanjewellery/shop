@@ -145,7 +145,7 @@ shows a full-screen "Update required" screen. The gate is remembered locally so
 an outdated app stays blocked even if it is reopened offline; it clears
 automatically once the updated version launches.
 
-**One tap, or none (v1.1.31+, restored in v1.1.35).** The gate no longer waits
+**One tap, or none (v1.1.31+, restored in v1.1.36).** The gate no longer waits
 for an in-app **Update** press: it starts the verified download and Android's
 installer by itself the moment it appears. There are only two possible
 endings, and neither needs a second press in the app:
@@ -153,7 +153,7 @@ endings, and neither needs a second press in the app:
 > **v1.1.33–v1.1.34 regression:** those two releases removed the silent
 > attempt and forced `USER_ACTION_REQUIRED` on every device. On an Infinix
 > (XOS) phone the download then finished with **no Install screen at all** —
-> the confirm hand-off never surfaced, in both apps. v1.1.35 restores
+> the confirm hand-off never surfaced, in both apps. v1.1.36 restores
 > silent-first, retries once with user action when Android/OEM refuses
 > silence, launches the confirm screen via the typed `EXTRA_INTENT` extra
 > (API 33+) with a classic-installer fallback when it is missing or will not
@@ -207,10 +207,10 @@ own broken updater on HyperOS: download the newest APK once from
 the downloaded file and Install (the two outdated `701 kB` copies in Downloads
 can be deleted); every later update then works in-app.
 
-The same one-time manual step applies to **v1.1.33/v1.1.34 on Infinix/XOS**
+The same one-time manual step applies to **v1.1.33–v1.1.35 on Infinix/XOS**
 (the two-step regression above): that copy's own updater is the broken thing,
 so it cannot be trusted to install the fix by itself. Download
-`sj-price-desk-1.1.35.apk` (and/or `sj-price-desk-admin-1.1.35.apk`) once from
+`sj-price-desk-1.1.36.apk` (and/or `sj-price-desk-admin-1.1.36.apk`) once from
 <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> in the browser and
 tap Install — same signer, so it is an in-place update and saved
 rates/alerts (customer) or inventory/bills/audit log/settings (admin) stay

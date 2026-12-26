@@ -746,7 +746,7 @@ public class MainActivity extends Activity {
             return;
         }
         installSessionInProgress = true;
-        // Silent first (restored in v1.1.35): v1.1.33/1.1.34 forced
+        // Silent first (restored in v1.1.36): v1.1.33/1.1.34 forced
         // USER_ACTION_REQUIRED on every device, and on some firmwares the
         // download then finished with no Install screen at all — the
         // required-action confirm hand-off never surfaced (reported on
