@@ -64,8 +64,8 @@ Mirrors `android/admin/` — an owner's tool, not for customers:
   the admin build wires none (unlike the customer app).
 - **No self-updater** — the Android build's APK self-update via DownloadManager
   is intentionally not ported; see the table below.
-- No seasonal icon aliases, no launch-page swaps: same iOS rationale as the
-  customer app.
+- **Seasonal icons included** (shared `SeasonalIcon.swift`) — same
+  system-confirmation trade-off as the customer app, see below.
 
 ## Shared properties (both apps)
 
@@ -75,8 +75,8 @@ Mirrors `android/admin/` — an owner's tool, not for customers:
   required-reason APIs). All network traffic is HTTPS; App Transport
   Security has no exceptions.
 - iOS 15.0+, portrait iPhone only (`TARGETED_DEVICE_FAMILY = 1`).
-- Same app icon and launch screen as Android (the Android app and admin app
-  use identical icons; iOS follows suit).
+- Same app icon, launch screen and **seasonal icon calendar** as Android
+  (the Android app and admin app use identical icons; iOS follows suit).
 
 ## The in-app update check (two steps, nothing self-installs)
 
@@ -111,11 +111,41 @@ re-install from Xcode (or ship via TestFlight).
 | Android feature | Why it is absent on iOS |
 | --- | --- |
 | In-app self-updater (downloads the signed APK from the shop's F-Droid repo and installs it) | Apple App Store Review Guideline **2.5.2** forbids an app downloading or installing code, and sideloaded builds change signing identity. In its place both iPhone apps carry a two-step *update check* (see above): a banner that opens the update destination — TestFlight / the App Store, or today the Releases page. |
-| Seasonal launcher icon swap | Android switches activity-aliases silently. iOS asks the user with a system alert on **every** icon change — daily prompts — and Apple's HIG treats icon changes as user-initiated. The default icon is shown instead. |
 | F-Droid repository publishing | Distribution is TestFlight or the App Store (or a personal-team install for the owner). |
 
-If a silent seasonal icon is ever wanted, the right iOS shape is an explicit
-"Choose your icon" setting, not an automatic daily swap.
+## Seasonal icons (ported from Android — with the iOS trade-off)
+
+Both apps wear the same festival wardrobe as the Android wrappers, driven by
+the same calendar (`seasonal-garnish.js`, Android `seasonKeyFor`):
+
+| Month | Icon |
+| --- | --- |
+| December (and Jan 1–6) | `AppIcon-Santa` |
+| January 7 onwards | `AppIcon-NewYear` |
+| March | `AppIcon-Holi` |
+| April | `AppIcon-Utkal` |
+| June | `AppIcon-Raja` |
+| August | `AppIcon-Tricolour` |
+| October & November | `AppIcon-Diya` |
+| anything else | the default asset-catalog icon |
+
+How it works: `Shared/SeasonalIcon.swift` (one file compiled into both
+apps) computes today's season in the Gregorian calendar and calls
+`setAlternateIconName` whenever the desired icon differs from the current
+one. The seven alternate icons live in `Shared/SeasonalIcons/` (full-bleed
+1024×1024, composited from the Android master cutouts on the brand
+`#070506`) and are declared once per app under `CFBundleIcons →
+CFBundleAlternateIcons` in each `Info.plist`.
+
+**The iOS trade-off, honestly:** unlike Android's silent activity-alias
+switch, iOS shows a **system confirmation alert** on **every** icon change
+("You have changed the icon for …") and no app can suppress it. The alert
+fires only when the icon actually transitions — roughly seven times a
+year — but if that ever feels noisy, the honest fix is an explicit
+"choose your icon" setting wired to the same alternates, not a daily
+auto-swap. If the alert ever goes unanswered the app keeps working; the
+icon just changes whenever the next launch confirms.
+
 
 ## Build & run (requires a Mac)
 
@@ -192,6 +222,7 @@ Customer app (`SJPriceDesk.xcodeproj`):
 | Local origin + offline | `SJPriceDesk/LocalSchemeHandler.swift` | `sjpricedesk://local/…`; bundled assets, live-first JSON, offline 404s for `sw.js` and `/admin/` |
 | Price-alert notifications | `SJPriceDesk/NotificationBridge.swift` | `UNUserNotificationCenter`; keeps `window.__SJNativePermission` in sync |
 | In-app update check | `Shared/UpdateCheck.swift` | One file compiled into both apps; fetches the published `package.json`, shows a one-tap banner, opens `updateURL` |
+| Seasonal icons | `Shared/SeasonalIcon.swift`, `Shared/SeasonalIcons/` | One calendar for both apps; `setAlternateIconName`, iOS system alert on each change |
 | Web asset sync | `scripts/sync-web-assets.sh` | Build phase; copies the PWA shell into the app at build time; fails the build if a required file is missing |
 | App identity | `SJPriceDesk/Info.plist`, `PrivacyInfo.xcprivacy`, `Assets.xcassets` | Bundle id `io.github.satyanarayanjewellery.pricedesk`, portrait-only, light-content status bar, launch screen #070506 |
 

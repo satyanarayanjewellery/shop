@@ -47,6 +47,7 @@ struct ContentView: View {
         }
         .onAppear {
             updateCheck.check()
+            SeasonalIcon.applyIfNeeded()
         }
         .onChange(of: scenePhase) { phase in
             // The customer can be away flipping the switch in Settings;

@@ -68,5 +68,60 @@
 		<string>itms</string>
 		<string>maps</string>
 	</array>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>AppIcon-Santa</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-Santa</string>
+				</array>
+			</dict>
+			<key>AppIcon-NewYear</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-NewYear</string>
+				</array>
+			</dict>
+			<key>AppIcon-Holi</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-Holi</string>
+				</array>
+			</dict>
+			<key>AppIcon-Utkal</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-Utkal</string>
+				</array>
+			</dict>
+			<key>AppIcon-Raja</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-Raja</string>
+				</array>
+			</dict>
+			<key>AppIcon-Tricolour</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-Tricolour</string>
+				</array>
+			</dict>
+			<key>AppIcon-Diya</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIcon-Diya</string>
+				</array>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>

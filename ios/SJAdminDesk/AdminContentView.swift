@@ -31,6 +31,7 @@ struct AdminContentView: View {
         }
         .onAppear {
             updateCheck.check()
+            SeasonalIcon.applyIfNeeded()
         }
     }
 }

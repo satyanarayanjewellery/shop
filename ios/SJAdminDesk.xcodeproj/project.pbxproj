@@ -13,6 +13,14 @@
 		9AE3491047CF4324AD116F9A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8BF00FAD651D460D9D60F22E /* Assets.xcassets */; };
 		A32EBDB5670A4C12BB43DDA2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */; };
 		8FE2D4F602837AEB12C5B4F7 /* UpdateCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FD1C3E5F12769DA01B4A3E6 /* UpdateCheck.swift */; };
+		96D922FE14C5EBAF38C2BAED /* AppIcon-Santa.png in Resources */ = {isa = PBXBuildFile; fileRef = 667EC600F2A2EC80C039B610 /* AppIcon-Santa.png */; };
+		CF9D7757BF86C22618178B93 /* AppIcon-NewYear.png in Resources */ = {isa = PBXBuildFile; fileRef = 487929B15788F751F6255B91 /* AppIcon-NewYear.png */; };
+		75CC3D0263385F5F69A73618 /* AppIcon-Holi.png in Resources */ = {isa = PBXBuildFile; fileRef = 9BE79DD7E036843E5D2B4B1C /* AppIcon-Holi.png */; };
+		8D43151585E63EE663FDC4B6 /* AppIcon-Utkal.png in Resources */ = {isa = PBXBuildFile; fileRef = 43CEE4EB5EEFCB411AD38173 /* AppIcon-Utkal.png */; };
+		921213F728F29CBA3B2257D3 /* AppIcon-Raja.png in Resources */ = {isa = PBXBuildFile; fileRef = 22FE9BB5591A2513EBAB67AA /* AppIcon-Raja.png */; };
+		B87777241D8AA016C673F18A /* AppIcon-Tricolour.png in Resources */ = {isa = PBXBuildFile; fileRef = B63A1753A638526228F9CCB3 /* AppIcon-Tricolour.png */; };
+		D2F479D4B3760B2868090E6C /* AppIcon-Diya.png in Resources */ = {isa = PBXBuildFile; fileRef = 2E0D2966986F8B641D395687 /* AppIcon-Diya.png */; };
+		A8C9B16E1ACC66DF6C17A72C /* SeasonalIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B44F05CEDC5DBEFA6E0D9CB1 /* SeasonalIcon.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -25,6 +33,14 @@
 		BE8E649CD7B94959985C527D /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = SOURCE_ROOT; };
 		F3A1C92E5B7D4C638A2B6D10 /* SJAdminDesk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SJAdminDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7FD1C3E5F12769DA01B4A3E6 /* UpdateCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/UpdateCheck.swift; sourceTree = SOURCE_ROOT; };
+		667EC600F2A2EC80C039B610 /* AppIcon-Santa.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Santa.png; sourceTree = SOURCE_ROOT; };
+		487929B15788F751F6255B91 /* AppIcon-NewYear.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-NewYear.png; sourceTree = SOURCE_ROOT; };
+		9BE79DD7E036843E5D2B4B1C /* AppIcon-Holi.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Holi.png; sourceTree = SOURCE_ROOT; };
+		43CEE4EB5EEFCB411AD38173 /* AppIcon-Utkal.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Utkal.png; sourceTree = SOURCE_ROOT; };
+		22FE9BB5591A2513EBAB67AA /* AppIcon-Raja.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Raja.png; sourceTree = SOURCE_ROOT; };
+		B63A1753A638526228F9CCB3 /* AppIcon-Tricolour.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Tricolour.png; sourceTree = SOURCE_ROOT; };
+		2E0D2966986F8B641D395687 /* AppIcon-Diya.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shared/SeasonalIcons/AppIcon-Diya.png; sourceTree = SOURCE_ROOT; };
+		B44F05CEDC5DBEFA6E0D9CB1 /* SeasonalIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/SeasonalIcon.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,6 +73,14 @@
 				150CEF09E42442C19675838B /* PrivacyInfo.xcprivacy */,
 				0221192004F14B7C9CC4E070 /* Info.plist */,
 				7FD1C3E5F12769DA01B4A3E6 /* UpdateCheck.swift */,
+				667EC600F2A2EC80C039B610 /* AppIcon-Santa.png */,
+				487929B15788F751F6255B91 /* AppIcon-NewYear.png */,
+				9BE79DD7E036843E5D2B4B1C /* AppIcon-Holi.png */,
+				43CEE4EB5EEFCB411AD38173 /* AppIcon-Utkal.png */,
+				22FE9BB5591A2513EBAB67AA /* AppIcon-Raja.png */,
+				B63A1753A638526228F9CCB3 /* AppIcon-Tricolour.png */,
+				2E0D2966986F8B641D395687 /* AppIcon-Diya.png */,
+				B44F05CEDC5DBEFA6E0D9CB1 /* SeasonalIcon.swift */,
 			);
 			path = SJAdminDesk;
 			sourceTree = "<group>";
@@ -139,6 +163,13 @@
 			files = (
 				9AE3491047CF4324AD116F9A /* Assets.xcassets in Resources */,
 				A32EBDB5670A4C12BB43DDA2 /* PrivacyInfo.xcprivacy in Resources */,
+				96D922FE14C5EBAF38C2BAED /* AppIcon-Santa.png in Resources */,
+				CF9D7757BF86C22618178B93 /* AppIcon-NewYear.png in Resources */,
+				75CC3D0263385F5F69A73618 /* AppIcon-Holi.png in Resources */,
+				8D43151585E63EE663FDC4B6 /* AppIcon-Utkal.png in Resources */,
+				921213F728F29CBA3B2257D3 /* AppIcon-Raja.png in Resources */,
+				B87777241D8AA016C673F18A /* AppIcon-Tricolour.png in Resources */,
+				D2F479D4B3760B2868090E6C /* AppIcon-Diya.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,6 +184,7 @@
 				2183F5C52B2B4E708263985D /* AdminContentView.swift in Sources */,
 				23F9FAA0DA204373A9F7C423 /* AdminWebView.swift in Sources */,
 				8FE2D4F602837AEB12C5B4F7 /* UpdateCheck.swift in Sources */,
+				A8C9B16E1ACC66DF6C17A72C /* SeasonalIcon.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
