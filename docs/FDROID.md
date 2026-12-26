@@ -271,6 +271,51 @@ Local equivalent without CI: follow the official
 *“Setup an F-Droid App Repo”* guide (<https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/>)
 with the same keystore.
 
+## GitHub Packages (Maven-compatible APK registry)
+
+GitHub Packages has no native APK registry, so the `Android (F-Droid)`
+workflow also publishes both **signed release APKs** to GitHub's
+Maven-compatible registry. Each APK is a separate repository-scoped package
+using Maven's standard layout, and GitHub automatically links the package to
+this repository:
+
+| App | Package coordinates | APK path |
+|---|---|---|
+| SJ Price Desk | `io.github.satyanarayanjewellery.pricedesk:pricedesk:<version>` | `io/github/satyanarayanjewellery/pricedesk/<version>/pricedesk-<version>.apk` |
+| SJ Admin Desk | `io.github.satyanarayanjewellery.pricedesk.admin:admin:<version>` | `io/github/satyanarayanjewellery/pricedesk/admin/<version>/admin-<version>.apk` |
+
+Direct downloads use:
+
+```text
+https://maven.pkg.github.com/satyanarayanjewellery/shop/<package path>
+```
+
+For example, for `1.1.37`:
+
+```text
+https://maven.pkg.github.com/satyanarayanjewellery/shop/io/github/satyanarayanjewellery/pricedesk/1.1.37/pricedesk-1.1.37.apk
+https://maven.pkg.github.com/satyanarayanjewellery/shop/io/github/satyanarayanjewellery/pricedesk/admin/1.1.37/admin-1.1.37.apk
+```
+
+GitHub requires a token to download Maven packages even though this repository
+and its packages are public. Use a personal access token with `read:packages`
+(or a `GITHUB_TOKEN` with `packages: read`):
+
+```bash
+curl -L \
+  -H "Authorization: Bearer $GITHUB_TOKEN" \
+  -o sj-price-desk-1.1.37.apk \
+  https://maven.pkg.github.com/satyanarayanjewellery/shop/io/github/satyanarayanjewellery/pricedesk/1.1.37/pricedesk-1.1.37.apk
+```
+
+A Maven/Gradle client needs the same authentication and a repository entry
+pointing at `https://maven.pkg.github.com/satyanarayanjewellery/shop`. This
+channel publishes the signed release APK only: debug builds remain Actions
+artifacts/Release test assets, and a throwaway-key bootstrap build is skipped
+exactly as it is skipped for GitHub Releases and F-Droid. GitHub Releases,
+the own-F-Droid repo, and these packages continue to receive identical signed
+release APKs.
+
 ## Admin Desk app (SJ Admin Desk)
 
 The shop also ships a **second**, dependency-free wrapper for the private Admin

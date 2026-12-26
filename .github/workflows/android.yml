@@ -315,6 +315,110 @@ jobs:
             echo "::warning::Release v${VERSION} does not exist yet; APKs are in the artifacts instead"
           fi
 
+      # GitHub Packages: GitHub has no native APK registry, so these releases
+      # use its Maven-compatible registry with Maven's standard directory
+      # layout. Each APK is its own repository-scoped package
+      # (io.github.satyanarayanjewellery.pricedesk and ...pricedesk.admin) and
+      # carries a minimal POM so Maven/Gradle clients can resolve metadata.
+      # GitHub requires a token even for public Maven packages, so the built-in
+      # GITHUB_TOKEN both authenticates the PUTs and links the packages to this
+      # repository. Only the signed release APK is published; the debug APKs
+      # remain Actions artifacts/Release test assets, and a throwaway-key
+      # bootstrap build is skipped exactly as it is skipped for Releases.
+      - name: Publish APKs to GitHub Packages
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        permissions:
+          contents: read
+          packages: write
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAVE_SIGNING_SECRET: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$HAVE_SIGNING_SECRET" != "true" ]; then
+            echo "::warning::No release signing secret configured; signed release APKs are not published to GitHub Packages (debug test builds only), so no throwaway-key build is published there"
+            exit 0
+          fi
+          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read the version from package.json"
+            exit 1
+          fi
+          MAVEN_BASE="https://maven.pkg.github.com/${GITHUB_REPOSITORY_OWNER}/${GITHUB_REPOSITORY_NAME}"
+          PACKAGES="io.github.satyanarayanjewellery.pricedesk io.github.satyanarayanjewellery.pricedesk.admin"
+          APK_DIR="$RUNNER_TEMP/github-packages"
+          mkdir -p "$APK_DIR"
+          cp "$GITHUB_WORKSPACE/android/sj-price-desk-release.apk" "$APK_DIR/sj-price-desk-${VERSION}.apk"
+          cp "$GITHUB_WORKSPACE/android/sj-price-desk-admin-release.apk" "$APK_DIR/sj-price-desk-admin-${VERSION}.apk"
+          # Maven layout: groupId path / artifactId / version. The artifact and
+          # file names differ from the product name; both are valid Maven names.
+          declare -A ARTIFACT_FILES=(
+            [io.github.satyanarayanjewellery.pricedesk]="sj-price-desk-${VERSION}.apk"
+            [io.github.satyanarayanjewellery.pricedesk.admin]="sj-price-desk-admin-${VERSION}.apk"
+          )
+          for package in $PACKAGES; do
+            artifact="${package##*.}"
+            apk="${ARTIFACT_FILES[$package]}"
+            work="$APK_DIR/$package"
+            target="$work/$package/$VERSION"
+            mkdir -p "$target"
+            cat > "$target/$artifact-$VERSION.pom" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>$package</groupId>
+            <artifactId>$artifact</artifactId>
+            <version>$VERSION</version>
+            <packaging>apk</packaging>
+            <name>SJ Price Desk Android APK</name>
+            <description>Signed Android release APK published from the satyanarayanjewellery/shop Android workflow.</description>
+            <url>https://github.com/${GITHUB_REPOSITORY}</url>
+            <licenses>
+              <license>
+                <name>Apache License, Version 2.0</name>
+                <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+              </license>
+            </licenses>
+          </project>
+          EOF
+            upload() {
+              local file="$1" path="$2"
+              printf 'PUT %s\n' "$MAVEN_BASE/$path"
+              env curl --fail --silent --show-error --request PUT \
+                --header "Authorization: Bearer ${GH_TOKEN}" \
+                --header "Content-Type: application/octet-stream" \
+                --data-binary "@${file}" \
+                "${MAVEN_BASE}/${path}"
+              printf ' -> %s bytes uploaded\n' "$(wc -c < "$file")"
+            }
+            upload "$APK_DIR/$apk" "$package/$VERSION/$artifact-$VERSION.apk"
+            upload "$target/$artifact-$VERSION.pom" "$package/$VERSION/$artifact-$VERSION.pom"
+            # Maven clients need package-level metadata to list versions without
+            # guessing directory listings. Rewrite it per package before upload.
+            cat > "$work/maven-metadata.xml" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <metadata>
+            <groupId>$package</groupId>
+            <artifactId>$artifact</artifactId>
+            <versioning>
+              <latest>$VERSION</latest>
+              <release>$VERSION</release>
+              <versions>
+                <version>$VERSION</version>
+              </versions>
+              <lastUpdated>$(date -u +%Y%m%d%H%M%S)</lastUpdated>
+            </versioning>
+          </metadata>
+          EOF
+            upload "$work/maven-metadata.xml" "$package/maven-metadata.xml"
+            echo "Published $package:$artifact:$VERSION to GitHub Packages"
+          done
+          echo "GitHub Packages APK download URLs:"
+          printf '  %s/io/github/satyanarayanjewellery/pricedesk/%s/sj-price-desk-%s.apk\n' "$MAVEN_BASE" "$VERSION" "$VERSION"
+          printf '  %s/io/github/satyanarayanjewellery/pricedesk/admin/%s/sj-price-desk-admin-%s.apk\n' "$MAVEN_BASE" "$VERSION" "$VERSION"
+
       # Own F-Droid repository: fdroidserver indexes the signed release APK,
       # and the generated repo files are committed back to the branch so GitHub
       # Pages serves them at /shop/fdroid/repo/ for F-Droid auto-updates.
