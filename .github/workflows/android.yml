@@ -360,8 +360,10 @@ jobs:
           mkdir -p "$APK_DIR"
           cp "$GITHUB_WORKSPACE/android/sj-price-desk-release.apk" "$APK_DIR/sj-price-desk-${VERSION}.apk"
           cp "$GITHUB_WORKSPACE/android/sj-price-desk-admin-release.apk" "$APK_DIR/sj-price-desk-admin-${VERSION}.apk"
-          # Maven layout: groupId path / artifactId / version. The artifact and
-          # file names differ from the product name; both are valid Maven names.
+          # Maven layout: slash-expanded groupId path / artifactId / version
+          # (e.g. io/github/satyanarayanjewellery/pricedesk/pricedesk/1.1.41).
+          # The artifact and file names differ from the product name; both are
+          # valid Maven names.
           declare -A ARTIFACT_FILES=(
             [io.github.satyanarayanjewellery.pricedesk]="sj-price-desk-${VERSION}.apk"
             [io.github.satyanarayanjewellery.pricedesk.admin]="sj-price-desk-admin-${VERSION}.apk"
@@ -369,8 +371,10 @@ jobs:
           for package in $PACKAGES; do
             artifact="${package##*.}"
             apk="${ARTIFACT_FILES[$package]}"
+            group_path="${package//./\/}"
+            maven_path="$group_path/$artifact/$VERSION"
             work="$APK_DIR/$package"
-            target="$work/$package/$VERSION"
+            target="$work/$artifact/$VERSION"
             mkdir -p "$target"
             cat > "$target/$artifact-$VERSION.pom" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
@@ -394,19 +398,37 @@ jobs:
           </project>
           EOF
             upload() {
-              local file="$1" path="$2"
-              printf 'PUT %s\n' "$MAVEN_BASE/$path"
-              env curl --fail --silent --show-error --request PUT \
+              # Report the HTTP status and response body on failure: GitHub
+              # Packages answers bad coordinates with terse 4xx bodies that
+              # must surface in the run log, not vanish behind `--fail`.
+              local file="$1" path="$2" fatal="${3:-true}" code resp="$RUNNER_TEMP/upload-resp.txt"
+              code=$(curl --silent --show-error --output "$resp" \
+                --write-out '%{http_code}' --request PUT \
                 --header "Authorization: Bearer ${GH_TOKEN}" \
                 --header "Content-Type: application/octet-stream" \
                 --data-binary "@${file}" \
-                "${MAVEN_BASE}/${path}"
-              printf ' -> %s bytes uploaded\n' "$(wc -c < "$file")"
+                "${MAVEN_BASE}/${path}") || {
+                  echo "::error title=GitHub Packages upload failed::curl error uploading $path"
+                  sed 's/^/    /' "$resp"
+                  exit 1
+                }
+              if [ "$code" != "200" ] && [ "$code" != "201" ] && [ "$code" != "202" ]; then
+                echo "::error title=GitHub Packages upload failed::PUT ${MAVEN_BASE}/${path} -> HTTP ${code}"
+                sed 's/^/    /' "$resp"
+                if [ "$fatal" = "true" ]; then exit 1; fi
+                echo "::warning::Continuing: the package itself is published; only auxiliary metadata failed"
+                return 0
+              fi
+              printf 'PUT %s -> HTTP %s (%s bytes)\n' "$path" "$code" "$(wc -c < "$file")"
             }
-            upload "$APK_DIR/$apk" "$package/$VERSION/$artifact-$VERSION.apk"
-            upload "$target/$artifact-$VERSION.pom" "$package/$VERSION/$artifact-$VERSION.pom"
+            # The POM defines the package coordinates, so upload it before the
+            # artifact; the registry validates the artifact path against it.
+            upload "$target/$artifact-$VERSION.pom" "$maven_path/$artifact-$VERSION.pom"
+            upload "$APK_DIR/$apk" "$maven_path/$artifact-$VERSION.apk"
             # Maven clients need package-level metadata to list versions without
             # guessing directory listings. Rewrite it per package before upload.
+            # Best-effort: GitHub regenerates metadata for the package page
+            # itself, so a metadata rejection must not fail the publish.
             cat > "$work/maven-metadata.xml" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <metadata>
@@ -422,12 +444,12 @@ jobs:
             </versioning>
           </metadata>
           EOF
-            upload "$work/maven-metadata.xml" "$package/maven-metadata.xml"
+            upload "$work/maven-metadata.xml" "$group_path/$artifact/maven-metadata.xml" false
             echo "Published $package:$artifact:$VERSION to GitHub Packages"
           done
           echo "GitHub Packages APK download URLs:"
-          printf '  %s/io/github/satyanarayanjewellery/pricedesk/%s/sj-price-desk-%s.apk\n' "$MAVEN_BASE" "$VERSION" "$VERSION"
-          printf '  %s/io/github/satyanarayanjewellery/pricedesk/admin/%s/sj-price-desk-admin-%s.apk\n' "$MAVEN_BASE" "$VERSION" "$VERSION"
+          printf '  %s/io/github/satyanarayanjewellery/pricedesk/pricedesk/%s/pricedesk-%s.apk\n' "$MAVEN_BASE" "$VERSION" "$VERSION"
+          printf '  %s/io/github/satyanarayanjewellery/pricedesk/admin/admin/%s/admin-%s.apk\n' "$MAVEN_BASE" "$VERSION" "$VERSION"
 
       # Own F-Droid repository: fdroidserver indexes the signed release APK,
       # and the generated repo files are committed back to the branch so GitHub
