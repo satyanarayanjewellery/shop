@@ -344,12 +344,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HAVE_SIGNING_SECRET: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
         run: |
-          set -euo pipefail
+          # Every failure must be visible in check-run annotations: the CI log
+          # itself is not always reachable for debugging. -E runs the ERR trap
+          # inside functions and command substitutions; the trap names the
+          # exact line and command that failed.
+          set -Eeuo pipefail
+          trap 'echo "::error title=Android publish crashed::line ${LINENO}: ${BASH_COMMAND}"' ERR
           if [ "$HAVE_SIGNING_SECRET" != "true" ]; then
             echo "::warning::No release signing secret configured; signed release APKs are not published to GitHub Packages (debug test builds only), so no throwaway-key build is published there"
             exit 0
           fi
-          VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
+          VERSION=$(awk -F'"' '/"version"/{print $4; exit}' package.json)
           if [ -z "$VERSION" ]; then
             echo "::error::Could not read the version from package.json"
             exit 1
@@ -358,6 +363,12 @@ jobs:
           PACKAGES="io.github.satyanarayanjewellery.pricedesk io.github.satyanarayanjewellery.pricedesk.admin"
           APK_DIR="$RUNNER_TEMP/github-packages"
           mkdir -p "$APK_DIR"
+          for src in "sj-price-desk-release.apk" "sj-price-desk-admin-release.apk"; do
+            if [ ! -f "$GITHUB_WORKSPACE/android/$src" ]; then
+              echo "::error title=Android publish crashed::missing build output android/$src (build step did not produce it)"
+              exit 1
+            fi
+          done
           cp "$GITHUB_WORKSPACE/android/sj-price-desk-release.apk" "$APK_DIR/sj-price-desk-${VERSION}.apk"
           cp "$GITHUB_WORKSPACE/android/sj-price-desk-admin-release.apk" "$APK_DIR/sj-price-desk-admin-${VERSION}.apk"
           # Maven layout: slash-expanded groupId path / artifactId / version
@@ -402,6 +413,7 @@ jobs:
               # Packages answers bad coordinates with terse 4xx bodies that
               # must surface in the run log, not vanish behind `--fail`.
               local file="$1" path="$2" fatal="${3:-true}" code resp="$RUNNER_TEMP/upload-resp.txt"
+              echo "::notice title=GitHub Packages upload::PUT $path ($(wc -c < "$file") bytes)"
               code=$(curl --silent --show-error --output "$resp" \
                 --write-out '%{http_code}' --request PUT \
                 --header "Authorization: Bearer ${GH_TOKEN}" \
@@ -409,7 +421,7 @@ jobs:
                 --data-binary "@${file}" \
                 "${MAVEN_BASE}/${path}") || {
                   echo "::error title=GitHub Packages upload failed::curl error uploading $path"
-                  sed 's/^/    /' "$resp"
+                  sed 's/^/    /' "$resp" 2>/dev/null || true
                   exit 1
                 }
               if [ "$code" != "200" ] && [ "$code" != "201" ] && [ "$code" != "202" ]; then
