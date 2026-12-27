@@ -4,11 +4,11 @@
   "gold": {
     "importDutyPct": 15,
     "gstPct": 3,
-    "retailPremiumPct": 1.9,
+    "retailPremiumPct": 1.85,
     "buyPremiumPct": 0,
     "effectiveFrom": "2026-05-13",
     "verifiedOn": "2026-11-28",
-    "note": "10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.9% Cuttack retail board spread",
+    "note": "10% Basic Customs Duty + 5% AIDC (Customs Notification 16/2026, effective 13 May 2026); 3% GST unchanged after GST 2.0; +1.85% Cuttack retail board spread",
     "sources": [
       "https://www.cbic.gov.in/entities/view-sticky/38",
       "https://www.indiabudget.gov.in/"
