@@ -1,0 +1,1 @@
+The News feed now carries clearly labelled sponsored slots between stories — for this shop's own offers and, in future, local advertisers who buy a slot. Ads never appear on the rate board, and no ad network or tracking was added. Everything else shop-side refreshed as usual.
