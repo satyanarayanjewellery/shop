@@ -141,10 +141,10 @@ test('the stylesheet paints nothing with a raw palette colour outside the token 
 
 // ---------- theme controller ----------
 
-test('boot.js applies the saved or OS theme before first paint and stays CSP-safe', () => {
+test('boot.js applies the saved theme and defaults to dark before first paint, staying CSP-safe', () => {
   assert.doesNotThrow(() => new vm.Script(bootJs, { filename: 'admin/boot.js' }));
   assert.match(bootJs, /sj_admin_theme_v1/, 'boot must read the saved theme key');
-  assert.match(bootJs, /prefers-color-scheme: light/, 'boot must fall back to the OS preference');
+  assert.match(bootJs, /: 'dark'/, 'boot must default to the dark (Studio Onyx) theme when no preference is saved');
   assert.match(bootJs, /setAttribute\('data-theme', theme\)/, 'boot must paint the theme on <html>');
   // External script: the CSP allows 'self' but blocking an inline block would silently drop it.
   assert.match(adminHtml, /<script src="boot\.js"><\/script>/);
