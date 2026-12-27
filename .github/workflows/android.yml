@@ -49,6 +49,11 @@ on:
       - 'admin/**'
       - 'android/**'
       - 'fastlane/**'
+      # A change to this workflow file must itself republish: if the file was
+      # broken (invalid YAML, bad step key), every run since the break died in
+      # 0s and fdroid/repo went stale — so the fixing commit has to rebuild and
+      # push a fresh index, not wait for the next version bump.
+      - '.github/workflows/android.yml'
 
 permissions:
   contents: read
