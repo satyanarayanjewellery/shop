@@ -28,6 +28,11 @@ on:
     paths:
       - 'android/**'
       - 'fastlane/**'
+      # Validate the Android build whenever this workflow itself changes: a
+      # workflow edit that breaks the file (or the build) must fail the PR, not
+      # be discovered only after merge — by which point phones have already
+      # stopped receiving F-Droid updates.
+      - '.github/workflows/android.yml'
   # Triggered by every version bump on main (CI requires package.json +1 on
   # every shipped-code update). Deliberately excludes fdroid/**, so the index
   # commits this workflow pushes can never trigger a publish loop. A release
@@ -58,6 +63,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      # GitHub Packages publish step (Maven layout) needs its own scope; a step
+      # cannot declare permissions, so the whole job carries it.
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -327,9 +335,6 @@ jobs:
       # bootstrap build is skipped exactly as it is skipped for Releases.
       - name: Publish APKs to GitHub Packages
         if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-        permissions:
-          contents: read
-          packages: write
         env:
           GH_TOKEN: ${{ github.token }}
           HAVE_SIGNING_SECRET: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
