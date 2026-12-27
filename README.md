@@ -12,8 +12,9 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 | **Admin Desk** (private PWA) | https://satyanarayanjewellery.github.io/shop/admin/ |
 
 Both apps are also available as installable, dependency-free Android APKs from the
-shop's own F-Droid repository at <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> —
-**SJ Price Desk** (customer) and **SJ Admin Desk** (owner). See `docs/FDROID.md`.
+shop's own F-Droid repository at <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> and
+from GitHub Packages (its Maven-compatible registry) — **SJ Price Desk** (customer) and
+**SJ Admin Desk** (owner). See `docs/FDROID.md`.
 If Google Play Protect warns *“Harmful app blocked”* on a direct APK download, verify
 the file's SHA-256 against the repo index before choosing *Install anyway* — see
 `docs/PLAY_PROTECT_APPEAL.md`.
@@ -39,7 +40,7 @@ the file's SHA-256 against the repo index before choosing *Install anyway* — s
 | `sw.js`, `admin/sw.js` | Offline app-shell service workers (isolated scopes & cache namespaces) |
 | `manifest.webmanifest`, `admin/manifest.webmanifest` | PWA manifests (two disjoint apps) |
 | `scripts/` | Version bumper & syntax checker |
-| `test/` | Node test suite (`node --test`, 300 tests) |
+| `test/` | Node test suite (`node --test`, 301 tests) |
 | `.github/` | CI, security, release & audit automation |
 | `AGENTS.md` | Repository guidelines, incl. the mandatory `+1` version rule |
 | `SECURITY_TESTING.md` | Security testing notes & procedures |

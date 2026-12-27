@@ -24,7 +24,7 @@ Zero-build PWA shop for Satyanarayan Jewellers, Cuttack. Two isolated apps, no b
 | `catalog/products.json` | — | Published catalogue (`"sample": true` = demo) | Keep `sample` field when replacing samples. |
 | `scripts/bump-version.mjs` | 340 | Version bumper + verifier | Run `npm run version:bump`, never hand-edit versions. |
 | `scripts/check-syntax.mjs` | 37 | Compiles (never executes) all shipped scripts | Run via `npm run check:syntax`. |
-| `test/*.test.mjs` | 21 files | **The real spec.** 300 tests pin pricing math, colours, versions, SW, security, bots | Read the relevant test file *before* changing behaviour. |
+| `test/*.test.mjs` | 21 files | **The real spec.** 301 tests pin pricing math, colours, versions, SW, security, bots | Read the relevant test file *before* changing behaviour. |
 
 ## Golden rules (CI fails if you break these)
 
