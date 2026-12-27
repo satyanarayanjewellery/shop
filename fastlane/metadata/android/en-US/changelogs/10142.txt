@@ -1,0 +1,1 @@
+Both the Customer Storefront and Admin Desk now open in dark mode by default. The theme toggle still lets you choose light mode, and your saved preference is remembered.

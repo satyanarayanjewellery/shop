@@ -6,9 +6,8 @@
   var THEME_KEY = 'sj_admin_theme_v1';
   try {
     var saved = localStorage.getItem(THEME_KEY);
-    var theme = saved === 'light' || saved === 'dark'
-      ? saved
-      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    // Default to the dark Studio Onyx theme; only an explicit "light" choice opens the bright showroom.
+    var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme === 'light' ? '#F6F1E7' : '#0B0908');
