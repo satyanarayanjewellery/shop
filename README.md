@@ -12,8 +12,9 @@ with charts, a jewellery calculator, counter billing and the Mintu assistant.
 | **Admin Desk** (private PWA) | https://satyanarayanjewellery.github.io/shop/admin/ |
 
 Both apps are also available as installable, dependency-free Android APKs from the
-shop's own F-Droid repository at <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> —
-**SJ Price Desk** (customer) and **SJ Admin Desk** (owner). See `docs/FDROID.md`.
+shop's own F-Droid repository at <https://satyanarayanjewellery.github.io/shop/fdroid/repo/> and
+from GitHub Packages (its Maven-compatible registry) — **SJ Price Desk** (customer) and
+**SJ Admin Desk** (owner). See `docs/FDROID.md`.
 If Google Play Protect warns *“Harmful app blocked”* on a direct APK download, verify
 the file's SHA-256 against the repo index before choosing *Install anyway* — see
 `docs/PLAY_PROTECT_APPEAL.md`.
