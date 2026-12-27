@@ -70,7 +70,9 @@ token clears WCAG AA 4.5:1 on every surface in both themes (pinned by
 `test/admin-redesign.test.mjs`).
 
 **Admin desk** — counter billing & GST bill slips, smart inventory with auto-pricing,
-order book with advance rate-locks, photo/video upload studio, exchange comparison
+order book with advance rate-locks, photo/video upload studio (making charges per piece
+as a percentage of metal value **or** as ₹ per gram — chosen at upload/edit time, honoured
+by Auto ₹, live reprice, bill slips and the storefront price breakup), exchange comparison
 against 100+ bullion markets, market accuracy & price parity calibration, statutory
 duty & GST editor, showroom QR price tags, and daily rate broadcast. Operations extras:
 low-stock alerts with a printable inventory sheet, a device-local audit log of every

@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.41';
-const ADMIN_APP_VERSION = 'v1.1.41 Beta';
+const APP_VERSION = 'v1.1.42';
+const ADMIN_APP_VERSION = 'v1.1.42 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -6547,7 +6547,7 @@ async function publishItemToGitHub(item, mediaBlobs) {
     category: item.category,
     purity: item.purity || '',
     weight: Number(item.weight) || 0,
-    makingPct: Math.max(0, Number(item.makingPct) || 0),
+    ...resolveItemMaking(item),
     price: Number(item.price) || 0,
     priceBasis: Number(item.price) > 0 ? (item.priceBasis || 'metal_making_gst') : '',
     sku: item.sku || '',
@@ -6603,7 +6603,11 @@ async function updatePublishedItemOnGitHub(updatedFields) {
       category: updatedFields.category,
       purity: updatedFields.purity,
       weight: updatedFields.weight,
-      makingPct: Math.max(0, Number(updatedFields.makingPct ?? x.makingPct) || 0),
+      ...resolveItemMaking({
+        makingType: updatedFields.makingType ?? x.makingType,
+        makingPct: updatedFields.makingPct ?? x.makingPct,
+        makingPerGram: updatedFields.makingPerGram ?? x.makingPerGram
+      }),
       price: updatedFields.price,
       priceBasis: Number(updatedFields.price) > 0
         ? (updatedFields.priceBasis || x.priceBasis || 'metal_making_gst')
@@ -6635,15 +6639,25 @@ async function repriceAllInlinePublishedOnGitHub() {
   let count = 0;
   const updatedList = remote.items.map((x) => {
     if (!x || !(Number(x.weight) > 0)) return x;
+    const making = resolveItemMaking(x);
     const est = computeInlineAutoItemPrice({
       category: x.category || 'Gold',
       purity: x.purity || '',
       weight: Number(x.weight),
-      makingPct: Number(x.makingPct) > 0 ? Number(x.makingPct) : 10
+      makingType: making.makingType,
+      makingPct: making.makingType === 'pct' && !(making.makingPct > 0) ? 10 : making.makingPct,
+      makingPerGram: making.makingPerGram
     }, prices);
     if (!est) return x;
     count += 1;
-    return { ...x, price: est.grandTotal, makingPct: Number(x.makingPct) > 0 ? Number(x.makingPct) : 10, priceBasis: 'metal_making_gst' };
+    return {
+      ...x,
+      price: est.grandTotal,
+      makingPct: making.makingType === 'pct' && !(making.makingPct > 0) ? 10 : making.makingPct,
+      makingType: making.makingType,
+      makingPerGram: making.makingPerGram,
+      priceBasis: 'metal_making_gst'
+    };
   });
   if (!count) throw new Error('No weighted items found in published inventory to reprice.');
   const putPayload = {
@@ -6655,7 +6669,7 @@ async function repriceAllInlinePublishedOnGitHub() {
   await ghContentsRequest('PUT', CATALOG_MANIFEST_PATH, putPayload);
   productAdmin.publishedItems = productAdmin.publishedItems.map((x) => {
     const match = updatedList.find((u) => u && u.id === x.id);
-    return match ? { ...x, price: match.price, makingPct: match.makingPct, priceBasis: match.priceBasis } : x;
+    return match ? { ...x, price: match.price, makingPct: match.makingPct, makingType: match.makingType, makingPerGram: match.makingPerGram, priceBasis: match.priceBasis } : x;
   });
   return count;
 }
@@ -6769,7 +6783,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.41 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.42 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -6826,8 +6840,11 @@ function adminSuiteMarkup() {
           <label class="col-span-1 sm:col-span-2 text-[11px] text-slate-400">Weight (g)
             <input id="product-weight" type="number" min="0" step="0.001" placeholder="0.000" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
           </label>
-          <label class="col-span-1 sm:col-span-2 text-[11px] text-slate-400">Making (%)
-            <input id="product-making" type="number" min="0" max="100" step="0.1" value="10" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+          <label class="col-span-1 sm:col-span-2 text-[11px] text-slate-400">Making Type
+            <select id="product-making-type" aria-label="Making charge type" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-2.5 text-sm text-white"><option value="pct">Percentage (%)</option><option value="per_g">₹ per gram</option></select>
+          </label>
+          <label class="col-span-1 sm:col-span-2 text-[11px] text-slate-400"><span id="product-making-label">Making (%)</span>
+            <input id="product-making" type="number" min="0" max="100" step="0.1" value="10" aria-label="Making charge percent" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
           </label>
           <label class="col-span-1 sm:col-span-3 text-[11px] text-slate-400">Price ₹ (optional)
             <div class="flex items-center gap-1.5 mt-1">
@@ -6925,8 +6942,11 @@ function adminSuiteMarkup() {
             <label class="text-[11px] text-slate-400">Net Weight (g)
               <input id="inline-bill-wt" type="number" min="0" step="0.001" value="10" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white tabular-nums" />
             </label>
-            <label class="text-[11px] text-slate-400">Making (%)
+            <label class="text-[11px] text-slate-400">Making charge
               <input id="inline-bill-mc" type="number" min="0" step="0.1" value="10" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white tabular-nums" />
+            </label>
+            <label class="text-[11px] text-slate-400">Making Type
+              <select id="inline-bill-mc-type" aria-label="Making charge type" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-white"><option value="pct">% of Metal</option><option value="per_g">₹ per gram</option></select>
             </label>
           </div>
           <div class="flex justify-end pt-1">
@@ -7038,7 +7058,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.41 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.42 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7060,8 +7080,11 @@ function adminSuiteMarkup() {
       <label class="text-[11px] text-slate-400">Weight (g)
         <input id="oedit-wt" type="number" min="0" step="0.001" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white tabular-nums" />
       </label>
-      <label class="text-[11px] text-slate-400">Making (%)
-        <input id="oedit-mc" type="number" min="0" max="100" step="0.1" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white tabular-nums" />
+      <label class="text-[11px] text-slate-400">Making Type
+        <select id="oedit-mc-type" aria-label="Making charge type" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white"><option value="pct">Percentage (%)</option><option value="per_g">₹ per gram</option></select>
+      </label>
+      <label class="text-[11px] text-slate-400"><span id="oedit-mc-label">Making (%)</span>
+        <input id="oedit-mc" type="number" min="0" max="100" step="0.1" aria-label="Making charge percent" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white tabular-nums" />
       </label>
       <label class="text-[11px] text-slate-400">Price ₹ (0 = On request)
         <div class="flex items-center gap-1 mt-1">
@@ -7111,7 +7134,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.41 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.42 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
@@ -7415,6 +7438,7 @@ function renderProducts() {
     const specParts = [];
     if (p.purity) specParts.push(p.purity);
     if (Number(p.weight) > 0) specParts.push(`${Number(p.weight).toLocaleString('en-IN')} g`);
+    if (itemMakingValue(p) > 0) specParts.push(`MC ${itemMakingLabel(p)}`);
     if (p.sku) specParts.push(`#${p.sku}`);
     const stockBadgeHtml = stock === 'made_to_order'
       ? '<span class="shop-stock-pill shop-stock-mto">Made to Order</span>'
@@ -7734,9 +7758,9 @@ function renderProductBreakup() {
   if (!item || !box) return;
   const isSilver = String(item.category || '').toLowerCase() === 'silver';
   const weight = Number(item.weight) || 0;
-  const makingPct = Number(item.makingPct) || 0;
-  const est = (isSilver || item.purity) && makingPct > 0
-    ? computeInlineAutoItemPrice({ category: item.category, purity: item.purity, weight, makingPct }, state.prices)
+  const making = resolveItemMaking(item);
+  const est = (isSilver || item.purity) && weight > 0 && itemMakingValue(item) > 0
+    ? computeInlineAutoItemPrice({ category: item.category, purity: item.purity, weight, ...making }, state.prices)
     : null;
   box.hidden = !(est && est.baseValue > 0);
   if (box.hidden) return;
@@ -7749,7 +7773,7 @@ function renderProductBreakup() {
       ${row('Net weight', `${weight.toLocaleString('en-IN')} g`)}
       ${row(`${metal} rate per gram${item.purity ? ` (${item.purity})` : ''}`, fmtINR(rate, 2))}
       ${row(`Total ${metal.toLowerCase()} value`, formatShopPrice(est.baseValue))}
-      ${row(`Making charges per gram (${makingPct}%)`, fmtINR(est.makingCharges / weight, 2))}
+      ${row(`Making charges per gram (${itemMakingLabel(item)})`, fmtINR(est.makingCharges / weight, 2))}
       ${row('Total making charges', formatShopPrice(est.makingCharges))}
       ${row('Amount before GST', formatShopPrice(est.baseValue + est.makingCharges))}
       ${row(`GST (${est.gstPct}%)`, formatShopPrice(est.gstAmount))}
@@ -7820,7 +7844,7 @@ function collectProductFormData() {
     category: document.getElementById('product-category')?.value || 'Gold',
     purity: (document.getElementById('product-purity')?.value || '').trim(),
     weight: Math.max(0, Number(document.getElementById('product-weight')?.value) || 0),
-    makingPct: Math.max(0, Number(document.getElementById('product-making')?.value) || 0),
+    ...readInlineMaking('product-making-type', 'product-making'),
     price,
     priceBasis: price > 0 ? (priceEl?.dataset.basis || 'metal_making_gst') : '',
     sku: (document.getElementById('product-sku')?.value || '').trim(),
@@ -7866,17 +7890,117 @@ function perGramExGstForMetal(metal, prices) {
   return map[metal] || (prices.gold916ExGst / 10) || 0;
 }
 
-function computeInlineAutoItemPrice({ category = 'Gold', purity = '', weight = 0, makingPct = 10 }, prices = getActiveAdminPrices()) {
+// A product's making charges are charged one of two ways: % of the metal value (`pct`,
+// the original catalogue shape) or a flat ₹ per gram (`per_g`). Records written before
+// per-gram support carry only `makingPct`, so a missing `makingType` resolves to `pct`.
+// The inactive field is stored as 0 so published records carry the full making shape.
+function normalizeMakingType(val) {
+  return val === 'per_g' ? 'per_g' : 'pct';
+}
+
+function normalizeMakingPerGram(val) {
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function resolveItemMaking(item = {}) {
+  const makingType = normalizeMakingType(item && item.makingType);
+  const makingPct = Math.max(0, Math.min(100, Number(item && item.makingPct) || 0));
+  const makingPerGram = normalizeMakingPerGram(item && item.makingPerGram);
+  return makingType === 'per_g'
+    ? { makingType, makingPct: 0, makingPerGram }
+    : { makingType, makingPct, makingPerGram: 0 };
+}
+
+function itemMakingValue(item = {}) {
+  const m = resolveItemMaking(item);
+  return m.makingType === 'per_g' ? m.makingPerGram : m.makingPct;
+}
+
+function itemMakingLabel(item = {}) {
+  const m = resolveItemMaking(item);
+  return m.makingType === 'per_g'
+    ? `${fmtINR(m.makingPerGram, m.makingPerGram % 1 === 0 ? 0 : 2)}/g`
+    : `${m.makingPct}%`;
+}
+
+// --- Inline Admin making controls (upload form + edit dialog) ---
+// One numeric input whose meaning follows its type selector (% vs ₹/gram); each type
+// remembers its own last-entered number so flipping never reinterprets 10% as ₹10/g.
+function syncInlineMakingControls(typeId, inputId, labelId) {
+  const typeEl = document.getElementById(typeId);
+  const input = document.getElementById(inputId);
+  const label = labelId ? document.getElementById(labelId) : null;
+  if (!typeEl || !input) return;
+  const type = normalizeMakingType(typeEl.value);
+  const prev = input.dataset.activeType || '';
+  if (prev !== type) {
+    if (prev) input.dataset[prev === 'per_g' ? 'perGramVal' : 'pctVal'] = input.value;
+    const stored = input.dataset[type === 'per_g' ? 'perGramVal' : 'pctVal'];
+    if (stored !== undefined) input.value = stored;
+    else input.value = type === 'pct' ? '10' : '';
+  }
+  input.dataset.activeType = type;
+  if (label) label.textContent = type === 'per_g' ? 'Making (₹ per gram)' : 'Making (%)';
+  input.max = type === 'per_g' ? '' : '100';
+  input.step = type === 'per_g' ? '0.01' : '0.1';
+  input.placeholder = type === 'per_g' ? 'e.g. 450' : '10';
+  input.setAttribute('aria-label', type === 'per_g' ? 'Making charge in rupees per gram' : 'Making charge percent');
+}
+
+function setInlineMakingControls(typeId, inputId, labelId, item = {}) {
+  const typeEl = document.getElementById(typeId);
+  const input = document.getElementById(inputId);
+  if (!typeEl || !input) return;
+  const m = resolveItemMaking(item);
+  input.dataset.pctVal = String(Number(item.makingPct) > 0 ? Number(item.makingPct) : 10);
+  input.dataset.perGramVal = String(m.makingPerGram > 0 ? m.makingPerGram : '');
+  delete input.dataset.activeType;
+  typeEl.value = m.makingType;
+  syncInlineMakingControls(typeId, inputId, labelId);
+  if (m.makingType === 'pct' && !(Number(item.makingPct) > 0) && Number(item.makingPct) === 0) input.value = '0';
+}
+
+function resetInlineMakingControls(typeId, inputId, labelId) {
+  const input = document.getElementById(inputId);
+  if (input) {
+    delete input.dataset.pctVal;
+    delete input.dataset.perGramVal;
+    delete input.dataset.activeType;
+  }
+  syncInlineMakingControls(typeId, inputId, labelId);
+}
+
+function readInlineMaking(typeId, inputId) {
+  const type = normalizeMakingType(document.getElementById(typeId)?.value);
+  const raw = Math.max(0, Number(document.getElementById(inputId)?.value) || 0);
+  return resolveItemMaking(type === 'per_g'
+    ? { makingType: 'per_g', makingPerGram: raw }
+    : { makingType: 'pct', makingPct: raw });
+}
+
+function computeInlineAutoItemPrice({ category = 'Gold', purity = '', weight = 0, makingPct = 10, makingType, makingPerGram }, prices = getActiveAdminPrices()) {
   const w = Math.max(0, Number(weight) || 0);
   if (!prices || !(w > 0)) return null;
   const metal = inferInlineMetalCode(category, purity);
   const isSilver = metal === 'S999' || metal === 'S925';
   const rate = perGramExGstForMetal(metal, prices);
   const baseValue = Math.round(w * rate);
-  const mc = Math.round(baseValue * (Math.max(0, Number(makingPct) || 0) / 100));
+  const mt = normalizeMakingType(makingType);
+  const makingVal = mt === 'per_g'
+    ? (makingPerGram !== undefined && makingPerGram !== null && makingPerGram !== ''
+      ? Math.max(0, Number(makingPerGram) || 0)
+      : Math.max(0, Number(makingPct) || 0))
+    : Math.max(0, Number(makingPct) || 0);
+  const mc = mt === 'per_g'
+    ? Math.round(w * makingVal)
+    : Math.round(baseValue * (makingVal / 100));
   const gstPct = statutoryRatesFor(isSilver ? 'silver' : 'gold').gstPct;
   const gstAmount = Math.round((baseValue + mc) * (gstPct / 100));
-  return { metal, baseValue, makingCharges: mc, gstPct, gstAmount, grandTotal: baseValue + mc + gstAmount };
+  const makingLabel = mt === 'per_g'
+    ? `${fmtINR(makingVal, makingVal % 1 === 0 ? 0 : 2)}/g`
+    : `${makingVal}%`;
+  return { metal, baseValue, makingCharges: mc, makingType: mt, makingVal, makingLabel, gstPct, gstAmount, grandTotal: baseValue + mc + gstAmount };
 }
 
 function updateInlineAutoPriceHint() {
@@ -7887,14 +8011,14 @@ function updateInlineAutoPriceHint() {
     category: document.getElementById('product-category')?.value || 'Gold',
     purity: document.getElementById('product-purity')?.value || '',
     weight: w,
-    makingPct: document.getElementById('product-making')?.value || 10
+    ...readInlineMaking('product-making-type', 'product-making')
   });
   if (!est) {
     el.classList.add('hidden');
     return;
   }
   el.classList.remove('hidden');
-  el.textContent = `Live ${est.metal} (${w}g): Metal ${formatShopPrice(est.baseValue)} + Making ${formatShopPrice(est.makingCharges)} + ${est.gstPct}% GST = ${formatShopPrice(est.grandTotal)}`;
+  el.textContent = `Live ${est.metal} (${w}g): Metal ${formatShopPrice(est.baseValue)} + Making (${est.makingLabel}) ${formatShopPrice(est.makingCharges)} + ${est.gstPct}% GST = ${formatShopPrice(est.grandTotal)}`;
 }
 
 function todayIstIsoInline(now = new Date()) {
@@ -7925,9 +8049,13 @@ function computeInlineBillTotals(billDraft = productAdmin.bill, prices = getActi
     const ratePerGram = Number(ln.ratePerGram) > 0 ? Number(ln.ratePerGram) : Math.round(perGramExGstForMetal(metal, prices));
     const metalValue = Math.round(weight * ratePerGram);
     const mv = Math.max(0, Number(ln.makingVal) || 0);
-    const mt = ln.makingType === 'flat' ? 'flat' : 'pct';
-    const makingCharges = mt === 'flat' ? Math.round(mv) : Math.round(metalValue * (mv / 100));
-    const makingLabel = mt === 'flat' ? `${formatShopPrice(mv)} flat` : `${mv}%`;
+    const mt = ln.makingType === 'per_g' || ln.makingType === 'flat' ? ln.makingType : 'pct';
+    const makingCharges = mt === 'flat'
+      ? Math.round(mv)
+      : mt === 'per_g' ? Math.round(weight * mv) : Math.round(metalValue * (mv / 100));
+    const makingLabel = mt === 'flat'
+      ? `${formatShopPrice(mv)} flat`
+      : mt === 'per_g' ? `${formatShopPrice(mv)}/g` : `${mv}%`;
     const taxable = metalValue + makingCharges;
     const gstPct = statutoryRatesFor(isSilver ? 'silver' : 'gold').gstPct;
     const gstAmount = includeGst ? Math.round(taxable * (gstPct / 100)) : 0;
@@ -8389,7 +8517,7 @@ function openInlineEditModal(itemId, source) {
   document.getElementById('oedit-cat').value = item.category || 'Gold';
   document.getElementById('oedit-purity').value = item.purity || '';
   document.getElementById('oedit-wt').value = item.weight || '';
-  document.getElementById('oedit-mc').value = item.makingPct !== undefined ? item.makingPct : 10;
+  setInlineMakingControls('oedit-mc-type', 'oedit-mc', 'oedit-mc-label', item);
   const oeditPriceEl = document.getElementById('oedit-price');
   if (oeditPriceEl) {
     oeditPriceEl.value = item.price || '';
@@ -8431,6 +8559,7 @@ function addCatalogItemToInlineBill(item) {
   const flatTaxable = item.priceBasis === 'metal'
     ? Math.round(Number(item.price))
     : Math.round(Number(item.price) / gstMult);
+  const mk = resolveItemMaking(item);
   productAdmin.bill.lines.push({
     id: `ibl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
     desc: item.name || 'Jewellery Item',
@@ -8438,8 +8567,8 @@ function addCatalogItemToInlineBill(item) {
     huid: item.sku || '',
     weight: w,
     ratePerGram: 0,
-    makingVal: useFlat ? flatTaxable : (Number(item.makingPct) > 0 ? Number(item.makingPct) : 10),
-    makingType: useFlat ? 'flat' : 'pct'
+    makingVal: useFlat ? flatTaxable : (mk.makingType === 'per_g' ? mk.makingPerGram : (mk.makingPct > 0 ? mk.makingPct : 10)),
+    makingType: useFlat ? 'flat' : mk.makingType
   });
   switchAdminSuiteTab('bill');
   document.getElementById('admin-studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -8473,6 +8602,7 @@ async function handleSaveLocalProduct() {
     await saveLocalProductToDB(item);
     productAdmin.localItems.unshift(item);
     document.getElementById('product-form')?.reset();
+    resetInlineMakingControls('product-making-type', 'product-making', 'product-making-label');
     const priceInp = document.getElementById('product-price');
     if (priceInp) delete priceInp.dataset.basis;
     clearPendingMedia();
@@ -8494,6 +8624,7 @@ async function handlePublishNewProduct() {
   try {
     await publishItemToGitHub(item, mediaBlobs);
     document.getElementById('product-form')?.reset();
+    resetInlineMakingControls('product-making-type', 'product-making', 'product-making-label');
     const priceInp = document.getElementById('product-price');
     if (priceInp) delete priceInp.dataset.basis;
     clearPendingMedia();
@@ -8634,6 +8765,16 @@ function bindAdminSuiteEvents() {
     document.getElementById(id)?.addEventListener('input', updateInlineAutoPriceHint);
     document.getElementById(id)?.addEventListener('change', updateInlineAutoPriceHint);
   });
+  // Making % ⇄ ₹/gram selectors (upload form + edit dialog).
+  syncInlineMakingControls('product-making-type', 'product-making', 'product-making-label');
+  syncInlineMakingControls('oedit-mc-type', 'oedit-mc', 'oedit-mc-label');
+  document.getElementById('product-making-type')?.addEventListener('change', () => {
+    syncInlineMakingControls('product-making-type', 'product-making', 'product-making-label');
+    updateInlineAutoPriceHint();
+  });
+  document.getElementById('oedit-mc-type')?.addEventListener('change', () => {
+    syncInlineMakingControls('oedit-mc-type', 'oedit-mc', 'oedit-mc-label');
+  });
   document.getElementById('product-price')?.addEventListener('input', (e) => {
     e.currentTarget.dataset.basis = 'metal_making_gst';
   });
@@ -8647,7 +8788,7 @@ function bindAdminSuiteEvents() {
       category: document.getElementById('product-category')?.value || 'Gold',
       purity: document.getElementById('product-purity')?.value || '',
       weight: w,
-      makingPct: document.getElementById('product-making')?.value || 10
+      ...readInlineMaking('product-making-type', 'product-making')
     }, prices);
     if (!est) return;
     const pInp = document.getElementById('product-price');
@@ -8676,7 +8817,7 @@ function bindAdminSuiteEvents() {
   document.getElementById('btn-inline-export-csv')?.addEventListener('click', () => {
     const all = [...productAdmin.publishedItems, ...productAdmin.localItems];
     if (!all.length) return showToast('No inventory items to export.', 'alert');
-    const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'price_inr', 'stock_status', 'featured', 'sku', 'note'];
+    const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'making_type', 'making_per_gram_inr', 'price_inr', 'stock_status', 'featured', 'sku', 'note'];
     const esc = (v) => {
       let s = String(v == null ? '' : v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/[\r\n]+/g, ' ');
       if (/^[\s\t]*[=+\-@]/.test(s) || /^[\s\t]*\|/.test(s) || /^\t/.test(s)) s = `'${s}`;
@@ -8684,7 +8825,7 @@ function bindAdminSuiteEvents() {
     };
     const rows = all.map((p) => [
       p.id || '', p.name || '', p.category || 'Gold', p.purity || '',
-      Number(p.weight) || 0, Number(p.makingPct) || 0, Number(p.price) || 0,
+      Number(p.weight) || 0, resolveItemMaking(p).makingPct, resolveItemMaking(p).makingType, resolveItemMaking(p).makingPerGram, Number(p.price) || 0,
       normalizeCatalogStockStatus(p.stockStatus), p.featured ? 'yes' : 'no',
       p.sku || '', p.note || ''
     ].map(esc).join(','));
@@ -8726,7 +8867,10 @@ function bindAdminSuiteEvents() {
     document.getElementById('inline-bill-metal').value = inferInlineMetalCode(item.category, item.purity);
     document.getElementById('inline-bill-huid').value = item.sku || '';
     if (Number(item.weight) > 0) document.getElementById('inline-bill-wt').value = String(item.weight);
-    document.getElementById('inline-bill-mc').value = String(Number(item.makingPct) > 0 ? item.makingPct : 10);
+    const mk = resolveItemMaking(item);
+    document.getElementById('inline-bill-mc').value = String(mk.makingType === 'per_g' ? mk.makingPerGram : (mk.makingPct > 0 ? mk.makingPct : 10));
+    const mcTypeEl = document.getElementById('inline-bill-mc-type');
+    if (mcTypeEl) mcTypeEl.value = mk.makingType;
   });
 
   document.getElementById('btn-inline-bill-add')?.addEventListener('click', () => {
@@ -8742,7 +8886,7 @@ function bindAdminSuiteEvents() {
       weight: wt,
       ratePerGram: 0,
       makingVal: Math.max(0, Number(document.getElementById('inline-bill-mc')?.value) || 0),
-      makingType: 'pct'
+      makingType: normalizeMakingType(document.getElementById('inline-bill-mc-type')?.value)
     });
     document.getElementById('inline-bill-desc').value = '';
     document.getElementById('inline-bill-huid').value = '';
@@ -8921,7 +9065,7 @@ function bindAdminSuiteEvents() {
       category: document.getElementById('oedit-cat')?.value || 'Gold',
       purity: document.getElementById('oedit-purity')?.value || '',
       weight: w,
-      makingPct: document.getElementById('oedit-mc')?.value || 10
+      ...readInlineMaking('oedit-mc-type', 'oedit-mc')
     }, prices);
     if (!est) return;
     const oeditPriceEl = document.getElementById('oedit-price');
@@ -8946,7 +9090,7 @@ function bindAdminSuiteEvents() {
       category: document.getElementById('oedit-cat').value || 'Gold',
       purity: document.getElementById('oedit-purity').value.trim(),
       weight: Math.max(0, Number(document.getElementById('oedit-wt').value) || 0),
-      makingPct: Math.max(0, Number(document.getElementById('oedit-mc').value) || 0),
+      ...readInlineMaking('oedit-mc-type', 'oedit-mc'),
       price,
       priceBasis: price > 0 ? (oeditPriceEl?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : '',
       sku: document.getElementById('oedit-sku').value.trim(),
@@ -9885,7 +10029,14 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__CUSTOMER_APP_API__ = {
     APP_VERSION,
     ADMIN_APP_VERSION,
-    adminSuiteMarkup
+    adminSuiteMarkup,
+    normalizeMakingType,
+    normalizeMakingPerGram,
+    resolveItemMaking,
+    itemMakingValue,
+    itemMakingLabel,
+    computeInlineAutoItemPrice,
+    computeInlineBillTotals
   };
 }
 

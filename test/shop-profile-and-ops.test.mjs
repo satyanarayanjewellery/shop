@@ -327,6 +327,13 @@ test('published catalogue ships pieces with real, on-disk media', async () => {
     assert.ok(['Gold', 'Silver', 'Other'].includes(item.category), `${item.id}: category`);
     assert.ok(Number(item.weight) > 0, `${item.id}: weight`);
     assert.ok(Number(item.makingPct) >= 0 && Number(item.makingPct) <= 100, `${item.id}: making %`);
+    // Making is charged either as % (`pct`, legacy shape) or ₹ per gram (`per_g`); a record
+    // that names a mode must carry a sane figure for it and never mix the two units.
+    const makingType = item.makingType === undefined ? 'pct' : item.makingType;
+    assert.ok(['pct', 'per_g'].includes(makingType), `${item.id}: making type`);
+    assert.ok(Number(item.makingPerGram) >= 0, `${item.id}: making per gram`);
+    if (makingType === 'per_g') assert.equal(Number(item.makingPct), 0, `${item.id}: per-gram pieces store 0%`);
+    else assert.equal(Number(item.makingPerGram) || 0, 0, `${item.id}: percent pieces store ₹0/g`);
     assert.ok(Number(item.price) > 0, `${item.id}: published price`);
     assert.equal(item.priceBasis, 'metal_making_gst', `${item.id}: price basis must match the storefront claim`);
     assert.ok(['in_stock', 'made_to_order', 'sold_out'].includes(item.stockStatus), `${item.id}: stock status`);
