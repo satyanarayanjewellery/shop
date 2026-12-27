@@ -1,0 +1,1 @@
+Both Android apps recover after cancelling Android’s Install screen: Update stays available and reuses the verified download. Downloads are rechecked if Android omits completion; the installer fallback uses a private, verified APK copy and ignores stale callbacks. A manual download link is available if the phone still refuses the in-app installer.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
   buildAppealPack,
@@ -33,6 +34,18 @@ const fdroidYml = read(`android/fdroid/${APP_ID}.yml`);
 const androidVersionCode = (v) => {
   const [major, minor, patch] = v.split('.').map(Number);
   return major * 10000 + minor * 100 + patch;
+};
+const javaMethod = (source, signature) => {
+  const start = source.indexOf(signature);
+  assert.ok(start >= 0, `missing ${signature}`);
+  const open = source.indexOf('{', start);
+  assert.ok(open >= 0, `missing body for ${signature}`);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === '{') depth++;
+    if (source[i] === '}' && --depth === 0) return source.slice(open + 1, i);
+  }
+  assert.fail(`unclosed ${signature}`);
 };
 
 test('android wrapper version stays in lockstep with package.json', () => {
@@ -80,8 +93,9 @@ test('Admin Desk downloads and verifies updates before handing them to Android w
   assert.match(adminActivity, /handleDownloadComplete\(intent\.getLongExtra\(DownloadManager\.EXTRA_DOWNLOAD_ID, -1L\)\)/);
   assert.match(adminActivity, /handleDownloadComplete\(existingId\)/);
   assert.match(adminActivity, /final Uri uri = downloadedUri;/);
-  assert.match(adminActivity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
-  assert.match(adminActivity, /if \(matches\) \{\s*installApk\(uri\);/);
+  assert.match(adminActivity, /Uri verifiedUri = stageVerifiedUpdate\(uri, expected, verifiedName\)/);
+  assert.match(adminActivity, /expected\.equalsIgnoreCase\(hash\.toString\(\)\)/);
+  assert.match(adminActivity, /if \(verifiedUri != null\) \{\s*installApk\(verifiedUri\);/);
   assert.match(adminActivity, /getPackageInstaller\(\)/);
   assert.match(adminActivity, /params\.setAppPackageName\(getPackageName\(\)\)/);
   assert.match(adminActivity, /params\.setRequireUserAction\(installRequestedSilent/);
@@ -156,8 +170,9 @@ test('customer app privately downloads, verifies and cleans only its own updates
   assert.match(activity, /handleDownloadComplete\(intent\.getLongExtra\(DownloadManager\.EXTRA_DOWNLOAD_ID, -1L\)\)/);
   assert.match(activity, /handleDownloadComplete\(existingId\)/);
   assert.match(activity, /final Uri uri = downloadedUri;/);
-  assert.match(activity, /expected\.equalsIgnoreCase\(sha256OfUri\(uri\)\)/);
-  assert.match(activity, /if \(matches\) \{\s*installApk\(uri\);/);
+  assert.match(activity, /Uri verifiedUri = stageVerifiedUpdate\(uri, expected, verifiedName\)/);
+  assert.match(activity, /expected\.equalsIgnoreCase\(hash\.toString\(\)\)/);
+  assert.match(activity, /if \(verifiedUri != null\) \{\s*installApk\(verifiedUri\);/);
   assert.match(activity, /getPackageInstaller\(\)/);
   assert.match(activity, /params\.setRequireUserAction\(installRequestedSilent/);
   assert.match(activity, /PackageInstaller\.SessionParams\.USER_ACTION_NOT_REQUIRED/);
@@ -222,7 +237,31 @@ test('Android updates never depend on a silent session: OEM refusal retries with
       .split('private void handleDownloadComplete')[0];
     assert.match(downloadRegistration, /ACTION_DOWNLOAD_COMPLETE/, label);
     assert.doesNotMatch(downloadRegistration, /RECEIVER_EXPORTED/, label);
+
+    // The Android confirmation can finish without sending a result (Back or
+    // OEM cancellation). It must not leave the gate disabled or reopen on a
+    // duplicate broadcast; a manual retry must start a fresh, allowed attempt.
+    const receiver = javaMethod(source, 'private void registerInstallReceiver()');
+    assert.match(receiver, /sessionId < 0 \|\| sessionId != activeInstallSessionId/, label);
+    assert.match(receiver, /if \(wasInstallerPrompted\(\)\) return;/, label);
+    assert.match(receiver, /startActivity\(confirm\);\s*launched = true;/, label);
+    assert.match(receiver, /if \(launched\) \{\s*markInstallerPrompted\(\);[\s\S]*?installSessionInProgress = false;\s*resetUpdateGate\(\);/, label);
+    assert.doesNotMatch(receiver, /markInstallerPrompted\(\);\s*confirm\.addFlags/, label);
+    assert.match(receiver, /else if \(wasInstallerPrompted\(\)\) \{[\s\S]*?resetUpdateGate\(\);[\s\S]*?STATUS_FAILURE_ABORTED/, label);
+    const retry = javaMethod(source, 'private void retryGateUpdate(');
+    assert.match(retry, /abandonSession\(activeInstallSessionId\)/, label);
+    assert.match(retry, /installSessionInProgress = false;/, label);
+    assert.match(retry, /remove\(PREF_PROMPTED_VERSION\)/, label);
+    assert.match(retry, /startUpdateDownload\(apkName, hash, versionName\)/, label);
+    const download = javaMethod(source, 'private void handleDownloadComplete(');
+    assert.match(download, /pendingVersion\.equals\(prefs\.getString\(PREF_PROMPTED_VERSION, ""\)\)\) return;/, label);
+    assert.match(download, /scheduleDownloadPoll\(\);/, label);
+    assert.match(source, /handleDownloadComplete\(id\);[\s\S]*?scheduleDownloadPoll\(\);/, label);
+    assert.match(source, /mainHandler\.postDelayed\(downloadPoll, DOWNLOAD_POLL_INTERVAL_MS\)/, label);
+    assert.match(source, /mainHandler\.removeCallbacks\(downloadPoll\)/, label);
   }
+  assert.match(activity, /ACTION_INSTALL_STATUS = "io\.github\.satyanarayanjewellery\.pricedesk\.INSTALL_STATUS"/);
+  assert.match(adminActivity, /ACTION_INSTALL_STATUS = "io\.github\.satyanarayanjewellery\.pricedesk\.admin\.INSTALL_STATUS"/);
 });
 
 test('classic installer fallback serves the verified APK as content:// through a private provider', () => {
@@ -245,6 +284,28 @@ test('classic installer fallback serves the verified APK as content:// through a
     assert.match(declaration, /android:exported="false"/, label);
     assert.match(declaration, /android:grantUriPermissions="true"/, label);
     assert.match(source, /"\.updateapk"/, label);
+    assert.match(provider, /getCacheDir\(\), "update-apk"/, label);
+    assert.match(provider, /parts\.size\(\) == 2 && "cache"\.equals\(parts\.get\(0\)\)/, label);
+    assert.match(provider, /name\.matches\(APK_NAME_PATTERN\)/, label);
+
+    // Hash and copy in one read: an OEM's DownloadManager Uri need not grant
+    // access to Android's installer, and the fallback must only expose bytes
+    // that matched the index, never an unverified or public download.
+    const stage = javaMethod(source, 'private Uri stageVerifiedUpdate(');
+    assert.match(stage, /new File\(getCacheDir\(\), UPDATE_CACHE_DIR\)/, label);
+    assert.match(stage, /File\.createTempFile\("update-", "\.tmp", dir\)/, label);
+    assert.match(stage, /md\.update\(buf, 0, n\);\s*out\.write\(buf, 0, n\);/, label);
+    assert.match(stage, /if \(!expected\.equalsIgnoreCase\(hash\.toString\(\)\)\) return null;/, label);
+    assert.match(stage, /if \(!temp\.renameTo\(target\)\)/, label);
+    assert.match(stage, /appendPath\("cache"\)\.appendPath\(apkName\)/, label);
+    assert.match(stage, /finally \{\s*temp\.delete\(\);/, label);
+    const session = javaMethod(source, 'private void installDownloadedApk(');
+    assert.match(session, /activeInstallSessionId = sessionId;/, label);
+    assert.match(session, /putExtra\(EXTRA_UPDATE_SESSION_ID, sessionId\)/, label);
+    assert.match(session, /getContentResolver\(\)\.openInputStream\(uri\)/, label);
+    const fallback = javaMethod(source, 'private boolean openSystemInstaller(');
+    assert.match(fallback, /setClipData\(ClipData\.newRawUri\("Update APK", installerUri\)\)/, label);
+    assert.match(fallback, /Intent\.FLAG_GRANT_READ_URI_PERMISSION/, label);
   }
 });
 
@@ -282,6 +343,11 @@ test('update gate starts the install itself: at most one tap, none where Android
     // 5. Nothing in the silent path may become the only path.
     assert.match(source, /PackageInstaller\.STATUS_PENDING_USER_ACTION/, label);
     assert.match(source, /openSystemInstaller\(pendingInstallUri\)/, label);
+    assert.match(source, /manual\.setText\("Download manually"\)/, label);
+    assert.match(source, /Uri\.parse\(UPDATE_REPO_URL \+ apkName\)/, label);
+    assert.match(source, /Android may ask again on future updates/, label);
+    assert.match(source, /connection\.setUseCaches\(false\)/, label);
+    assert.match(source, /connection\.setRequestProperty\("Cache-Control", "no-cache"\)/, label);
   }
 });
 
@@ -449,6 +515,9 @@ test('appeal pack generator rebuilds fresh hashes and form-ready texts from the 
   for (const entry of pack.entries) {
     // Every published entry is reflected verbatim, and the paste text the
     // owner submits stays inside the form's 1000-character limit.
+    const apk = readFileSync(new URL(`../fdroid/repo/${entry.apkName}`, import.meta.url));
+    assert.equal(entry.hash, createHash('sha256').update(apk).digest('hex'));
+    assert.equal(entry.size, apk.length);
     assert.match(pack.text, new RegExp(entry.hash));
     assert.match(pack.text, new RegExp(entry.apkName.replaceAll('.', '\\.')));
     assert.ok(entry.pasteText.length <= 1000, `${entry.appName} paste text is ${entry.pasteText.length} chars`);

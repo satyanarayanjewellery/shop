@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -13,7 +14,6 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
-import android.content.res.AssetFileDescriptor;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.database.Cursor;
@@ -48,6 +48,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -119,8 +120,11 @@ public class MainActivity extends Activity {
     // Version Android's installer has already been shown for, so a cancelled
     // install waits for the Update button instead of re-opening the dialog.
     private static final String PREF_PROMPTED_VERSION = "installer_prompted_version";
+    private static final String UPDATE_CACHE_DIR = "update-apk";
+    private static final String EXTRA_UPDATE_SESSION_ID = "sj_update_session_id";
     // Check on every open; short guard only avoids duplicate fetches between onCreate/onResume.
     private static final long UPDATE_CHECK_INTERVAL_MS = 30 * 1000L;
+    private static final long DOWNLOAD_POLL_INTERVAL_MS = 3000L;
     private static final int HTTP_TIMEOUT_MS = 8000;
 
     private FrameLayout root;
@@ -137,6 +141,7 @@ public class MainActivity extends Activity {
     private AlertDialog permissionDialog;
     private boolean verificationInProgress;
     private boolean installSessionInProgress;
+    private volatile int activeInstallSessionId = -1;
     // True while the committed session asked Android to skip user action, and
     // whether the one retry that asks for user action has already been used.
     private boolean installRequestedSilent;
@@ -144,6 +149,17 @@ public class MainActivity extends Activity {
     // True once the update gate has auto-started its download by itself.
     private boolean gateUpdateStarted;
     private Uri pendingInstallUri;
+    private final Runnable downloadPoll = () -> {
+        if (isFinishing() || isDestroyed() || verificationInProgress || installSessionInProgress) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        long id = prefs.getLong(PREF_PENDING_ID, -1L);
+        String version = prefs.getString(PREF_PENDING_VERSION, "");
+        if (id <= 0 || (!version.isEmpty()
+                && version.equals(prefs.getString(PREF_PROMPTED_VERSION, "")))) return;
+        handleDownloadComplete(id);
+        if (prefs.getLong(PREF_PENDING_ID, -1L) == id
+                && !verificationInProgress && !installSessionInProgress) scheduleDownloadPoll();
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -228,6 +244,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        mainHandler.removeCallbacks(downloadPoll);
         if (webView != null) {
             webView.onPause();
         }
@@ -242,6 +259,7 @@ public class MainActivity extends Activity {
         }
         checkForUpdate();
         resumeRequestedUpdate();
+        scheduleDownloadPoll();
         cleanupOwnedUpdateDownloads(getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
                 .getLong(PREF_PENDING_ID, -1L));
         maybeShowInstallPermissionOnboarding();
@@ -249,6 +267,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(downloadPoll);
         if (permissionDialog != null) {
             permissionDialog.dismiss();
             permissionDialog = null;
@@ -359,6 +378,8 @@ public class MainActivity extends Activity {
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(HTTP_TIMEOUT_MS);
         connection.setReadTimeout(HTTP_TIMEOUT_MS);
+        connection.setUseCaches(false);
+        connection.setRequestProperty("Cache-Control", "no-cache");
         connection.setRequestProperty("Accept-Encoding", "identity");
         try (InputStream in = connection.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[8192];
@@ -368,6 +389,17 @@ public class MainActivity extends Activity {
         } finally {
             connection.disconnect();
         }
+    }
+
+    /** Some OEMs omit ACTION_DOWNLOAD_COMPLETE; polling also catches those downloads. */
+    private void scheduleDownloadPoll() {
+        mainHandler.removeCallbacks(downloadPoll);
+        if (isFinishing() || isDestroyed() || verificationInProgress || installSessionInProgress) return;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        String version = prefs.getString(PREF_PENDING_VERSION, "");
+        if (prefs.getLong(PREF_PENDING_ID, -1L) <= 0 || (!version.isEmpty()
+                && version.equals(prefs.getString(PREF_PROMPTED_VERSION, "")))) return;
+        mainHandler.postDelayed(downloadPoll, DOWNLOAD_POLL_INTERVAL_MS);
     }
 
     private void registerDownloadReceiver() {
@@ -389,6 +421,11 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
         if (id < 0 || id != prefs.getLong(PREF_PENDING_ID, -1L)
                 || verificationInProgress || installSessionInProgress) return;
+        String pendingVersion = prefs.getString(PREF_PENDING_VERSION, "");
+        // A duplicate DownloadManager completion must not reopen Android's
+        // installer after the user has already seen (and possibly cancelled) it.
+        if (!pendingVersion.isEmpty()
+                && pendingVersion.equals(prefs.getString(PREF_PROMPTED_VERSION, ""))) return;
         DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         if (dm == null) {
             failUpdate("Update download failed. Tap Update to try again.");
@@ -402,7 +439,10 @@ public class MainActivity extends Activity {
             }
             int status = row.getInt(row.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
             if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING
-                    || status == DownloadManager.STATUS_PAUSED) return;
+                    || status == DownloadManager.STATUS_PAUSED) {
+                scheduleDownloadPoll();
+                return;
+            }
             if (status != DownloadManager.STATUS_SUCCESSFUL) {
                 failUpdate("Update download failed. Tap Update to try again.");
                 return;
@@ -411,17 +451,15 @@ public class MainActivity extends Activity {
             failUpdate("Update download failed. Tap Update to try again.");
             return;
         }
-        Uri downloadedUri;
-        try {
-            downloadedUri = dm.getUriForDownloadedFile(id);
-        } catch (RuntimeException e) {
-            downloadedUri = null;
-        }
+        // Prefer our known private destination; some OEM DownloadManagers
+        // return a Uri that this app cannot open even though the file exists.
+        Uri downloadedUri = resolveDownloadedUri(dm, id);
         if (downloadedUri == null) {
-            // Some Android/OEM builds return no Uri for downloads kept in the
-            // app-private folder; recover the file from the download row or
-            // the pending APK name instead of deleting a good download.
-            downloadedUri = resolveDownloadedUri(dm, id);
+            try {
+                downloadedUri = dm.getUriForDownloadedFile(id);
+            } catch (RuntimeException ignored) {
+                // The download row or pending filename is the remaining fallback.
+            }
         }
         if (downloadedUri == null) {
             failUpdate("Update download failed. Tap Update to try again.");
@@ -429,11 +467,13 @@ public class MainActivity extends Activity {
         }
         final Uri uri = downloadedUri;
         String expected = prefs.getString(PREF_PENDING_HASH, "");
-        if (!expected.matches("^[0-9a-fA-F]{64}$")) {
+        String apkName = prefs.getString(PREF_PENDING_APK, "");
+        if (apkName.isEmpty()) apkName = prefs.getString(PREF_BLOCK_APK, "");
+        if (!expected.matches("^[0-9a-fA-F]{64}$") || !apkName.matches(UPDATE_APK_PATTERN)) {
             failUpdate("Update download failed integrity check. Please try again.");
             return;
         }
-        String pendingVersion = prefs.getString(PREF_PENDING_VERSION, "");
+        final String verifiedName = apkName;
         if (prefs.getString(PREF_REQUESTED_VERSION, "").isEmpty() && !pendingVersion.isEmpty()) {
             prefs.edit().putString(PREF_REQUESTED_VERSION, pendingVersion).apply();
         }
@@ -441,11 +481,11 @@ public class MainActivity extends Activity {
         showUpdateBusy();
         updateExecutor.execute(() -> {
             try {
-                boolean matches = expected.equalsIgnoreCase(sha256OfUri(uri));
+                Uri verifiedUri = stageVerifiedUpdate(uri, expected, verifiedName);
                 mainHandler.post(() -> {
                     verificationInProgress = false;
-                    if (matches) {
-                        installApk(uri);
+                    if (verifiedUri != null) {
+                        installApk(verifiedUri);
                     } else {
                         failUpdate("Update download failed integrity check. Please try again.");
                     }
@@ -461,6 +501,11 @@ public class MainActivity extends Activity {
 
     /** Local file Uri for a completed updater download, across OEM DownloadManager variants. */
     private Uri resolveDownloadedUri(DownloadManager dm, long id) {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        String apkName = prefs.getString(PREF_PENDING_APK, "");
+        if (apkName.isEmpty()) apkName = prefs.getString(PREF_BLOCK_APK, "");
+        Uri privateUri = privateUpdateUri(apkName);
+        if (privateUri != null) return privateUri;
         try (Cursor row = dm.query(new DownloadManager.Query().setFilterById(id))) {
             if (row != null && row.moveToFirst()) {
                 int index = row.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
@@ -468,37 +513,57 @@ public class MainActivity extends Activity {
                 if (local != null && !local.isEmpty()) return Uri.parse(local);
             }
         } catch (RuntimeException ignored) {
-            // Fall through to the pending-file lookup below.
-        }
-        String apkName = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
-                .getString(PREF_PENDING_APK, "");
-        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir != null && !apkName.isEmpty()) {
-            File file = new File(dir, apkName);
-            if (file.isFile()) return Uri.fromFile(file);
+            // Fall back to DownloadManager.getUriForDownloadedFile().
         }
         return null;
     }
 
-    private String sha256OfUri(Uri uri) throws IOException {
-        MessageDigest md;
+    private Uri privateUpdateUri(String name) {
+        if (name == null || !name.matches(UPDATE_APK_FILE_PATTERN)) return null;
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) return null;
+        File file = new File(dir, name);
+        return file.isFile() ? Uri.fromFile(file) : null;
+    }
+
+    /** Stage and hash the same bytes, then serve only that verified copy to Android. */
+    private Uri stageVerifiedUpdate(Uri uri, String expected, String apkName) throws IOException {
+        if (!apkName.matches(UPDATE_APK_PATTERN)) throw new IOException("Invalid update filename");
+        File dir = new File(getCacheDir(), UPDATE_CACHE_DIR);
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create update cache");
+        File temp = File.createTempFile("update-", ".tmp", dir);
         try {
-            md = MessageDigest.getInstance("SHA-256");
-        } catch (Exception e) {
-            return "";
+            MessageDigest md;
+            try {
+                md = MessageDigest.getInstance("SHA-256");
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(temp)) {
+                if (in == null) throw new IOException("Cannot read update download");
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    md.update(buf, 0, n);
+                    out.write(buf, 0, n);
+                }
+            }
+            StringBuilder hash = new StringBuilder(64);
+            for (byte b : md.digest()) hash.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+            if (!expected.equalsIgnoreCase(hash.toString())) return null;
+            File target = new File(dir, apkName);
+            if (target.exists() && !target.delete()) throw new IOException("Cannot replace cached update");
+            if (!temp.renameTo(target)) throw new IOException("Cannot save verified update");
+            return Uri.parse("content://" + getPackageName() + ".updateapk")
+                    .buildUpon().appendPath("cache").appendPath(apkName).build();
+        } finally {
+            temp.delete();
         }
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) return "";
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
-        }
-        StringBuilder out = new StringBuilder(64);
-        for (byte b : md.digest()) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
-        return out.toString();
     }
 
     private void clearPendingDownload() {
+        mainHandler.removeCallbacks(downloadPoll);
         SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
         long id = prefs.getLong(PREF_PENDING_ID, -1L);
         prefs.edit().remove(PREF_PENDING_ID).remove(PREF_PENDING_HASH)
@@ -516,6 +581,8 @@ public class MainActivity extends Activity {
 
     private void clearPendingUpdate() {
         clearPendingDownload();
+        installSessionInProgress = false;
+        activeInstallSessionId = -1;
         getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit().remove(PREF_REQUESTED_VERSION)
                 .remove(PREF_PROMPTED_VERSION).apply();
         cleanupOwnedUpdateDownloads(-1L);
@@ -563,11 +630,20 @@ public class MainActivity extends Activity {
 
     private void cleanupPrivateUpdateFiles() {
         File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir == null || !dir.isDirectory()) return;
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        for (File file : files) {
-            if (file.isFile() && file.getName().matches(UPDATE_APK_FILE_PATTERN)) file.delete();
+        if (dir != null && dir.isDirectory()) {
+            File[] files = dir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    if (file.isFile() && file.getName().matches(UPDATE_APK_FILE_PATTERN)) file.delete();
+                }
+            }
+        }
+        File cache = new File(getCacheDir(), UPDATE_CACHE_DIR);
+        File[] staged = cache.listFiles();
+        if (staged != null) {
+            for (File file : staged) {
+                if (file.isFile()) file.delete();
+            }
         }
     }
 
@@ -610,6 +686,7 @@ public class MainActivity extends Activity {
                         return;
                     } else if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING
                             || status == DownloadManager.STATUS_PAUSED) {
+                        scheduleDownloadPoll();
                         return;
                     }
                 }
@@ -641,10 +718,11 @@ public class MainActivity extends Activity {
         prefs.edit().putLong(PREF_PENDING_ID, id).putString(PREF_PENDING_HASH, hash)
                 .putString(PREF_PENDING_VERSION, versionName)
                 .putString(PREF_PENDING_APK, apkName).apply();
+        scheduleDownloadPoll();
         Toast.makeText(this, "Downloading SJ Admin Desk " + versionName + "…", Toast.LENGTH_LONG).show();
     }
 
-    private static final String ACTION_INSTALL_STATUS = "io.github.satyanarayanjewellery.pricedesk.INSTALL_STATUS";
+    private static final String ACTION_INSTALL_STATUS = "io.github.satyanarayanjewellery.pricedesk.admin.INSTALL_STATUS";
     private BroadcastReceiver installReceiver;
 
     /**
@@ -655,8 +733,11 @@ public class MainActivity extends Activity {
         installReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+                int sessionId = intent.getIntExtra(EXTRA_UPDATE_SESSION_ID, -1);
+                if (sessionId < 0 || sessionId != activeInstallSessionId) return;
                 int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    if (wasInstallerPrompted()) return;
                     Intent confirm;
                     if (Build.VERSION.SDK_INT >= 33) {
                         confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
@@ -665,23 +746,23 @@ public class MainActivity extends Activity {
                     }
                     boolean launched = false;
                     if (confirm != null) {
-                        markInstallerPrompted();
                         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         try {
                             startActivity(confirm);
                             launched = true;
                         } catch (RuntimeException ignored) {
-                            launched = false;
+                            // OEM refused this hand-off; use the verified APK below.
                         }
                     }
-                    if (!launched) {
-                        // No (or unlaunchable) system confirm screen — some
-                        // firmwares (Infinix/XOS reported) hand back an empty
-                        // EXTRA_INTENT or refuse to surface it, leaving the
-                        // phone at "download finished, nothing happens". Fall
-                        // back to the classic installer with the verified APK
-                        // already in hand instead of failing and deleting it.
+                    if (launched) {
+                        markInstallerPrompted();
+                        // Android owns the confirmation now. Do not leave the gate
+                        // disabled if the user cancels and Android sends no result.
                         installSessionInProgress = false;
+                        resetUpdateGate();
+                    } else {
+                        installSessionInProgress = false;
+                        activeInstallSessionId = -1;
                         if (pendingInstallUri != null
                                 && openSystemInstaller(pendingInstallUri)) {
                             finishClassicInstallerLaunch();
@@ -698,16 +779,21 @@ public class MainActivity extends Activity {
                             PackageInstaller.EXTRA_STATUS_MESSAGE);
                     if (installRequestedSilent && !installRetriedWithUserAction
                             && pendingInstallUri != null) {
-                        // Xiaomi/HyperOS (MIUI) and some other OEM firmwares abort a
-                        // silent self-update session with "Permission denied" before
-                        // any Install window can appear. Retry once with the system
-                        // default, which makes Android ask for user action instead.
+                        // Some OEMs refuse silent sessions before any Install screen.
+                        activeInstallSessionId = -1;
                         installRetriedWithUserAction = true;
                         installDownloadedApk(pendingInstallUri, false);
+                    } else if (wasInstallerPrompted()) {
+                        // The user already saw Android's screen. Keep the verified
+                        // download for an explicit retry; never reopen it in a loop.
+                        activeInstallSessionId = -1;
+                        resetUpdateGate();
+                        String message = status == PackageInstaller.STATUS_FAILURE_ABORTED
+                                ? "Update cancelled. Tap Update to try again."
+                                : installFailureMessage(statusMessage);
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
                     } else if (pendingInstallUri != null
                             && openSystemInstaller(pendingInstallUri)) {
-                        // Classic installer intent launched; the user confirms there.
-                        // Keep the pending download so a cancelled install can retry.
                         finishClassicInstallerLaunch();
                     } else {
                         failUpdate(installFailureMessage(statusMessage));
@@ -746,6 +832,7 @@ public class MainActivity extends Activity {
             return;
         }
         installSessionInProgress = true;
+        activeInstallSessionId = -1;
         // Silent first (restored in v1.1.36): v1.1.33/1.1.34 forced
         // USER_ACTION_REQUIRED on every device, and on some firmwares the
         // download then finished with no Install screen at all — the
@@ -760,8 +847,10 @@ public class MainActivity extends Activity {
         pendingInstallUri = uri;
         showUpdateBusy();
         updateExecutor.execute(() -> {
+            PackageInstaller installer = null;
+            int sessionId = -1;
             try {
-                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                installer = getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(getPackageName());
@@ -772,11 +861,12 @@ public class MainActivity extends Activity {
                             ? PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
                             : PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
                 }
-                int sessionId = installer.createSession(params);
+                sessionId = installer.createSession(params);
+                activeInstallSessionId = sessionId;
                 try (PackageInstaller.Session session = installer.openSession(sessionId)) {
-                    try (AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r");
-                         InputStream in = afd.createInputStream();
+                    try (InputStream in = getContentResolver().openInputStream(uri);
                          OutputStream out = session.openWrite("base.apk", 0, -1)) {
+                        if (in == null) throw new IOException("Cannot read verified update");
                         byte[] buffer = new byte[64 * 1024];
                         int read;
                         while ((read = in.read(buffer)) != -1) {
@@ -788,13 +878,18 @@ public class MainActivity extends Activity {
                     if (Build.VERSION.SDK_INT >= 31) {
                         flags |= PendingIntent.FLAG_MUTABLE;
                     }
-                    Intent statusIntent = new Intent(ACTION_INSTALL_STATUS).setPackage(getPackageName());
+                    Intent statusIntent = new Intent(ACTION_INSTALL_STATUS).setPackage(getPackageName())
+                            .putExtra(EXTRA_UPDATE_SESSION_ID, sessionId);
                     PendingIntent statusPending = PendingIntent.getBroadcast(this, sessionId, statusIntent, flags);
                     session.commit(statusPending.getIntentSender());
                 }
             } catch (Exception e) {
+                if (installer != null && sessionId >= 0) {
+                    try { installer.abandonSession(sessionId); } catch (RuntimeException ignored) { }
+                }
                 mainHandler.post(() -> {
                     installSessionInProgress = false;
+                    activeInstallSessionId = -1;
                     if (installRequestedSilent && !installRetriedWithUserAction) {
                         // Same OEM silent-session refusal as in the status
                         // receiver: retry once with user action required.
@@ -815,6 +910,8 @@ public class MainActivity extends Activity {
 
     /** Reset updater state after the classic installer screen has been launched. */
     private void finishClassicInstallerLaunch() {
+        installSessionInProgress = false;
+        activeInstallSessionId = -1;
         installRequestedSilent = false;
         installRetriedWithUserAction = false;
         pendingInstallUri = null;
@@ -836,11 +933,13 @@ public class MainActivity extends Activity {
     private boolean openSystemInstaller(Uri uri) {
         if (uri == null || isFinishing() || isDestroyed()) return false;
         try {
+            Uri installerUri = installerUriFor(uri);
+            if (installerUri == null) return false;
             Intent install = new Intent(Intent.ACTION_VIEW);
-            install.setDataAndType(installerUriFor(uri),
-                    "application/vnd.android.package-archive");
+            install.setDataAndType(installerUri, "application/vnd.android.package-archive");
             install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            install.setClipData(ClipData.newRawUri("Update APK", installerUri));
             startActivity(install);
             markInstallerPrompted();
             return true;
@@ -849,14 +948,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** content:// Uri the system installer may read; file:// downloads go through our provider. */
+    /** content:// Uri the system installer may read; never hand out file://. */
     private Uri installerUriFor(Uri uri) {
-        if (!"file".equals(uri.getScheme())) return uri;
-        String name = uri.getLastPathSegment();
-        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (name == null || dir == null || !new File(dir, name).isFile()) return uri;
-        return Uri.withAppendedPath(
-                Uri.parse("content://" + getPackageName() + ".updateapk"), name);
+        if (uri == null) return null;
+        String authority = getPackageName() + ".updateapk";
+        if ("content".equals(uri.getScheme()) && authority.equals(uri.getAuthority())) return uri;
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        String pending = prefs.getString(PREF_PENDING_APK, "");
+        if (privateUpdateUri(pending) != null) {
+            return Uri.withAppendedPath(Uri.parse("content://" + authority), pending);
+        }
+        if ("file".equals(uri.getScheme())) {
+            String name = uri.getLastPathSegment();
+            if (privateUpdateUri(name) == null) return null;
+            return Uri.withAppendedPath(Uri.parse("content://" + authority), name);
+        }
+        return uri;
     }
 
     /** Human-readable install failure, naming the Android reason when it gives one. */
@@ -1010,9 +1117,9 @@ public class MainActivity extends Activity {
                 ? "A new version (" + versionName + ") is ready, but this install has a different signing key"
                         + " (such as a debug APK). Uninstall it once and install SJ Admin Desk from the shop's"
                         + " F-Droid repository; future updates will then install in place."
-                : "Version " + versionName + " is ready and downloading now. Press Install"
-                        + " once if Android asks: the update installs in place, your inventory, bills,"
-                        + " audit log and settings stay intact, and later updates install without asking.");
+                : "Version " + versionName + " is ready. Press Install once if Android asks:"
+                        + " the update installs in place and your inventory, bills, audit log and settings stay intact."
+                        + " Android may ask again on future updates.");
         msg.setTextColor(Color.parseColor("#EDE3D3"));
         msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         msg.setGravity(Gravity.CENTER);
@@ -1041,18 +1148,26 @@ public class MainActivity extends Activity {
         action.setText(sameSigner ? "Update" : "Open F-Droid repo");
         action.setOnClickListener(v -> {
             if (sameSigner) {
-                showUpdateBusy();
-                startUpdateDownload(apkName, hash, versionName);
+                retryGateUpdate(apkName, hash, versionName);
             } else {
                 openExternal(new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL)));
             }
         });
+        Button manual = new Button(this);
+        manual.setText("Download manually");
+        manual.setBackgroundColor(Color.TRANSPARENT);
+        manual.setTextColor(Color.parseColor("#E5C55B"));
+        manual.setOnClickListener(v -> openExternal(
+                new Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_REPO_URL + apkName))));
 
         gate.addView(title);
         gate.addView(msg);
         gate.addView(progress);
         gate.addView(action);
-        if (sameSigner) gate.addView(hint);
+        if (sameSigner) {
+            gate.addView(hint);
+            gate.addView(manual);
+        }
         root.addView(gate, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.setVisibility(View.GONE);
@@ -1088,6 +1203,29 @@ public class MainActivity extends Activity {
         // missing, resumes an interrupted download, and remembers the request
         // so onResume can continue after the user returns from Settings.
         startUpdateDownload(apkName, hash, versionName);
+    }
+
+    /** Explicit retry after cancellation; do not reopen automatically on resume. */
+    private void retryGateUpdate(String apkName, String hash, String versionName) {
+        if (activeInstallSessionId >= 0) {
+            try {
+                getPackageManager().getPackageInstaller().abandonSession(activeInstallSessionId);
+            } catch (RuntimeException ignored) { }
+        }
+        activeInstallSessionId = -1;
+        installSessionInProgress = false;
+        installRequestedSilent = false;
+        installRetriedWithUserAction = false;
+        pendingInstallUri = null;
+        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit().remove(PREF_PROMPTED_VERSION).apply();
+        showUpdateBusy();
+        startUpdateDownload(apkName, hash, versionName);
+    }
+
+    private boolean wasInstallerPrompted() {
+        SharedPreferences prefs = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE);
+        String version = prefs.getString(PREF_BLOCK_VERSION, "");
+        return !version.isEmpty() && version.equals(prefs.getString(PREF_PROMPTED_VERSION, ""));
     }
 
     /** Remember that Android's installer has been shown for the blocked version. */
