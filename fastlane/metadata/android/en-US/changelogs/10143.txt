@@ -1,0 +1,1 @@
+Uploading or editing a jewellery piece in the Admin app now lets you charge making as a percentage of the metal value or as a flat ₹ per gram. The choice is remembered per piece and flows into Auto ₹ pricing, live reprice, GST bill slips, CSV export and the storefront price breakup; older pieces keep their percentage making.

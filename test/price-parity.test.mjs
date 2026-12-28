@@ -407,3 +407,55 @@ test('Price Parity 13: Admin parity audit reads Customer-only snapshot and both 
   assert.match(customerHtml, /customerRates: 'satyanarayan_customer_rates_v1'/);
   assert.match(customerHtml, /lsSet\(STORAGE_KEYS\.customerRates, serialized\)/);
 });
+
+test('Price Parity 14: percent and ₹-per-gram auto-pricing agree between Admin Desk and the inline Admin Studio', () => {
+  // Admin Desk: full pure-helper API (same load as test 13).
+  const store = new Map();
+  const sandbox = {
+    console, Date, Math, Number, String, Array, Object, JSON, Intl, RegExp, Error, Promise, URL,
+    TextEncoder, TextDecoder, setTimeout, clearTimeout, setInterval, clearInterval,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k)
+    },
+    btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+    atob: (s) => Buffer.from(s, 'base64').toString('binary')
+  };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(adminJs, sandbox, { filename: 'admin/app.js' });
+  const admin = sandbox.__ADMIN_PWA_API__;
+  assert.ok(admin && typeof admin.computeAutoItemPrice === 'function', 'Admin Desk must expose computeAutoItemPrice');
+
+  // Inline suite: slice the shipped helpers out of app.js (stubs only for the two
+  // board-level collaborators the auto-pricer reads: GST lookup and ₹ formatting).
+  const inlineStart = customerHtml.indexOf('function inferInlineMetalCode(');
+  const inlineEnd = customerHtml.indexOf('function updateInlineAutoPriceHint(', inlineStart);
+  assert.ok(inlineStart >= 0 && inlineEnd > inlineStart, 'inline auto-pricing helpers must slice cleanly');
+  const inline = vm.runInNewContext(
+    `${customerHtml.slice(inlineStart, inlineEnd)}\ncomputeInlineAutoItemPrice`,
+    {
+      fmtINR: (v, d = 0) => Number(v).toFixed(d),
+      statutoryRatesFor: () => ({ gstPct: 3 })
+    }
+  );
+
+  const customerPrices = loadCustomerPricing()('cuttack', 3200, 38, 86);
+  const adminPrices = admin.computeCityPrices('cuttack', 3200, 38, 86);
+
+  const cases = [
+    { label: 'percent gold', making: { makingType: 'pct', makingPct: 12, makingPerGram: 0 }, category: 'Gold', purity: '22K 916', weight: 10 },
+    { label: 'per-gram gold', making: { makingType: 'per_g', makingPct: 0, makingPerGram: 450 }, category: 'Gold', purity: '22K 916', weight: 10 },
+    { label: 'legacy percent (no makingType)', making: { makingPct: 8 }, category: 'Gold', purity: '18K 750', weight: 4.25 },
+    { label: 'per-gram silver', making: { makingType: 'per_g', makingPct: 0, makingPerGram: 15 }, category: 'Silver', purity: '999 Silver', weight: 50 }
+  ];
+  for (const c of cases) {
+    const a = admin.computeAutoItemPrice({ category: c.category, purity: c.purity, weight: c.weight, ...c.making }, adminPrices);
+    const i = inline({ category: c.category, purity: c.purity, weight: c.weight, ...c.making }, customerPrices);
+    assert.ok(a && i, `${c.label}: both desks must price the item`);
+    assert.equal(i.metal, a.metal, `${c.label}: metal code`);
+    assert.equal(i.baseValue, a.baseValue, `${c.label}: metal value`);
+    assert.equal(i.makingCharges, a.makingCharges, `${c.label}: making charges`);
+    assert.equal(i.grandTotal, a.grandTotal, `${c.label}: grand total`);
+  }
+});

@@ -5,7 +5,7 @@
   // CONSTANTS & SHARED REPO CONFIGURATION
   // =========================================================================
   const SHOP_GSTIN = '21AFNPP7926E1ZC';
-  const ADMIN_APP_VERSION = 'v1.1.42 Beta';
+  const ADMIN_APP_VERSION = 'v1.1.43 Beta';
   const CATALOG_REPO_ADMIN = 'satyanarayanjewellery';
   const CATALOG_REPO_NAME = 'shop';
   const CATALOG_REPO_BRANCH = 'main';
@@ -1063,23 +1063,65 @@
     return 'In Stock';
   }
 
-  function computeAutoItemPrice({ category = 'Gold', purity = '', weight = 0, makingPct = 10, includeGst = true }, prices = state.prices, overrideStatutory = null) {
+  // A product's making charges are charged one of two ways at the counter: as a percentage
+  // of the metal value (`pct`, the original catalogue shape) or as a flat ₹ per gram
+  // (`per_g`). Catalogue records written before per-gram support carry only `makingPct`,
+  // so a missing/unknown `makingType` always resolves to `pct` — old pieces reprice and
+  // bill exactly as they did before. The inactive field is stored as 0 so every published
+  // record carries the full { makingType, makingPct, makingPerGram } shape.
+  function normalizeMakingType(val) {
+    return val === 'per_g' ? 'per_g' : 'pct';
+  }
+
+  function normalizeMakingPerGram(val) {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function resolveItemMaking(item = {}) {
+    const makingType = normalizeMakingType(item && item.makingType);
+    const makingPct = Math.max(0, Math.min(100, Number(item && item.makingPct) || 0));
+    const makingPerGram = normalizeMakingPerGram(item && item.makingPerGram);
+    return makingType === 'per_g'
+      ? { makingType, makingPct: 0, makingPerGram }
+      : { makingType, makingPct, makingPerGram: 0 };
+  }
+
+  function itemMakingValue(item = {}) {
+    const m = resolveItemMaking(item);
+    return m.makingType === 'per_g' ? m.makingPerGram : m.makingPct;
+  }
+
+  function itemMakingLabel(item = {}) {
+    const m = resolveItemMaking(item);
+    return m.makingType === 'per_g' ? `${fmtINR(m.makingPerGram)}/g` : `${m.makingPct}%`;
+  }
+
+  function computeAutoItemPrice({ category = 'Gold', purity = '', weight = 0, makingPct = 10, makingType, makingPerGram, includeGst = true }, prices = state.prices, overrideStatutory = null) {
     const w = Math.max(0, Number(weight) || 0);
     if (!prices || !(w > 0)) return null;
     const metal = inferMetalCode(category, purity);
+    const mt = normalizeMakingType(makingType);
+    // Per-gram callers that pass only the single form value as `makingPct` (the upload/edit
+    // inputs carry one number whose meaning follows the type selector) still price per gram.
+    const makingVal = mt === 'per_g'
+      ? (makingPerGram !== undefined && makingPerGram !== null && makingPerGram !== ''
+        ? Math.max(0, Number(makingPerGram) || 0)
+        : Math.max(0, Number(makingPct) || 0))
+      : Math.max(0, Number(makingPct) || 0);
     const quote = computeQuoteMath({
       metal,
       weight: w,
       unit: 'g',
-      makingVal: Math.max(0, Number(makingPct) || 0),
-      makingType: 'pct',
+      makingVal,
+      makingType: mt,
       includeGst: includeGst !== false
     }, prices, overrideStatutory);
     // `exGstTotal` is what this piece costs without the 3% GST — i.e. the rate the Customer PWA's
     // Jewellery Calculator shows for the same metal/weight/making — so the two apps can be compared
     // line for line instead of one showing a +GST total and the other an ex-GST one.
     const exGstTotal = quote ? quote.baseValue + quote.makingCharges : null;
-    return quote ? { ...quote, metal, exGstTotal } : null;
+    return quote ? { ...quote, metal, exGstTotal, makingType: mt, makingVal } : null;
   }
 
   function computeBillTotals(billDraft = {}, prices = state.prices, overrideStatutory = null) {
@@ -1258,7 +1300,7 @@
   }
 
   function catalogItemsToCsv(items = []) {
-    const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'price_inr', 'stock_status', 'stock_qty', 'featured', 'sku', 'note', 'created_at'];
+    const cols = ['id', 'name', 'category', 'purity', 'weight_g', 'making_pct', 'making_type', 'making_per_gram_inr', 'price_inr', 'stock_status', 'stock_qty', 'featured', 'sku', 'note', 'created_at'];
     const escCsv = (val) => {
       let s = String(val == null ? '' : val).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/[\r\n]+/g, ' ');
       if (/^[\s\t]*[=+\-@|]/.test(s) || /^\t/.test(s)) s = `'${s}`;
@@ -1271,7 +1313,9 @@
       p.category || 'Gold',
       p.purity || '',
       Number(p.weight) || 0,
-      Number(p.makingPct) || 0,
+      resolveItemMaking(p).makingPct,
+      resolveItemMaking(p).makingType,
+      resolveItemMaking(p).makingPerGram,
       Number(p.price) || 0,
       normalizeStockStatus(p.stockStatus),
       normalizeStockQty(p.stockQty),
@@ -1411,7 +1455,7 @@
       category: ['Gold', 'Silver', 'Other'].includes(raw.category) ? raw.category : 'Gold',
       purity: String(raw.purity || '').slice(0, 20),
       weight: Math.max(0, Number(raw.weight) || 0),
-      makingPct: Math.max(0, Math.min(100, Number(raw.makingPct) || 0)),
+      ...resolveItemMaking(raw),
       price: Number.isFinite(price) && price > 0 ? price : 0,
       priceBasis: raw.priceBasis === 'metal' ? 'metal' : 'metal_making_gst',
       sku: String(raw.sku || '').slice(0, 40),
@@ -3290,7 +3334,7 @@
       category: item.category,
       purity: item.purity || '',
       weight: Number(item.weight) || 0,
-      makingPct: Math.max(0, Number(item.makingPct) || 0),
+      ...resolveItemMaking(item),
       price: Number(item.price) || 0,
       // The storefront prints this number with "incl. GST · making charges extra". The live
       // auto-price estimate already includes making + GST, so stamp which basis the published
@@ -3328,6 +3372,11 @@
   }
 
   async function updatePublishedItemOnGitHub(updatedFields) {
+    const { mediaAdd = [], mediaRemove = [], ...fields } = updatedFields;
+    const uploaded = await uploadExtraMedia(fields.id, fields.name, mediaAdd);
+    const mergeMedia = (list) => (mediaAdd.length || mediaRemove.length
+      ? [...(Array.isArray(list) ? list : []).filter((m) => !mediaRemove.includes(m.src)), ...uploaded]
+      : list);
     const remote = await fetchRemoteCatalogFromGitHub();
     let found = false;
     const updatedList = remote.items.map((x) => {
@@ -3339,7 +3388,11 @@
         category: updatedFields.category,
         purity: updatedFields.purity,
         weight: updatedFields.weight,
-        makingPct: Math.max(0, Number(updatedFields.makingPct ?? x.makingPct) || 0),
+        ...resolveItemMaking({
+          makingType: updatedFields.makingType ?? x.makingType,
+          makingPct: updatedFields.makingPct ?? x.makingPct,
+          makingPerGram: updatedFields.makingPerGram ?? x.makingPerGram
+        }),
         price: updatedFields.price,
         priceBasis: Number(updatedFields.price) > 0
           ? (updatedFields.priceBasis || x.priceBasis || 'metal_making_gst')
@@ -3372,18 +3425,30 @@
     let count = 0;
     const updatedList = remote.items.map((x) => {
       if (!x || !(Number(x.weight) > 0)) return x;
+      const making = resolveItemMaking(x);
+      // Legacy %-pieces with no stored making kept the counter-default 10% on batch
+      // reprice; a per-gram piece keeps its own ₹/g instead (0/g stays 0/g).
       const est = computeAutoItemPrice({
         category: x.category || 'Gold',
         purity: x.purity || '',
         weight: Number(x.weight),
-        makingPct: Number(x.makingPct) > 0 ? Number(x.makingPct) : 10,
+        makingType: making.makingType,
+        makingPct: making.makingType === 'pct' && !(making.makingPct > 0) ? 10 : making.makingPct,
+        makingPerGram: making.makingPerGram,
         includeGst: true
       });
       if (!est) return x;
       count += 1;
       // Batch reprice always produces metal + making + GST; stamp that basis so the storefront
       // note ("incl. GST · making charges extra") stays truthful for these items too.
-      return { ...x, price: est.grandTotal, makingPct: Number(x.makingPct) > 0 ? Number(x.makingPct) : 10, priceBasis: 'metal_making_gst' };
+      return {
+        ...x,
+        price: est.grandTotal,
+        makingPct: making.makingType === 'pct' && !(making.makingPct > 0) ? 10 : making.makingPct,
+        makingType: making.makingType,
+        makingPerGram: making.makingPerGram,
+        priceBasis: 'metal_making_gst'
+      };
     });
     if (!count) throw new Error('No weighted items found in published inventory to reprice.');
     const putPayload = {
@@ -3395,7 +3460,7 @@
     await ghContentsRequest('PUT', CATALOG_MANIFEST_REPO_PATH, putPayload);
     state.admin.publishedItems = state.admin.publishedItems.map((x) => {
       const match = updatedList.find((u) => u && u.id === x.id);
-      return match ? { ...x, price: match.price, makingPct: match.makingPct, priceBasis: match.priceBasis } : x;
+      return match ? { ...x, price: match.price, makingPct: match.makingPct, makingType: match.makingType, makingPerGram: match.makingPerGram, priceBasis: match.priceBasis } : x;
     });
     return count;
   }
@@ -3430,6 +3495,67 @@
     state.admin.publishedItems = state.admin.publishedItems.filter((x) => x.id !== item.id);
   }
 
+  // --- Making-charge controls (upload form `f-…` and edit dialog `edit-…`) ---
+  // One numeric input whose meaning follows its type selector (% of metal value vs ₹ per
+  // gram). Each type remembers its own last-entered number on the input's dataset, so
+  // flipping the selector never silently reinterprets the same digits in the other unit
+  // (10% must not become ₹10/g). `syncMakingControls` is idempotent: call it on bind,
+  // on selector change, after opening the edit dialog, and after a form reset.
+  function syncMakingControls(prefix) {
+    const typeEl = $(`${prefix}-making-type`);
+    const input = $(`${prefix}-making`);
+    const label = $(`${prefix}-making-label`);
+    if (!typeEl || !input) return;
+    const type = normalizeMakingType(typeEl.value);
+    const prev = input.dataset.activeType || '';
+    if (prev !== type) {
+      if (prev) input.dataset[prev === 'per_g' ? 'perGramVal' : 'pctVal'] = input.value;
+      const stored = input.dataset[type === 'per_g' ? 'perGramVal' : 'pctVal'];
+      if (stored !== undefined) input.value = stored;
+      else input.value = type === 'pct' ? '10' : '';
+    }
+    input.dataset.activeType = type;
+    if (label) label.textContent = type === 'per_g' ? 'Making (₹ per gram)' : 'Making (%)';
+    input.max = type === 'per_g' ? '' : '100';
+    input.step = type === 'per_g' ? '0.01' : '0.1';
+    input.placeholder = type === 'per_g' ? 'e.g. 450' : '10';
+    input.setAttribute('aria-label', type === 'per_g' ? 'Making charge in rupees per gram' : 'Making charge percent');
+  }
+
+  function setMakingControls(prefix, item = {}) {
+    const typeEl = $(`${prefix}-making-type`);
+    const input = $(`${prefix}-making`);
+    if (!typeEl || !input) return;
+    const m = resolveItemMaking(item);
+    // Flipping back to % starts from the stored percent (or the 10% counter default when
+    // the piece never carried one); flipping to ₹/g starts from the stored per-gram rate.
+    input.dataset.pctVal = String(Number(item.makingPct) > 0 ? Number(item.makingPct) : 10);
+    input.dataset.perGramVal = String(m.makingPerGram > 0 ? m.makingPerGram : '');
+    delete input.dataset.activeType;
+    typeEl.value = m.makingType;
+    syncMakingControls(prefix);
+    // A stored 0% is a deliberate "no making %" — show it rather than the fallback 10.
+    if (m.makingType === 'pct' && !(Number(item.makingPct) > 0) && Number(item.makingPct) === 0) input.value = '0';
+  }
+
+  function resetMakingControls(prefix) {
+    const input = $(`${prefix}-making`);
+    if (input) {
+      delete input.dataset.pctVal;
+      delete input.dataset.perGramVal;
+      delete input.dataset.activeType;
+    }
+    syncMakingControls(prefix);
+  }
+
+  function readMakingFromForm(prefix) {
+    const type = normalizeMakingType($(`${prefix}-making-type`)?.value);
+    const raw = Math.max(0, Number($(`${prefix}-making`)?.value) || 0);
+    return resolveItemMaking(type === 'per_g'
+      ? { makingType: 'per_g', makingPerGram: raw }
+      : { makingType: 'pct', makingPct: raw });
+  }
+
   function collectUploadForm() {
     const name = ($('f-name')?.value || '').trim();
     const rawPrice = ($('f-price')?.value || '').trim();
@@ -3443,7 +3569,7 @@
       category: $('f-category')?.value || 'Gold',
       purity: ($('f-purity')?.value || '').trim(),
       weight: Math.max(0, Number($('f-weight')?.value) || 0),
-      makingPct: Math.max(0, Number($('f-making')?.value) || 0),
+      ...readMakingFromForm('f'),
       price,
       priceBasis: price > 0 ? ($('f-price')?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : '',
       sku: ($('f-sku')?.value || '').trim(),
@@ -3468,7 +3594,7 @@
       category: $('f-category')?.value || 'Gold',
       purity: ($('f-purity')?.value || '').trim(),
       weight: w,
-      makingPct: Math.max(0, Number($('f-making')?.value) || 0),
+      ...readMakingFromForm('f'),
       includeGst: true
     });
     if (!est) {
@@ -3477,7 +3603,7 @@
     }
     bar.classList.remove('hidden');
     // Show both bases: ex-GST matches the Customer PWA's calculator, the total is what gets saved.
-    txt.textContent = `Live ${est.metal} estimate (${w}g): Metal ${fmtINR(est.baseValue)} + Making ${fmtINR(est.makingCharges)} = ${fmtINR(est.exGstTotal)} ex-GST · +${est.gstPct}% GST = ${fmtINR(est.grandTotal)} (tap "Auto ₹" to fill)`;
+    txt.textContent = `Live ${est.metal} estimate (${w}g): Metal ${fmtINR(est.baseValue)} + Making (${est.makingLabel}) ${fmtINR(est.makingCharges)} = ${fmtINR(est.exGstTotal)} ex-GST · +${est.gstPct}% GST = ${fmtINR(est.grandTotal)} (tap "Auto ₹" to fill)`;
   }
 
   function revokeItemObjectUrls() {
@@ -3569,7 +3695,7 @@
       const specs = [];
       if (item.purity) specs.push(`<span class="spec-tag">${escapeHtml(item.purity)}</span>`);
       if (Number(item.weight) > 0) specs.push(`<span class="spec-tag tabular">${Number(item.weight).toFixed(3)} g</span>`);
-      if (Number(item.makingPct) > 0) specs.push(`<span class="spec-tag tabular">MC ${Number(item.makingPct)}%</span>`);
+      if (itemMakingValue(item) > 0) specs.push(`<span class="spec-tag tabular">MC ${itemMakingLabel(item)}</span>`);
       if (item.sku) specs.push(`<span class="spec-tag mono">${escapeHtml(item.sku)}</span>`);
       if (stock === 'made_to_order') specs.push('<span class="pill pill-blue" style="padding:0.1rem 0.42rem;font-size:0.62rem;">Made to Order</span>');
       else if (isSoldOut) specs.push('<span class="pill pill-red" style="padding:0.1rem 0.42rem;font-size:0.62rem;">Sold Out</span>');
@@ -3598,8 +3724,8 @@
               // Show "gree" (green) when live metal prices have increased and item needs repricing
               if (state.prices && item.priceBasis === 'metal_making_gst' && item._source === 'published') {
                 const w = Number(item.weight) > 0 ? Number(item.weight) : 0;
-                const mv = Number(item.makingPct) || 10;
-                const est = computeAutoItemPrice({ category: item.category, purity: item.purity, weight: w, makingPct: mv, includeGst: true });
+                const mk = resolveItemMaking(item);
+                const est = computeAutoItemPrice({ category: item.category, purity: item.purity, weight: w, ...mk, makingPct: mk.makingType === 'pct' && !(mk.makingPct > 0) ? 10 : mk.makingPct, includeGst: true });
                 if (est && est.grandTotal > item.price) {
                   tags.push('<span class="item-badge-tr pill pill-green" title="Price needs increase (gree)">+₹ gree</span>');
                 } else if (est && est.grandTotal < item.price) {
@@ -3720,7 +3846,7 @@
     $('edit-category').value = item.category || 'Gold';
     $('edit-purity').value = item.purity || '';
     $('edit-weight').value = item.weight || '';
-    $('edit-making').value = item.makingPct !== undefined ? item.makingPct : 10;
+    setMakingControls('edit', item);
     const editPriceEl = $('edit-price');
     if (editPriceEl) {
       editPriceEl.value = item.price || '';
@@ -4311,6 +4437,7 @@
     const flatTaxable = item.priceBasis === 'metal'
       ? Math.round(Number(item.price))
       : Math.round(Number(item.price) / gstMult);
+    const mk = resolveItemMaking(item);
     state.bill.lines.push({
       id: `bl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       desc: item.name || 'Jewellery Item',
@@ -4318,8 +4445,8 @@
       huid: item.sku || '',
       weight: w,
       ratePerGram: 0,
-      makingVal: useFlatPrice ? flatTaxable : (Number(item.makingPct) > 0 ? Number(item.makingPct) : 10),
-      makingType: useFlatPrice ? 'flat' : 'pct'
+      makingVal: useFlatPrice ? flatTaxable : (mk.makingType === 'per_g' ? mk.makingPerGram : (mk.makingPct > 0 ? mk.makingPct : 10)),
+      makingType: useFlatPrice ? 'flat' : mk.makingType
     });
     switchView('settings');
     switchSubtab('bill');
@@ -5053,6 +5180,12 @@
       $(id)?.addEventListener('change', updateAutoPriceHint);
     });
 
+    // Making % ⇄ ₹/gram: sync both forms' controls, then refresh the live estimate.
+    syncMakingControls('f');
+    syncMakingControls('edit');
+    $('f-making-type')?.addEventListener('change', () => { syncMakingControls('f'); updateAutoPriceHint(); });
+    $('edit-making-type')?.addEventListener('change', () => syncMakingControls('edit'));
+
     $('f-price')?.addEventListener('input', () => { delete $('f-price').dataset.basis; });
     $('btn-f-autoprice')?.addEventListener('click', () => {
       if (!state.prices) return showToast('Waiting for live bullion rates…', 'alert');
@@ -5062,7 +5195,7 @@
         category: $('f-category')?.value || 'Gold',
         purity: ($('f-purity')?.value || '').trim(),
         weight: w,
-        makingPct: Math.max(0, Number($('f-making')?.value) || 0),
+        ...readMakingFromForm('f'),
         includeGst: true
       });
       if (!est) return showToast('Could not calculate live estimate.', 'alert');
@@ -5079,7 +5212,7 @@
       if (!state.prices) return showToast('Waiting for live bullion rates…', 'alert');
       openConfirm(
         'Live Reprice All Weighted Items?',
-        'Updates the published price of every catalogue item with Weight > 0 using today\'s live Cuttack bullion rate + its Making % + statutory GST.',
+        'Updates the published price of every catalogue item with Weight > 0 using today\'s live Cuttack bullion rate + its making charge (% or ₹/gram, as stored) + statutory GST.',
         'Reprice Live',
         async () => {
           closeConfirm();
@@ -5132,6 +5265,7 @@
         await saveLocalDraft(item);
         state.admin.localItems.unshift(item);
         $('upload-form').reset();
+        resetMakingControls('f');
         clearPendingFiles();
         renderCatalog();
         logAudit('Saved local draft', `${item.name}${item.sku ? ` · ${item.sku}` : ''}`);
@@ -5153,6 +5287,7 @@
       try {
         await publishItemToGitHub(item, blobs);
         $('upload-form').reset();
+        resetMakingControls('f');
         clearPendingFiles();
         renderCatalog();
         showToast(`Published "${item.name}" live to Satyanarayan Jewellers!`, 'success');
@@ -5309,7 +5444,7 @@
         category: $('edit-category')?.value || 'Gold',
         purity: ($('edit-purity')?.value || '').trim(),
         weight: w,
-        makingPct: Math.max(0, Number($('edit-making')?.value) || 0),
+        ...readMakingFromForm('edit'),
         includeGst: true
       });
       if (!est) return;
@@ -5338,7 +5473,7 @@
         category: $('edit-category').value || 'Gold',
         purity: $('edit-purity').value.trim(),
         weight: Math.max(0, Number($('edit-weight').value) || 0),
-        makingPct: Math.max(0, Number($('edit-making').value) || 0),
+        ...readMakingFromForm('edit'),
         price,
         priceBasis: price > 0 ? (editPriceEl?.dataset.basis === 'metal' ? 'metal' : 'metal_making_gst') : '',
         sku: $('edit-sku').value.trim(),
@@ -5536,9 +5671,10 @@
       if ($('bill-item-metal')) $('bill-item-metal').value = inferMetalCode(item.category, item.purity);
       if ($('bill-item-huid')) $('bill-item-huid').value = item.sku || '';
       if (Number(item.weight) > 0) {
+        const mk = resolveItemMaking(item);
         if ($('bill-item-weight')) $('bill-item-weight').value = String(item.weight);
-        if ($('bill-item-making')) $('bill-item-making').value = String(Number(item.makingPct) > 0 ? item.makingPct : 10);
-        if ($('bill-item-making-type')) $('bill-item-making-type').value = 'pct';
+        if ($('bill-item-making')) $('bill-item-making').value = String(mk.makingType === 'per_g' ? mk.makingPerGram : (mk.makingPct > 0 ? mk.makingPct : 10));
+        if ($('bill-item-making-type')) $('bill-item-making-type').value = mk.makingType;
       } else {
         if ($('bill-item-weight')) $('bill-item-weight').value = '0';
         const gstPct = statutoryRatesFor(item.category === 'Silver' ? 'silver' : 'gold').gstPct;
@@ -5930,6 +6066,11 @@
       inferMetalCode,
       normalizeStockStatus,
       stockStatusLabel,
+      normalizeMakingType,
+      normalizeMakingPerGram,
+      resolveItemMaking,
+      itemMakingValue,
+      itemMakingLabel,
       computeAutoItemPrice,
       computeBillTotals,
       buildBillShareText,

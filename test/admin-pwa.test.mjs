@@ -392,6 +392,48 @@ test('11. Admin Suite: Smart Inventory auto-pricing, stock status normalization,
   assert.equal(est.metal, '22K');
   assert.equal(est.grandTotal, est.baseValue + est.makingCharges + est.gstAmount);
 
+  // Making charges as ₹ per gram: the upload/edit Making Type selector drives this mode.
+  const perGram = api.computeAutoItemPrice({ category: 'Gold', purity: '916', weight: 10, makingType: 'per_g', makingPerGram: 450 }, prices);
+  assert.ok(perGram && perGram.grandTotal > 0);
+  assert.equal(perGram.makingType, 'per_g');
+  assert.equal(perGram.makingCharges, 4500, '₹450/g × 10g must be the making charge');
+  assert.equal(perGram.grandTotal, perGram.baseValue + perGram.makingCharges + perGram.gstAmount);
+  // The single-value form shape (makingPct carries the ₹/g figure) prices per gram too.
+  const perGramLegacyCall = api.computeAutoItemPrice({ category: 'Gold', purity: '916', weight: 10, makingType: 'per_g', makingPct: 450 }, prices);
+  assert.equal(perGramLegacyCall.makingCharges, 4500);
+
+  // Making resolution: legacy records (makingPct only) stay percent; per-gram zeroes the %.
+  // (Field-by-field: the API object comes from a VM realm, so deepStrictEqual would also
+  // compare prototypes and fail on structurally identical results.)
+  const legacyMaking = api.resolveItemMaking({ makingPct: 12 });
+  assert.equal(legacyMaking.makingType, 'pct');
+  assert.equal(legacyMaking.makingPct, 12);
+  assert.equal(legacyMaking.makingPerGram, 0);
+  const perGramMaking = api.resolveItemMaking({ makingType: 'per_g', makingPerGram: 450, makingPct: 12 });
+  assert.equal(perGramMaking.makingType, 'per_g');
+  assert.equal(perGramMaking.makingPct, 0);
+  assert.equal(perGramMaking.makingPerGram, 450);
+  const bogusMaking = api.resolveItemMaking({ makingType: 'bogus', makingPct: 250 });
+  assert.equal(bogusMaking.makingType, 'pct');
+  assert.equal(bogusMaking.makingPct, 100);
+  assert.equal(bogusMaking.makingPerGram, 0);
+  assert.equal(api.itemMakingLabel({ makingPct: 12 }), '12%');
+  assert.equal(api.itemMakingValue({ makingType: 'per_g', makingPerGram: 450 }), 450);
+  assert.match(api.itemMakingLabel({ makingType: 'per_g', makingPerGram: 450 }), /450\/g/);
+
+  // Backup restore keeps the per-gram making mode instead of dropping it back to %.
+  const restored = api.sanitizeBackupDraft({ name: 'Per Gram Ring', category: 'Gold', purity: '22K', weight: 5, makingType: 'per_g', makingPerGram: 700, price: 50000 });
+  assert.equal(restored.makingType, 'per_g');
+  assert.equal(restored.makingPerGram, 700);
+  assert.equal(restored.makingPct, 0);
+
+  // Both upload surfaces ship the Making Type selector (% ⇄ ₹ per gram).
+  assert.match(adminHtml, /id="f-making-type"/, 'Admin upload studio must offer % / ₹-per-gram making');
+  assert.match(adminHtml, /id="edit-making-type"/, 'Admin edit dialog must offer % / ₹-per-gram making');
+  assert.match(adminSuiteHtml, /id="product-making-type"/, 'Inline Admin Studio must offer % / ₹-per-gram making');
+  assert.match(adminSuiteHtml, /id="oedit-mc-type"/, 'Inline Admin edit dialog must offer % / ₹-per-gram making');
+  assert.match(adminSuiteHtml, /id="inline-bill-mc-type"/, 'Inline bill builder must offer % / ₹-per-gram making');
+
   // Stock status normalization & labels
   assert.equal(api.normalizeStockStatus('sold_out'), 'sold_out');
   assert.equal(api.normalizeStockStatus('made_to_order'), 'made_to_order');
@@ -404,6 +446,13 @@ test('11. Admin Suite: Smart Inventory auto-pricing, stock status normalization,
   ]);
   assert.match(csv, /'=CMD\(""bad""\)/);
   assert.match(csv, /"Bridal, "" Antique """/);
+
+  // CSV export carries the making mode so a per-gram piece never reads back as a percent.
+  const perGramCsv = api.catalogItemsToCsv([
+    { id: 'sj-2', name: 'Ring', category: 'Gold', purity: '22K', weight: 5, makingType: 'per_g', makingPerGram: 700, price: 50000, stockStatus: 'in_stock' }
+  ]);
+  assert.match(perGramCsv, /^id,name,category,purity,weight_g,making_pct,making_type,making_per_gram_inr,price_inr/m);
+  assert.match(perGramCsv, /sj-2,Ring,Gold,22K,5,0,per_g,700,50000/);
 
   // QR SVG generator produces deterministic valid Version-3 SVG with finder squares
   const svg = api.generateQrSvg('https://satyanarayanjewellery.github.io/shop/#products?sku=SJ-916', 120);

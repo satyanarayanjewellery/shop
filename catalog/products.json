@@ -6,6 +6,8 @@
     "purity": "22K 916",
     "weight": 7.79,
     "makingPct": 10,
+    "makingType": "pct",
+    "makingPerGram": 0,
     "price": 104658,
     "priceBasis": "metal_making_gst",
     "sku": "004744",
