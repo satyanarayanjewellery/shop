@@ -22,7 +22,7 @@ Repo: https://github.com/satyanarayanjewellery/shop
 Builds:
   - versionName: 1.1.42
     versionCode: 10142
-    commit: v1.1.42 # <-- replace with the full commit hash of tag v1.1.41
+    commit: v1.1.41 # <-- replace with the full commit hash of tag v1.1.40
     subdir: android
     gradle:
       - yes
