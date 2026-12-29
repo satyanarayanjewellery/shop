@@ -1,0 +1,1 @@
+Maintenance release. The Admin Desk and customer Android wrappers move to v1.1.46 in lockstep, and the service-worker caches are refreshed so installed apps pick up the update. No change to shopping, pricing or features.
