@@ -394,7 +394,14 @@ test('release signing is env-gated so F-Droid builders still get an unsigned APK
   // No keystore material may ever be committed.
   const workflows = read('.github/workflows/android.yml');
   assert.match(workflows, /ANDROID_RELEASE_KEYSTORE_BASE64/);
-  assert.match(workflows, /fdroid-signing-backup/);
+  // Keys and passwords must never be uploaded as run artifacts (public repo:
+  // anyone can download them). No upload step may reference signing material.
+  assert.doesNotMatch(workflows, /fdroid-signing-backup|signing-backup|passwords\.txt/);
+  assert.doesNotMatch(workflows, /upload-artifact[\s\S]{0,300}keystore/i);
+  const gitignore = read('.gitignore');
+  for (const pattern of ['passwords.txt', 'keystore.b64', 'release-keystore*']) {
+    assert.ok(gitignore.split('\n').includes(pattern), `.gitignore must ignore ${pattern}`);
+  }
   assert.match(workflows, /fdroidserver/);
   assert.match(workflows, /fdroid\/repo/);
   assert.match(workflows, /index-v1\.json/);

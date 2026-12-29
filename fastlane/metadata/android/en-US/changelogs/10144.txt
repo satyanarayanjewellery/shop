@@ -1,0 +1,1 @@
+Internal security hardening of the release pipeline. No change to shopping, pricing or the app itself.

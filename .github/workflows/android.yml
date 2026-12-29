@@ -9,9 +9,10 @@ name: Android (F-Droid)
 # Every version bump merged to main (and manual runs) automatically publishes
 # the shop's own F-Droid repository (fdroid/repo/), so phones installed from
 # that repo receive in-place updates without any manual publishing step. The
-# release APK is signed with the stable ANDROID_RELEASE_* secrets; manual
-# bootstrap runs with no secrets configured generate a fresh key and upload a
-# backup artifact so the owner can persist it as those secrets (see docs/FDROID.md).
+# release APK is signed with the stable ANDROID_RELEASE_* secrets. Signing keys
+# and passwords are never uploaded as workflow artifacts: this is a public
+# repository and run artifacts are downloadable by anyone. The owner creates the
+# key locally and stores it as those secrets (see docs/FDROID.md).
 
 on:
   workflow_dispatch:
@@ -132,7 +133,7 @@ jobs:
 
             if ! keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass "$SECRET_STORE_PASSWORD" > /tmp/keystore-list.txt 2>&1; then
               cat /tmp/keystore-list.txt
-              echo "::error::ANDROID_RELEASE_KEYSTORE_PASSWORD does not open that keystore (a truncated keystore gives the same error; the generated key is 4370 bytes). Copy the value from passwords.txt exactly, no 'NAME=' prefix."
+              echo "::error::ANDROID_RELEASE_KEYSTORE_PASSWORD does not open that keystore (a truncated keystore gives the same error; the generated key is 4370 bytes). Copy the keystore password exactly, no 'NAME=' prefix."
               exit 1
             fi
             if [ -z "$SECRET_KEY_ALIAS" ]; then
@@ -146,7 +147,7 @@ jobs:
               exit 1
             fi
             if [ -z "$SECRET_KEY_PASSWORD" ]; then
-              echo "::error::ANDROID_RELEASE_KEY_PASSWORD is empty. Copy the value from passwords.txt exactly."
+              echo "::error::ANDROID_RELEASE_KEY_PASSWORD is empty. Copy the key password exactly."
               exit 1
             fi
 
@@ -162,14 +163,10 @@ jobs:
             KEY_ALIAS="sjpricedesk"
             echo "::add-mask::$STORE_PASSWORD"
             keytool -genkeypair -keystore "$KEYSTORE_FILE" -storetype PKCS12 -alias "$KEY_ALIAS" -keyalg RSA -keysize 4096 -validity 9125 -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=Satyanarayan Jewellers, O=Satyanarayan Jewellers, C=IN"
-            mkdir -p "$RUNNER_TEMP/signing-backup"
-            cp "$KEYSTORE_FILE" "$RUNNER_TEMP/signing-backup/release-keystore.p12"
-            {
-              echo "ANDROID_RELEASE_KEYSTORE_PASSWORD=$STORE_PASSWORD"
-              echo "ANDROID_RELEASE_KEY_ALIAS=$KEY_ALIAS"
-              echo "ANDROID_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
-            } > "$RUNNER_TEMP/signing-backup/passwords.txt"
-            echo "Release signing key: generated this run; backup artifact uploaded (persist it as secrets)"
+            # Deliberately NOT copied to an artifact: this public repo's run artifacts
+            # are downloadable by anyone, so a key and its passwords must never leave
+            # the runner. The key exists only for this run (see the publish guard).
+            echo "Release signing key: generated for this run only (not persisted, not uploaded)"
           fi
           {
             echo "ANDROID_RELEASE_KEYSTORE_FILE=$KEYSTORE_FILE"
@@ -274,14 +271,6 @@ jobs:
           name: sj-price-desk-admin-android
           path: android/sj-price-desk-admin-release.apk
           if-no-files-found: error
-          retention-days: 90
-
-      - name: Upload signing backup (only when a key was generated this run)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fdroid-signing-backup
-          path: ${{ runner.temp }}/signing-backup/
-          if-no-files-found: warn
           retention-days: 90
 
       - name: Upload debug APK artifact (installable)
@@ -548,28 +537,27 @@ jobs:
                 echo "signed the APKs with a throwaway key. Publishing it would change the repo"
                 echo "signing identity and force every existing user to uninstall and reinstall."
                 echo ""
-                echo "To fix (one time): download this run's fdroid-signing-backup artifact"
-                echo "(release-keystore.p12 + passwords.txt) and set these four repository"
-                echo "secrets from it:"
+                echo "To fix (one time): create the signing key on your own computer (never in CI)"
+                echo "and set these four repository secrets from it. docs/FDROID.md, section"
+                echo "Signing-key bootstrap, has the exact commands. Nothing is uploaded as an artifact."
                 echo ""
-                echo '    ANDROID_RELEASE_KEYSTORE_BASE64    <- base64 -w0 release-keystore.p12'
-                echo '    ANDROID_RELEASE_KEYSTORE_PASSWORD  <- from passwords.txt'
-                echo '    ANDROID_RELEASE_KEY_ALIAS          <- from passwords.txt'
-                echo '    ANDROID_RELEASE_KEY_PASSWORD       <- from passwords.txt'
+                echo '    ANDROID_RELEASE_KEYSTORE_BASE64    <- base64 -w0 of your .p12 keystore'
+                echo '    ANDROID_RELEASE_KEYSTORE_PASSWORD  <- your keystore password'
+                echo '    ANDROID_RELEASE_KEY_ALIAS          <- your key alias'
+                echo '    ANDROID_RELEASE_KEY_PASSWORD       <- your key password'
                 echo ""
                 echo "Settings -> Secrets and variables -> Actions -> New repository secret."
                 echo "Then re-run this workflow or merge the next version bump. See docs/FDROID.md, section Signing-key bootstrap."
               } >> "$GITHUB_STEP_SUMMARY"
-              echo "::error::Refusing to publish with a throwaway signing key: ANDROID_RELEASE_KEYSTORE_BASE64 is not set. Set the four ANDROID_RELEASE_KEYSTORE_* repository secrets from this run's fdroid-signing-backup artifact (see docs/FDROID.md), or re-run manually with allow_ephemeral_signing_key ticked if this really is the first bootstrap publish."
+              echo "::error::Refusing to publish with a throwaway signing key: ANDROID_RELEASE_KEYSTORE_BASE64 is not set. Create the key locally and set the four ANDROID_RELEASE_KEYSTORE_* repository secrets (see docs/FDROID.md), or re-run manually with allow_ephemeral_signing_key ticked if this really is the first bootstrap publish."
               exit 1
             fi
-            echo "::warning::Publishing with a throwaway signing key because allow_ephemeral_signing_key was ticked. This changes the repo signing identity, so existing installs must be uninstalled and reinstalled. Persist this run's fdroid-signing-backup artifact as the ANDROID_RELEASE_KEYSTORE_* secrets so the next publish reuses this key."
+            echo "::warning::Publishing with a throwaway signing key because allow_ephemeral_signing_key was ticked. This changes the repo signing identity, so existing installs must be uninstalled and reinstalled. Set the ANDROID_RELEASE_KEYSTORE_* secrets from a locally created key so the next publish reuses it."
             {
               echo "### Published with a throwaway signing key (explicitly allowed)"
               echo ""
-              echo "Repo signing identity changed with this publish. Persist this run's"
-              echo "fdroid-signing-backup artifact as the ANDROID_RELEASE_KEYSTORE_* secrets now,"
-              echo "otherwise the next publish will change it again."
+              echo "Repo signing identity changed with this publish. Create a key locally and set"
+              echo "the ANDROID_RELEASE_KEYSTORE_* secrets, otherwise the next publish will change it again."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           VERSION=$(sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -n 1)
