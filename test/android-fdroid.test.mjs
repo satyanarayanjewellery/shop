@@ -247,7 +247,13 @@ test('Android updates never depend on a silent session: OEM refusal retries with
     assert.match(receiver, /startActivity\(confirm\);\s*launched = true;/, label);
     assert.match(receiver, /if \(launched\) \{\s*markInstallerPrompted\(\);[\s\S]*?installSessionInProgress = false;\s*resetUpdateGate\(\);/, label);
     assert.doesNotMatch(receiver, /markInstallerPrompted\(\);\s*confirm\.addFlags/, label);
-    assert.match(receiver, /else if \(wasInstallerPrompted\(\)\) \{[\s\S]*?resetUpdateGate\(\);[\s\S]*?STATUS_FAILURE_ABORTED/, label);
+    // A cancelled or failed install (STATUS_FAILURE_ABORTED) after the user
+    // already saw Android's Install screen must be handled by the
+    // wasInstallerPrompted branch — never by the silent-refusal retry, which
+    // would reopen the installer and loop (reopen → cancel → reopen), surfacing
+    // as "keeps stopping". So wasInstallerPrompted is checked FIRST.
+    assert.match(receiver, /if \(wasInstallerPrompted\(\)\) \{[\s\S]*?resetUpdateGate\(\);[\s\S]*?STATUS_FAILURE_ABORTED/, label);
+    assert.match(receiver, /else if \(installRequestedSilent && !installRetriedWithUserAction[\s\S]*?installDownloadedApk\(pendingInstallUri, false\)/, label);
     const retry = javaMethod(source, 'private void retryGateUpdate(');
     assert.match(retry, /abandonSession\(activeInstallSessionId\)/, label);
     assert.match(retry, /installSessionInProgress = false;/, label);

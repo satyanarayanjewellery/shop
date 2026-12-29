@@ -801,21 +801,24 @@ public class MainActivity extends Activity {
                     installSessionInProgress = false;
                     String statusMessage = intent.getStringExtra(
                             PackageInstaller.EXTRA_STATUS_MESSAGE);
-                    if (installRequestedSilent && !installRetriedWithUserAction
-                            && pendingInstallUri != null) {
-                        // Some OEMs refuse silent sessions before any Install screen.
-                        activeInstallSessionId = -1;
-                        installRetriedWithUserAction = true;
-                        installDownloadedApk(pendingInstallUri, false);
-                    } else if (wasInstallerPrompted()) {
-                        // The user already saw Android's screen. Keep the verified
-                        // download for an explicit retry; never reopen it in a loop.
+                    if (wasInstallerPrompted()) {
+                        // The user already saw Android's Install screen. A cancel or
+                        // failure here must never reopen the installer — that would
+                        // loop (reopen → cancel → reopen) and surface as "keeps
+                        // stopping". Keep the verified download for an explicit
+                        // retry from the Update button instead.
                         activeInstallSessionId = -1;
                         resetUpdateGate();
                         String message = status == PackageInstaller.STATUS_FAILURE_ABORTED
                                 ? "Update cancelled. Tap Update to try again."
                                 : installFailureMessage(statusMessage);
                         Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                    } else if (installRequestedSilent && !installRetriedWithUserAction
+                            && pendingInstallUri != null) {
+                        // Some OEMs refuse silent sessions before any Install screen.
+                        activeInstallSessionId = -1;
+                        installRetriedWithUserAction = true;
+                        installDownloadedApk(pendingInstallUri, false);
                     } else if (pendingInstallUri != null
                             && openSystemInstaller(pendingInstallUri)) {
                         finishClassicInstallerLaunch();
