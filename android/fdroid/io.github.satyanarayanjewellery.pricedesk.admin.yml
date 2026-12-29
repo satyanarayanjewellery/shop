@@ -29,13 +29,13 @@ AntiFeatures:
 RepoType: git
 Repo: https://github.com/satyanarayanjewellery/shop
 Builds:
-  - versionName: 1.1.45
-    versionCode: 10145
+  - versionName: 1.1.46
+    versionCode: 10146
     commit: v1.1.41 # <-- replace with the full commit hash of tag v1.1.40
     subdir: android
     gradle:
       - yes
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.1.40
-CurrentVersionCode: 10140
+CurrentVersion: 1.1.46
+CurrentVersionCode: 10146
