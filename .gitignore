@@ -11,4 +11,9 @@ GRAPH_REPORT.md
 *.keystore
 *.p12
 keystore.properties
+# Local key-handling leftovers: base64 keystore copies and password notes
+keystore.b64
+passwords.txt
+signing-backup/
+release-keystore*
 
