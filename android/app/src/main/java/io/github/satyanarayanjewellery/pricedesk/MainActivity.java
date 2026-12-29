@@ -31,6 +31,7 @@ import android.view.LayoutInflater;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -141,6 +142,7 @@ public class MainActivity extends Activity {
     private static final int HTTP_TIMEOUT_MS = 8000;
 
     private static final String CHANNEL_PRICE_ALERTS = "price_alerts";
+    private static final String TAG = "SJPriceDesk";
     private static final String PREFS_NATIVE = "sj_native";
     private static final int REQUEST_NOTIFY = 7301;
 
@@ -1508,10 +1510,49 @@ public class MainActivity extends Activity {
         return (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
     }
 
+    /** Create the price-alerts channel up front (idempotent) so it exists by name in the system
+        notification settings before the first alert ever fires. */
+    private void ensurePriceAlertChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = notificationManager();
+            if (nm != null) {
+                try {
+                    nm.createNotificationChannel(new NotificationChannel(
+                            CHANNEL_PRICE_ALERTS, getString(R.string.price_alerts_channel),
+                            NotificationManager.IMPORTANCE_DEFAULT));
+                } catch (Exception e) {
+                    Log.w(TAG, "could not create the price-alerts notification channel", e);
+                }
+            }
+        }
+    }
+
+    /** App-level notifications off, or the customer blocked the price-alerts channel in system
+        settings. Either way nm.notify() would be swallowed without a trace. */
+    private boolean notificationsBlocked() {
+        NotificationManager nm = notificationManager();
+        if (nm != null && !nm.areNotificationsEnabled()) {
+            return true;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+            try {
+                NotificationChannel channel = nm.getNotificationChannel(CHANNEL_PRICE_ALERTS);
+                if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // A ROM that cannot answer falls back to the app-level check above.
+            }
+        }
+        return false;
+    }
+
     /** "granted", "default" (never asked) or "denied". */
     private String notificationPermissionState() {
-        NotificationManager nm = notificationManager();
-        if (nm != null && nm.areNotificationsEnabled()) {
+        if (!notificationsBlocked()) {
+            // App notifications are on and the price-alerts channel is not blocked. Pre-API 33
+            // there is no runtime dialog to wait for, so this is the end state; on 33+ the
+            // runtime grant is what makes areNotificationsEnabled() true in the first place.
             return "granted";
         }
         SharedPreferences prefs = getSharedPreferences(PREFS_NATIVE, MODE_PRIVATE);
@@ -1520,6 +1561,7 @@ public class MainActivity extends Activity {
 
     private void requestNotificationPermission() {
         getSharedPreferences(PREFS_NATIVE, MODE_PRIVATE).edit().putBoolean("notify_asked", true).apply();
+        ensurePriceAlertChannel();
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFY);
@@ -1548,34 +1590,46 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
-    private void postPriceAlert(String title, String body, String tag) {
-        NotificationManager nm = notificationManager();
-        if (nm == null) {
-            return;
+    private boolean postPriceAlert(String title, String body, String tag) {
+        try {
+            ensurePriceAlertChannel();
+            NotificationManager nm = notificationManager();
+            if (nm == null) {
+                Log.w(TAG, "no NotificationManager; price alert dropped");
+                return false;
+            }
+            if (notificationsBlocked()) {
+                Log.i(TAG, "notifications are blocked (app toggle or channel); price alert not posted");
+                return false;
+            }
+            Notification.Builder builder;
+            if (Build.VERSION.SDK_INT >= 26) {
+                builder = new Notification.Builder(this, CHANNEL_PRICE_ALERTS);
+            } else {
+                builder = new Notification.Builder(this);
+            }
+            Intent open = new Intent(this, MainActivity.class)
+                    .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pending = PendingIntent.getActivity(this, 0, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification note = builder
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setContentIntent(pending)
+                    .setAutoCancel(true)
+                    .setPriority(Notification.PRIORITY_DEFAULT)
+                    .build();
+            // Same tag per metal: a newer alert replaces the previous one instead of stacking.
+            nm.notify(tag, 0, note);
+            return true;
+        } catch (Exception e) {
+            // Never let a notification failure escape through the JS bridge as a silent void;
+            // the web side reads this boolean and tells the customer instead.
+            Log.e(TAG, "could not post the price alert notification", e);
+            return false;
         }
-        Notification.Builder builder;
-        if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(new NotificationChannel(
-                    CHANNEL_PRICE_ALERTS, getString(R.string.price_alerts_channel),
-                    NotificationManager.IMPORTANCE_DEFAULT));
-            builder = new Notification.Builder(this, CHANNEL_PRICE_ALERTS);
-        } else {
-            builder = new Notification.Builder(this);
-        }
-        Intent open = new Intent(this, MainActivity.class)
-                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pending = PendingIntent.getActivity(this, 0, open,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification note = builder
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
-                .setContentIntent(pending)
-                .setAutoCancel(true)
-                .build();
-        // Same tag per metal: a newer alert replaces the previous one instead of stacking.
-        nm.notify(tag, 0, note);
     }
 
     // ------------------------------------------------------------ launcher icon
@@ -1702,8 +1756,7 @@ public class MainActivity extends Activity {
             if (safeTag.length() > 64) {
                 safeTag = safeTag.substring(0, 64);
             }
-            postPriceAlert(title == null ? "" : title, body == null ? "" : body, safeTag);
-            return true;
+            return postPriceAlert(title == null ? "" : title, body == null ? "" : body, safeTag);
         }
 
         @JavascriptInterface

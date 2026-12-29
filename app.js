@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.43';
-const ADMIN_APP_VERSION = 'v1.1.43 Beta';
+const APP_VERSION = 'v1.1.44';
+const ADMIN_APP_VERSION = 'v1.1.44 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -2180,21 +2180,59 @@ function nativeNotifier() {
   return n && typeof n.showPriceAlert === 'function' && typeof n.permission === 'function' ? n : null;
 }
 
+// Why a phone alert was not posted — recorded in the on-device diagnostics so the owner can see
+// it under Admin → Customer App Diagnostics ("notify" entries), instead of guessing.
+function logPriceAlertNotifySkip(metal, reason) {
+  try {
+    if (typeof logClientError === 'function') {
+      logClientError('notify', `price alert not posted (${reason})`, `metal=${metal}`);
+    }
+  } catch { /* diagnostics are best-effort */ }
+}
+
+// Synchronous peek at whether the phone can post a notification right now (the native bridge
+// answers synchronously, and so does Notification.permission). The toast is the only other
+// sign an alert fired, so when the status bar stays silent the toast must say why.
+function priceAlertNotifyState() {
+  try {
+    const native = nativeNotifier();
+    if (native) {
+      const s = native.permission();
+      return s === 'granted' ? 'granted' : s === 'denied' ? 'denied' : 'default';
+    }
+  } catch { return 'error'; }
+  if (typeof Notification === 'undefined') return 'unsupported';
+  return Notification.permission === 'granted' ? 'granted'
+    : Notification.permission === 'denied' ? 'denied' : 'default';
+}
+
 // Android Chrome rejects `new Notification()`; it only shows them through the service worker.
 // The tag is per metal, so a newer alert replaces the last one instead of stacking up.
 async function firePriceAlertNotification(metal, { title, body }) {
   try {
     const native = nativeNotifier();
     if (native) {
-      if (native.permission() === 'granted') native.showPriceAlert(title, body, `price-alert-${metal}`);
+      const state = native.permission();
+      if (state !== 'granted') {
+        logPriceAlertNotifySkip(metal, `permission=${state}`);
+        return;
+      }
+      // The bridge returns false (it never throws across the JS boundary) when the app's
+      // notification toggle or the "Price alerts" channel is blocked, or when posting failed.
+      if (native.showPriceAlert(title, body, `price-alert-${metal}`) === false) {
+        logPriceAlertNotifySkip(metal, 'bridge refused (notifications blocked for the app or the price-alerts channel?)');
+      }
       return;
     }
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    if (typeof Notification === 'undefined') { logPriceAlertNotifySkip(metal, 'browser has no Notification API'); return; }
+    if (Notification.permission !== 'granted') { logPriceAlertNotifySkip(metal, `permission=${Notification.permission}`); return; }
     const options = { body, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: `price-alert-${metal}`, renotify: true };
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration && registration.active) await registration.showNotification(title, options);
     else new Notification(title, options);
-  } catch { /* notifications are best-effort; the toast has already shown */ }
+  } catch (err) { /* notifications are best-effort; the toast has already shown */
+    logPriceAlertNotifySkip(metal, `exception: ${err && err.message ? err.message : String(err)}`);
+  }
 }
 
 function checkPriceAlerts() {
@@ -2222,7 +2260,17 @@ function checkPriceAlerts() {
   if (changed) savePriceAlerts(alerts);
   for (const metal of fired) {
     const message = priceAlertMessage(metal, priceAlertCurrent(metal, prices), alerts);
-    showToast(`${message.title}. ${message.body}.`, 'success');
+    // If the phone can't buzz, the toast — the only other sign the alert fired — says so,
+    // so the customer never sits waiting for a notification that silently never came.
+    const notifyState = priceAlertNotifyState();
+    const hint = notifyState === 'default'
+      ? ' Tap "Notify me" in Price alerts to get this on your phone.'
+      : notifyState === 'denied'
+        ? ' Phone alerts are blocked — allow them in the phone settings.'
+        : notifyState === 'error'
+          ? ' The phone alert could not be sent.'
+          : '';
+    showToast(`${message.title}. ${message.body}.${hint}`, 'success');
     firePriceAlertNotification(metal, message);
   }
   renderPriceAlerts(alerts);
@@ -6783,7 +6831,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.43 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.44 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -7058,7 +7106,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.43 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.44 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7134,7 +7182,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.43 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.44 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>

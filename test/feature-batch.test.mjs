@@ -245,6 +245,26 @@ test('price alerts: notifications go through the service worker, with a page fal
   }
 });
 
+// When the phone cannot post the system notification (permission never asked / blocked), the
+// toast — the only other sign the alert fired — must say so, instead of leaving the customer
+// waiting for a buzz that silently never comes.
+test('price alerts: a swallowed phone alert turns the toast into a hint', async () => {
+  const dflt = await alertHarness({ permission: 'default' });
+  dflt.savePriceAlerts([{ id: 'hint-default', metal: 'gold916', condition: 'below', target: 14000 }]);
+  dflt.paint({ gold916Gram: 13900 });
+  assert.match(dflt.toasts[0], /Tap "Notify me"/);
+  assert.equal(dflt.toasts.length, 1, 'the hint rides along on the alert toast, never a second toast');
+  const denied = await alertHarness({ permission: 'denied' });
+  denied.savePriceAlerts([{ id: 'hint-denied', metal: 'gold916', condition: 'below', target: 14000 }]);
+  denied.paint({ gold916Gram: 13900 });
+  assert.match(denied.toasts[0], /blocked/i);
+  assert.equal(denied.toasts.length, 1);
+  const granted = await alertHarness({ permission: 'granted' });
+  granted.savePriceAlerts([{ id: 'hint-granted', metal: 'gold916', condition: 'below', target: 14000 }]);
+  granted.paint({ gold916Gram: 13900 });
+  assert.doesNotMatch(granted.toasts[0], /blocked|Notify me/);
+});
+
 test('price alerts: several alerts for one metal share one message; other metals keep their own', async () => {
   const sent = [];
   const h = await alertHarness({ registration: { active: {}, showNotification: async (title, options) => { sent.push([title, options.body, options.tag]); } } });

@@ -362,9 +362,15 @@ test('android wrapper shows price-alert notifications through a native bridge', 
   assert.match(activity, /addJavascriptInterface\(new NotificationBridge\(\), "SJNative"\)/);
   assert.match(activity, /NotificationChannel\(/);
   assert.match(activity, /@JavascriptInterface\s+public boolean showPriceAlert/);
+  // A blocked app toggle or a blocked "Price alerts" channel must read as blocked, never as a
+  // granted-looking yes that swallows the notification without a trace.
+  assert.match(activity, /getNotificationChannel\(CHANNEL_PRICE_ALERTS\)/);
+  assert.match(activity, /IMPORTANCE_NONE/);
+  assert.match(activity, /notificationsBlocked\(/);
   const app = read('app.js');
   assert.match(app, /function nativeNotifier\(\)/);
   assert.match(app, /sj-native-notify-permission/);
+  assert.match(app, /function priceAlertNotifyState\(\)/);
 });
 
 test('android wrapper exposes a thread-safe native share bridge on SJNative', () => {
