@@ -218,40 +218,43 @@ intact. If Play Protect warns, verify the SHA-256 against the repo index and
 choose *Install anyway* (see `PLAY_PROTECT_APPEAL.md`). Every later update
 then works in-app again.
 
-**Signing-key bootstrap (one time):** if the secrets are not set, a manual
-run generates a fresh keystore for that run and uploads it as the
-`fdroid-signing-backup` artifact (`release-keystore.p12` + `passwords.txt`).
-Download that artifact, keep the files backed up offline, then set the four
-repository secrets from it (*Settings → Secrets and variables → Actions*):
-`ANDROID_RELEASE_KEYSTORE_BASE64` (the `.p12` base64-encoded — on a
-computer: `base64 -w0 release-keystore.p12`), `ANDROID_RELEASE_KEYSTORE_PASSWORD`,
-`ANDROID_RELEASE_KEY_ALIAS` and `ANDROID_RELEASE_KEY_PASSWORD` (the last
-three from `passwords.txt`). Every later run then signs with the same key,
-so updates install cleanly. Until the secrets are set, each manual publish
-uses a new key: early users must remove/re-add the repo and reinstall the
-app once. **Never commit the keystore or passwords to this repository.**
+**Signing-key bootstrap (one time):** the workflow never creates or uploads a
+signing key. CI only signs with the four repository secrets below. Create the
+key yourself on your own computer, then store it as those secrets. Every later
+run signs with the same key, so updates install cleanly. Until the secrets are
+set, a publish is refused unless you tick *allow_ephemeral_signing_key*, and
+that publish uses a new key: early users must remove/re-add the repo and
+reinstall the app once. **Never commit the keystore or passwords to this
+repository, and never upload them as workflow artifacts:** this repository is
+public and run artifacts can be downloaded by anyone.
 
 ### Signing-key bootstrap — exact steps
 
-1. *Actions → Android (F-Droid)* → open the manual run whose artifacts contain
-   `fdroid-signing-backup` → download that artifact and unzip it. You now have
-   `release-keystore.p12` and `passwords.txt`.
-2. **Back both files up offline** (password manager + encrypted drive). This
-   key *is* your app's identity: lose it and you can never ship an in-place
-   update again.
+1. On your computer (not in CI), create the keystore. Pick strong passwords and
+   keep them in a password manager:
+
+   ```sh
+   keytool -genkeypair -keystore release-keystore.p12 -storetype PKCS12 \
+     -alias sjpricedesk -keyalg RSA -keysize 4096 -validity 9125 \
+     -dname "CN=Satyanarayan Jewellers, O=Satyanarayan Jewellers, C=IN"
+   ```
+
+2. **Back the `.p12` file and its passwords up offline** (password manager +
+   encrypted drive). This key *is* your app's identity: lose it and you can
+   never ship an in-place update again.
 3. In this repository: *Settings → Secrets and variables → Actions → New
    repository secret*, and create all four:
 
    | Secret | Value |
    | --- | --- |
    | `ANDROID_RELEASE_KEYSTORE_BASE64` | `base64 -w0 release-keystore.p12` (one line, no wrapping) |
-   | `ANDROID_RELEASE_KEYSTORE_PASSWORD` | `ANDROID_RELEASE_KEYSTORE_PASSWORD=` line in `passwords.txt` |
-   | `ANDROID_RELEASE_KEY_ALIAS` | `ANDROID_RELEASE_KEY_ALIAS=` line in `passwords.txt` |
-   | `ANDROID_RELEASE_KEY_PASSWORD` | `ANDROID_RELEASE_KEY_PASSWORD=` line in `passwords.txt` |
+   | `ANDROID_RELEASE_KEYSTORE_PASSWORD` | the keystore password you chose |
+   | `ANDROID_RELEASE_KEY_ALIAS` | `sjpricedesk` |
+   | `ANDROID_RELEASE_KEY_PASSWORD` | the key password you chose (same as the keystore password is fine) |
 
    On Windows use `certutil -encode` or `base64 -w0` under WSL/Git Bash; the
    value must be a single unbroken line, because the workflow decodes it with
-   `base64 -d`.
+   `base64 -d`. Delete any local copies of the base64 text after pasting it.
 4. Re-run *Android (F-Droid)* manually. The run summary and the published
    `index-v1.json` will show the same signer fingerprint as before, which is
    how you confirm the key is now stable.
@@ -262,10 +265,17 @@ That tick exists only for the very first bootstrap publish; using it on a repo
 people already installed from changes the signing identity and forces every
 user to uninstall and reinstall.
 
-**If you ever need to start over** (artifact lost), generate a new keystore
-once and set the four secrets from it — but accept that everyone who installed
-from the old key must uninstall and reinstall one final time. Then never change
-it again.
+**If you ever need to start over** (keystore lost), create a new keystore once
+and set the four secrets from it — but accept that everyone who installed from
+the old key must uninstall and reinstall one final time. Then never change it
+again.
+
+**If a key or password was ever uploaded as an artifact:** delete that artifact
+(*Actions → run → Artifacts → Delete*, or `gh api -X DELETE
+repos/<owner>/<repo>/actions/artifacts/<id>`). Deleting it stops new downloads
+but cannot undo one that already happened. If you suspect someone downloaded it,
+treat the key as compromised and rotate it (a new keystore plus a one-time
+reinstall for users).
 
 Local equivalent without CI: follow the official
 *“Setup an F-Droid App Repo”* guide (<https://f-droid.org/docs/Setup_an_F-Droid_App_Repo/>)

@@ -1,1 +1,1 @@
-Fixed price-alert phone notifications in the customer app. When the alert fires but the phone cannot post (notification permission not granted, the app's notifications turned off, or the Price alerts channel blocked), the in-app toast now says so — tap "Notify me" to allow notifications, or re-enable them in the phone settings. Blocked channels and posting failures are logged to Admin → Customer App Diagnostics as "notify" entries. Tapping an alert still opens the app.
+Internal security hardening of the release pipeline. No change to shopping, pricing or the app itself.
