@@ -1475,12 +1475,13 @@ public class MainActivity extends Activity {
         if (path == null || path.isEmpty() || path.endsWith("/")) {
             path = (path == null ? "" : path) + "index.html";
         }
-        // The bundled service worker must not take over this local origin:
-        // offline behaviour is provided by the assets themselves, and a stale
-        // cache would fight the live-first rules above.
-        if ("/sw.js".equals(path)) {
-            return emptyResponse(404, "Not Found");
-        }
+        // Serve the bundled service worker so the customer PWA registers it and
+        // gets service-worker-based content updates (the Admin PWA already does,
+        // loaded live from GitHub Pages). sw.js is network-first for every live
+        // path (catalog, statutory rates, shop profile, shell assets, manifest)
+        // and caches only as an offline fallback, so it never serves stale live
+        // data; its cache version bumps on every release, so the shell refreshes
+        // with each APK update. It falls through to bundledResponse below.
         if (isLiveFirst(path)) {
             WebResourceResponse live = fetchLive(path);
             if (live != null) {
