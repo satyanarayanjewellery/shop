@@ -416,6 +416,40 @@ test('release signing is env-gated so F-Droid builders still get an unsigned APK
   assert.match(docs, /Never commit the keystore/);
 });
 
+test('bundled APK covers every sw.js SHELL entry so the service worker installs', () => {
+  // sw.js install calls cache.addAll(SHELL): one missing bundled asset rejects the
+  // whole install, so the customer APK would never register its service worker.
+  const shellMatch = read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/);
+  assert.ok(shellMatch, 'sw.js must define SHELL');
+  const entries = [...shellMatch[1].matchAll(/'([^']+)'/g)]
+    .map(m => m[1].replace(/^\.\//, ''));
+  assert.ok(entries.length >= 15, 'SHELL precache looks unexpectedly short');
+
+  const includes = [...gradle.matchAll(/include '([^']+)'/g)].map(m => m[1]);
+  assert.ok(includes.length > 0, 'syncWebAssets must declare its include patterns');
+  const matchesInclude = (pattern, rel) => {
+    const re = pattern.split('**')
+      .map(part => part.split('*').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*'))
+      .join('.*');
+    return new RegExp(`^${re}$`).test(rel);
+  };
+  for (const rel of entries) {
+    assert.ok(existsSync(new URL(`../${rel}`, import.meta.url)), `SHELL entry missing from repo: ${rel}`);
+    assert.ok(
+      includes.some(pattern => matchesInclude(pattern, rel)),
+      `syncWebAssets must bundle SHELL entry ${rel}`
+    );
+  }
+
+  const mimeFor = javaMethod(activity, 'private static String mimeFor(String path)');
+  for (const ext of new Set(entries.map(rel => rel.slice(rel.lastIndexOf('.'))))) {
+    const line = mimeFor.split('\n').find(l => l.includes(`lower.endsWith("${ext}")`));
+    assert.ok(line && /return "(?!application\/octet-stream)/.test(line),
+      `mimeFor must serve ${ext} assets with a real MIME type`);
+  }
+  assert.match(mimeFor, /lower\.endsWith\("\.woff2"\)\) return "font\/woff2"/);
+});
+
 test('wrapper serves the bundled customer shell, keeps data live-first, blocks Admin', () => {
   // Bundled whitelist mirrors the customer shell and never includes admin/.
   for (const asset of ['index.html', 'legal.html', 'offline.html', 'shop-config.js', 'catalog/products.json']) {
