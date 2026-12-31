@@ -1,0 +1,4 @@
+Fixed the storefront content updates: the storefront service worker can't run on the app's
+virtual `sjpricedesk.local` host (its own requests never reach the live-first network layer), so
+serving it would have shown stale cached prices and the shop catalogue. The storefront now keeps
+its live-first updates and is blocked from registering that worker, restoring correct live data.
