@@ -2,8 +2,8 @@
 // CONFIGURATION & FAST PARALLEL MULTI-PROVIDER TIERS (KEYLESS + CORS)
 // =========================================================================
 const SHOP_GSTIN = '21AFNPP7926E1ZC';
-const APP_VERSION = 'v1.1.47';
-const ADMIN_APP_VERSION = 'v1.1.47 Beta';
+const APP_VERSION = 'v1.1.48';
+const ADMIN_APP_VERSION = 'v1.1.48 Beta';
 const TROY_OZ_TO_GRAMS = 31.1034768;
 const TOLA_TO_GRAMS = 11.6638038; // 1 tola (bhori in Odisha/Bengal homes) = 11.6638038 g exactly
 const GOLD_22K_FACTOR = 22 / 24; // 22K is exactly 22 of 24 parts: 91.666…%
@@ -2903,6 +2903,232 @@ function getHistoricalSeries() {
   return full;
 }
 
+// =========================================================================
+// PRICE HISTORY TOOL — price on your date + monthly-buying simulator
+// =========================================================================
+// The desk ships an annual INR series (HISTORICAL_ANNUAL_RATES, incl. GST: gold
+// per 10 g, silver per kg) plus the live current year. A picked date therefore
+// resolves to that year's annual rate — labelled as such in the UI, never dressed
+// up as a same-day traded price. The bulky USD candle files are deliberately not
+// converted at today's USD/INR (that would misstate history; see the candle note).
+function fullHistoricalSeries() {
+  const latestGold = state.prices ? state.prices.gold24 : 131634;
+  const latestSilver = state.prices ? state.prices.silver999 : 255000;
+  const currentYear = String(Math.max(2026, new Date().getFullYear()));
+  return HISTORICAL_ANNUAL_RATES.concat([
+    { year: currentYear, gold24: latestGold, silver999: latestSilver }
+  ]);
+}
+
+function annualRateForYear(year, metal, series) {
+  const list = (Array.isArray(series) ? series : []).filter((e) => e && Number.isFinite(Number(e.year)));
+  const requestedYear = Number(year);
+  if (!list.length || !Number.isFinite(requestedYear)) return null;
+  let best = list[0];
+  let bestDiff = Infinity;
+  list.forEach((entry) => {
+    const diff = Math.abs(Number(entry.year) - requestedYear);
+    if (diff < bestDiff) { bestDiff = diff; best = entry; }
+  });
+  const isSilver = metal === 'silver';
+  const unitRate = Number(isSilver ? best.silver999 : best.gold24);
+  if (!(unitRate > 0)) return null;
+  return {
+    year: Number(best.year),
+    requestedYear,
+    metal: isSilver ? 'silver' : 'gold',
+    unitRate,
+    perGram: unitRate / (isSilver ? 1000 : 10),
+    unitLabel: isSilver ? 'kg' : '10 g'
+  };
+}
+
+function priceOnDate(dateISO, metal, series) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateISO || ''));
+  if (!match) return null;
+  return annualRateForYear(Number(match[1]), metal, series);
+}
+
+function simulateMonthlyBuy(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const monthly = Number(opts.monthly);
+  const startMatch = /^(\d{4})-(\d{2})/.exec(String(opts.startISO || ''));
+  if (!(monthly > 0) || !startMatch) return null;
+  const startMonth = Number(startMatch[2]);
+  if (!(startMonth >= 1 && startMonth <= 12)) return null;
+  const list = (Array.isArray(opts.series) ? opts.series : [])
+    .filter((e) => e && Number.isFinite(Number(e.year)))
+    .slice()
+    .sort((a, b) => Number(a.year) - Number(b.year));
+  if (!list.length) return null;
+  const isSilver = opts.metal === 'silver';
+
+  let endYear;
+  let endMonth;
+  if (opts.endDate instanceof Date && Number.isFinite(opts.endDate.getTime())) {
+    endYear = opts.endDate.getFullYear();
+    endMonth = opts.endDate.getMonth() + 1;
+  } else {
+    const endMatch = /^(\d{4})-(\d{2})/.exec(String(opts.endDate || ''));
+    if (endMatch) {
+      endYear = Number(endMatch[1]);
+      endMonth = Number(endMatch[2]);
+    } else {
+      const now = new Date();
+      endYear = now.getFullYear();
+      endMonth = now.getMonth() + 1;
+    }
+  }
+
+  let year = Number(startMatch[1]);
+  let month = startMonth;
+  let months = 0;
+  let grams = 0;
+  while ((year < endYear || (year === endYear && month <= endMonth)) && months < 1200) {
+    const entry = annualRateForYear(year, isSilver ? 'silver' : 'gold', list);
+    if (entry && entry.perGram > 0) grams += monthly / entry.perGram;
+    months += 1;
+    month += 1;
+    if (month > 12) { month = 1; year += 1; }
+  }
+  if (!months) return null;
+
+  const latestEntry = annualRateForYear(Number(list[list.length - 1].year), isSilver ? 'silver' : 'gold', list);
+  if (!latestEntry || !(latestEntry.perGram > 0)) return null;
+  const invested = Math.round(monthly * months);
+  const value = Math.round(grams * latestEntry.perGram);
+  const gain = value - invested;
+  return {
+    metal: isSilver ? 'silver' : 'gold',
+    months,
+    invested,
+    grams: Math.round(grams * 1000) / 1000,
+    latestRatePerGram: latestEntry.perGram,
+    latestYear: latestEntry.year,
+    value,
+    gain,
+    gainPct: invested > 0 ? Math.round((gain / invested) * 1000) / 10 : 0
+  };
+}
+
+function computeHistoryTool() {
+  if (typeof document === 'undefined' || !document.getElementById) return null;
+  const metalEl = document.getElementById('hist-metal');
+  if (!metalEl) return null;
+  const dateEl = document.getElementById('hist-date');
+  const weightEl = document.getElementById('hist-weight');
+  const monthlyEl = document.getElementById('hist-monthly');
+  const startEl = document.getElementById('hist-start');
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
+  const metal = metalEl.value === 'silver' ? 'silver' : 'gold';
+  let series = [];
+  try { series = fullHistoricalSeries(); } catch { series = []; }
+  const onDate = priceOnDate(dateEl ? dateEl.value : '', metal, series);
+  const latest = annualRateForYear(Number(new Date().getFullYear()), metal, series);
+  const rawWeight = weightEl ? parseFloat(weightEl.value) : NaN;
+  const weightGrams = Number.isFinite(rawWeight) && rawWeight > 0 ? rawWeight : 0;
+
+  setText('hist-unit-label', metal === 'silver' ? 'Rate / kg' : 'Rate / 10 g');
+  if (onDate) {
+    setText('hist-year-tag', `Annual rate · ${onDate.year}`);
+    setText('hist-date-rate', `${fmtINR(onDate.perGram, 2)} / g`);
+    setText('hist-date-unit', fmtINR(onDate.unitRate));
+    setText('hist-cost-label', `${weightGrams.toLocaleString('en-IN')} g then cost`);
+    setText('hist-date-cost', weightGrams > 0 ? fmtINR(Math.round(weightGrams * onDate.perGram)) : '--');
+    if (latest && onDate.unitRate > 0) {
+      const pct = ((latest.unitRate - onDate.unitRate) / onDate.unitRate) * 100;
+      setText('hist-date-change', `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% · ${onDate.year} → ${latest.year}`);
+    } else {
+      setText('hist-date-change', '--');
+    }
+  } else {
+    setText('hist-year-tag', '--');
+    setText('hist-date-rate', '--');
+    setText('hist-date-unit', '--');
+    setText('hist-date-cost', '--');
+    setText('hist-date-change', '--');
+  }
+
+  const rawMonthly = monthlyEl ? parseFloat(monthlyEl.value) : NaN;
+  const sim = simulateMonthlyBuy({
+    monthly: Number.isFinite(rawMonthly) && rawMonthly > 0 ? rawMonthly : 0,
+    startISO: startEl ? startEl.value : '',
+    metal,
+    series
+  });
+  if (sim) {
+    setText('hist-sim-months', String(sim.months));
+    setText('hist-sim-invested', fmtINR(sim.invested));
+    setText('hist-sim-grams', `${sim.grams.toLocaleString('en-IN')} g`);
+    setText('hist-sim-value', fmtINR(sim.value));
+    setText('hist-sim-gain', `${fmtINR(sim.gain)} (${sim.gainPct >= 0 ? '+' : ''}${sim.gainPct}%)`);
+  } else {
+    ['hist-sim-months', 'hist-sim-invested', 'hist-sim-grams', 'hist-sim-value', 'hist-sim-gain'].forEach((id) => setText(id, '--'));
+  }
+  return { metal, weightGrams, onDate, latest, sim };
+}
+
+function shareHistoryOnWhatsApp() {
+  const result = computeHistoryTool();
+  if (!result || !result.onDate) {
+    showToast('Pick a date first to see the rate on your date.', 'info');
+    return;
+  }
+  const lines = [
+    `Price history from Satyanarayan Jewellers, Cuttack:`,
+    result.metal === 'silver'
+      ? `• Silver 999 in ${result.onDate.year}: ${fmtINR(result.onDate.perGram, 2)}/g (${fmtINR(result.onDate.unitRate)}/kg, annual rate incl. GST)`
+      : `• Gold 24K in ${result.onDate.year}: ${fmtINR(result.onDate.perGram, 2)}/g (${fmtINR(result.onDate.unitRate)}/10g, annual rate incl. GST)`,
+    result.weightGrams > 0 ? `• ${result.weightGrams.toLocaleString('en-IN')} g would have cost about ${fmtINR(Math.round(result.weightGrams * result.onDate.perGram))} then` : '',
+    result.sim ? `• Buying ${fmtINR(result.sim.invested / Math.max(1, result.sim.months))}/month since ${result.sim.months} months ago: invested ${fmtINR(result.sim.invested)}, metal worth ${fmtINR(result.sim.value)} at the latest rate (illustration, excl. making/GST)` : '',
+    `Live rates: https://satyanarayanjewellery.github.io/shop/`
+  ].filter(Boolean);
+  window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+}
+
+// Daily rate archive (data/rate-archive.json): one evening Cuttack snapshot per
+// day, appended by the Daily Rate Archive workflow. Fetched network-first (the
+// service worker mirrors that) and rendered as the newest ten entries; anything
+// malformed is dropped rather than printed.
+function renderRateArchive(archive) {
+  const container = document.getElementById('hist-archive-list');
+  if (!container) return;
+  const entries = (archive && Array.isArray(archive.entries) ? archive.entries : [])
+    .filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '')
+      && Number.isFinite(Number(e.gold916Per10gInclGst))
+      && Number.isFinite(Number(e.silver999PerKgInclGst)))
+    .slice(-10)
+    .reverse();
+  if (!entries.length) {
+    container.innerHTML = '<p class="text-[11px] text-slate-500 py-2">No archive entries yet — the first evening snapshot lands at 18:30 IST.</p>';
+    return;
+  }
+  container.innerHTML = entries.map((e) => `<div class="flex justify-between items-center py-1.5 border-b border-slate-800/70">
+      <span class="text-xs text-slate-300 tabular-nums">${escapeHtml(e.date)}</span>
+      <span class="text-xs text-slate-400">22K <span class="text-amber-200 font-semibold tabular-nums">${fmtINR(Number(e.gold916Per10gInclGst))}</span>/10g</span>
+      <span class="text-xs text-slate-400">Silver <span class="text-slate-100 font-semibold tabular-nums">${fmtINR(Number(e.silver999PerKgInclGst))}</span>/kg</span>
+    </div>`).join('');
+}
+
+let rateArchiveLoading = null;
+function loadRateArchive() {
+  if (rateArchiveLoading) return rateArchiveLoading;
+  rateArchiveLoading = (async () => {
+    try {
+      const res = await fetch('data/rate-archive.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`archive HTTP ${res.status}`);
+      renderRateArchive(await res.json());
+    } catch {
+      renderRateArchive(null);
+    }
+  })();
+  return rateArchiveLoading;
+}
+
 const CHART_JS_SRC = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js';
 const CHART_JS_INTEGRITY = 'sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG';
 
@@ -4711,13 +4937,15 @@ function computeQuote() {
 }
 
 function switchToolTab(tabName) {
-  const tabs = ['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'];
+  const tabs = ['calculator', 'old-gold', 'old-silver', 'history', 'wedding', 'mintu', 'visit', 'share'];
   if (!tabs.includes(tabName)) return;
 
   const headings = {
     calculator: 'Jewellery & Bullion Price Calculator',
     'old-gold': 'Old Gold Exchange Valuation',
     'old-silver': 'Old Silver Exchange Valuation',
+    history: 'Price on Your Date & Monthly Buying',
+    wedding: 'Wedding Budget Planner',
     mintu: 'Mintu — Jewellery & Bullion AI',
     visit: 'Book a Showroom Visit',
     share: "Share Today's Rates"
@@ -4753,6 +4981,8 @@ function switchToolTab(tabName) {
       requestAnimationFrame(() => panel.classList.add('view-fade-in'));
     }
   });
+
+  if (tabName === 'history' && typeof loadRateArchive === 'function') loadRateArchive();
 
   if (tabName === 'mintu') {
     renderChat();
@@ -5007,6 +5237,8 @@ function updateAllTools() {
   computeQuote();
   computeOldGoldExchange();
   computeOldSilverExchange();
+  if (typeof computeHistoryTool === 'function') computeHistoryTool();
+  if (typeof computeWeddingPlan === 'function') computeWeddingPlan();
 }
 
 // =========================================================================
@@ -5677,6 +5909,7 @@ const I18N = {
     'catalog-price-note': 'ଆନୁମାନିକ ଦର · ଆଜିର ଦର ନିଶ୍ଚିତ କରନ୍ତୁ',
     'goto-title': 'ଯାଆନ୍ତୁ',
     'goto-calc': 'କ୍ୟାଲକୁଲେଟର', 'goto-old-gold': 'ପୁରୁଣା ସୁନା', 'goto-old-silver': 'ପୁରୁଣା ରୁପା',
+    'goto-history': 'ଦର ଇତିହାସ', 'goto-wedding': 'ବିବାହ ବଜେଟ୍',
     'goto-mintu': 'ମିଣ୍ଟୁ AI', 'goto-visit': 'ବୁକ୍ କରନ୍ତୁ', 'goto-share': 'ଦର ସେୟାର୍',
     'goto-alerts': 'ଦର ଆଲର୍ଟ', 'goto-whatsapp': 'ହ୍ୱାଟ୍ସଆପ୍',
     'goto-theme': 'ଲାଇଟ୍ / ଡାର୍କ', 'goto-language': 'ଭାଷା', 'goto-location': 'ସହର',
@@ -5688,6 +5921,7 @@ const I18N = {
     'catalog-price-note': 'संकेतात्मक कीमत · आज की कीमत की पुष्टि करें',
     'goto-title': 'जाएँ',
     'goto-calc': 'कैलकुलेटर', 'goto-old-gold': 'पुराना सोना', 'goto-old-silver': 'पुरानी चाँदी',
+    'goto-history': 'दर इतिहास', 'goto-wedding': 'शादी बजट',
     'goto-mintu': 'मिंटू AI', 'goto-visit': 'विज़िट बुक', 'goto-share': 'दरें साझा करें',
     'goto-alerts': 'दर अलर्ट', 'goto-whatsapp': 'व्हाट्सऐप',
     'goto-theme': 'लाइट / डार्क', 'goto-language': 'भाषा', 'goto-location': 'शहर',
@@ -6156,6 +6390,265 @@ function shareSavedProducts() {
   });
   const message = `My saved picks from Satyanarayan Jewellers, Cuttack:\n${lines.join('\n')}\n\nPrices are indicative; please confirm today's price with the showroom.`;
   window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+}
+
+// --- Wedding budget planner (device-local, like the wishlist) ---
+// Pieces are picked from the published catalogue (at their listed indicative
+// prices) or typed in manually with an approximate amount. The plan — occasion,
+// date, budget, picks — is stored only on this device; sharing is a WhatsApp
+// draft the customer sends themselves.
+const WEDDING_PLAN_KEY = 'satyanarayan_wedding_plan_v1';
+let weddingPlan = { name: '', date: '', budget: 0, itemIds: [], manual: [] };
+let weddingListSignature = '';
+
+function loadWeddingPlan() {
+  const raw = readShopStorage(WEDDING_PLAN_KEY, null);
+  if (raw && typeof raw === 'object') {
+    weddingPlan = {
+      name: typeof raw.name === 'string' ? raw.name.slice(0, 80) : '',
+      date: /^\d{4}-\d{2}-\d{2}$/.test(raw.date || '') ? raw.date : '',
+      budget: Number.isFinite(Number(raw.budget)) && Number(raw.budget) > 0 ? Math.round(Number(raw.budget)) : 0,
+      itemIds: Array.isArray(raw.itemIds) ? raw.itemIds.filter((x) => typeof x === 'string').slice(0, 200) : [],
+      manual: Array.isArray(raw.manual)
+        ? raw.manual
+          .filter((m) => m && typeof m === 'object')
+          .map((m) => ({ name: String(m.name || 'Item').slice(0, 80), amount: Math.max(0, Math.round(Number(m.amount) || 0)) }))
+          .filter((m) => m.amount > 0)
+          .slice(0, 50)
+        : []
+    };
+  }
+  return weddingPlan;
+}
+
+function saveWeddingPlan() {
+  writeShopStorage(WEDDING_PLAN_KEY, weddingPlan);
+}
+
+function weddingCatalogueItems() {
+  const items = (typeof productAdmin !== 'undefined' && Array.isArray(productAdmin.publishedItems)) ? productAdmin.publishedItems : [];
+  return items.filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string');
+}
+
+function weddingDaysUntil(dateISO) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateISO || ''));
+  if (!match) return null;
+  const target = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const todayKey = typeof istDateKeyOf === 'function' ? istDateKeyOf(new Date()) : new Date().toISOString().slice(0, 10);
+  const todayMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayKey);
+  if (!todayMatch) return null;
+  const today = Date.UTC(Number(todayMatch[1]), Number(todayMatch[2]) - 1, Number(todayMatch[3]));
+  return Math.round((target - today) / 86400000);
+}
+
+function renderWeddingPlan(force = false) {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  const container = document.getElementById('wed-items');
+  if (!container) return;
+  const items = weddingCatalogueItems();
+  const savedIds = (typeof productAdmin !== 'undefined' && productAdmin.savedIds instanceof Set) ? productAdmin.savedIds : new Set();
+  const signature = JSON.stringify({
+    catalogue: items.map((item) => [item.id, Number(item.price) || 0]),
+    picks: weddingPlan.itemIds,
+    manual: weddingPlan.manual,
+    saved: items.filter((item) => savedIds.has(item.id)).map((item) => item.id)
+  });
+  if (!force && signature === weddingListSignature) return;
+  weddingListSignature = signature;
+
+  if (!items.length && !weddingPlan.manual.length) {
+    container.innerHTML = '<p class="text-[11px] text-slate-500 py-3">The collection has not loaded yet — open the Shop tab once, then come back to tick pieces.</p>';
+    return;
+  }
+
+  const catalogueRows = items.map((item) => {
+    const price = Number(item.price) || 0;
+    const spec = [item.purity, Number(item.weight) > 0 ? `${Number(item.weight).toLocaleString('en-IN')} g` : ''].filter(Boolean).join(' · ');
+    const isSaved = savedIds.has(item.id);
+    return `<label class="flex items-center gap-2.5 py-2 border-b border-slate-800/70 cursor-pointer">
+      <input type="checkbox" class="wed-item-check rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500" data-wed-id="${escapeHtml(item.id)}"${weddingPlan.itemIds.includes(item.id) ? ' checked' : ''} aria-label="Include ${escapeHtml(item.name)} in the plan" />
+      <span class="flex-1 text-xs text-slate-200">${escapeHtml(item.name)}${spec ? ` <span class="text-slate-500">${escapeHtml(spec)}</span>` : ''}${isSaved ? ' <span class="text-rose-300">♥ saved</span>' : ''}</span>
+      <span class="text-xs font-semibold text-amber-200 tabular-nums">${price > 0 ? formatShopPrice(price) : 'Price on request'}</span>
+    </label>`;
+  }).join('');
+  const manualRows = weddingPlan.manual.map((entry, idx) => `<div class="flex items-center gap-2.5 py-2 border-b border-slate-800/70">
+      <span class="flex-1 text-xs text-slate-200">✎ ${escapeHtml(entry.name)}</span>
+      <span class="text-xs font-semibold text-amber-200 tabular-nums">${formatShopPrice(entry.amount)}</span>
+      <button type="button" data-wed-manual-remove="${idx}" class="text-[11px] font-semibold text-rose-300 hover:text-rose-200 transition-colors duration-150">Remove</button>
+    </div>`).join('');
+  container.innerHTML = catalogueRows + manualRows;
+}
+
+function computeWeddingPlan() {
+  if (typeof document === 'undefined' || !document.getElementById) return null;
+  const totalEl = document.getElementById('wed-total');
+  if (!totalEl) return null;
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
+  const dateEl = document.getElementById('wed-date');
+  const budgetEl = document.getElementById('wed-budget');
+  const nameEl = document.getElementById('wed-name');
+  if (dateEl && /^\d{4}-\d{2}-\d{2}$/.test(dateEl.value || '')) weddingPlan.date = dateEl.value;
+  else if (dateEl && !dateEl.value) weddingPlan.date = '';
+  if (nameEl) weddingPlan.name = nameEl.value.slice(0, 80);
+  let budget = weddingPlan.budget || 0;
+  if (budgetEl) {
+    const rawBudget = parseFloat(budgetEl.value);
+    budget = Number.isFinite(rawBudget) && rawBudget > 0 ? Math.round(rawBudget) : 0;
+    weddingPlan.budget = budget;
+  }
+
+  const byId = new Map(weddingCatalogueItems().map((item) => [item.id, item]));
+  const picked = [];
+  weddingPlan.itemIds.forEach((id) => {
+    const item = byId.get(id);
+    if (item) picked.push({ name: String(item.name), amount: Number(item.price) || 0 });
+  });
+  const manual = weddingPlan.manual.map((entry) => ({ name: entry.name, amount: entry.amount }));
+  const total = picked.reduce((sum, entry) => sum + entry.amount, 0) + manual.reduce((sum, entry) => sum + entry.amount, 0);
+  const count = picked.length + manual.length;
+  const remaining = budget - total;
+  const days = weddingDaysUntil(weddingPlan.date);
+
+  setText('wed-total', formatShopPrice(total));
+  setText('wed-count', String(count));
+  setText('wed-budget-left', budget > 0 ? `${formatShopPrice(Math.abs(remaining))} ${remaining >= 0 ? 'left' : 'over'}` : '—');
+  const progressEl = document.getElementById('wed-progress');
+  if (progressEl && progressEl.style) {
+    progressEl.style.width = budget > 0 ? `${Math.min(100, Math.max(0, (total / budget) * 100)).toFixed(1)}%` : '0%';
+  }
+  if (days == null) setText('wed-countdown', 'Pick a date');
+  else if (days === 0) setText('wed-countdown', 'Today!');
+  else if (days > 0) setText('wed-countdown', `In ${days} day${days === 1 ? '' : 's'}`);
+  else setText('wed-countdown', `${-days} day${days === -1 ? '' : 's'} ago`);
+
+  let status;
+  if (!count) status = 'Add pieces from the collection or your saved list to see the total.';
+  else if (budget > 0 && remaining >= 0) status = `Within budget with ${formatShopPrice(remaining)} to spare at listed prices.`;
+  else if (budget > 0) status = `${formatShopPrice(-remaining)} over budget at listed prices — lighter pieces or a revised budget may help.`;
+  else status = `${formatShopPrice(total)} at listed indicative prices. Add a budget to track what's left.`;
+  setText('wed-status', status);
+
+  return { total, budget, remaining, count, days, picked, manual, date: weddingPlan.date, name: weddingPlan.name };
+}
+
+function syncWeddingPlanFromInputs() {
+  computeWeddingPlan();
+  saveWeddingPlan();
+}
+
+function addWeddingManualItem() {
+  const nameEl = document.getElementById('wed-manual-name');
+  const amountEl = document.getElementById('wed-manual-amount');
+  const amount = amountEl ? Math.round(parseFloat(amountEl.value) || 0) : 0;
+  if (!(amount > 0)) {
+    showToast('Enter an approximate amount for the extra item.', 'info');
+    return;
+  }
+  const name = nameEl && nameEl.value.trim() ? nameEl.value.trim().slice(0, 80) : 'Extra item';
+  weddingPlan.manual.push({ name, amount });
+  if (nameEl) nameEl.value = '';
+  if (amountEl) amountEl.value = '';
+  saveWeddingPlan();
+  renderWeddingPlan(true);
+  computeWeddingPlan();
+  showToast(`Added "${name}" to the plan.`, 'success');
+}
+
+function addSavedToWeddingPlan() {
+  const savedIds = (typeof productAdmin !== 'undefined' && productAdmin.savedIds instanceof Set) ? productAdmin.savedIds : new Set();
+  const catalogueIds = weddingCatalogueItems().map((item) => item.id).filter((id) => savedIds.has(id));
+  if (!catalogueIds.length) {
+    showToast('Save a piece in the Shop first, then add it here.', 'info');
+    return;
+  }
+  weddingPlan.itemIds = Array.from(new Set([...weddingPlan.itemIds, ...catalogueIds]));
+  saveWeddingPlan();
+  renderWeddingPlan(true);
+  computeWeddingPlan();
+  showToast('Saved pieces added to the plan.', 'success');
+}
+
+function clearWeddingPlan() {
+  weddingPlan = { name: '', date: '', budget: 0, itemIds: [], manual: [] };
+  ['wed-name', 'wed-date', 'wed-budget', 'wed-manual-name', 'wed-manual-amount'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  saveWeddingPlan();
+  renderWeddingPlan(true);
+  computeWeddingPlan();
+  showToast('Wedding plan cleared.', 'info');
+}
+
+function shareWeddingPlan() {
+  const plan = computeWeddingPlan();
+  if (!plan || !plan.count) {
+    showToast('Add at least one piece to the plan before sharing.', 'info');
+    return;
+  }
+  const heading = plan.name ? `${plan.name} — wedding budget plan` : 'Wedding budget plan';
+  const lines = [heading + ' (Satyanarayan Jewellers, Cuttack):'];
+  if (plan.date) lines.push(`• Occasion date: ${plan.date}${plan.days != null ? (plan.days > 0 ? ` (in ${plan.days} days)` : plan.days === 0 ? ' (today)' : '') : ''}`);
+  plan.picked.forEach((entry) => lines.push(`• ${entry.name.replace(/[\r\n]+/g, ' ').trim()} — ${entry.amount > 0 ? formatShopPrice(entry.amount) : 'price on request'}`));
+  plan.manual.forEach((entry) => lines.push(`• ${entry.name.replace(/[\r\n]+/g, ' ').trim()} — ${formatShopPrice(entry.amount)} (approx.)`));
+  lines.push(`Plan total: ${formatShopPrice(plan.total)}`);
+  if (plan.budget > 0) lines.push(plan.remaining >= 0 ? `Budget ${formatShopPrice(plan.budget)} — ${formatShopPrice(plan.remaining)} to spare` : `Budget ${formatShopPrice(plan.budget)} — ${formatShopPrice(-plan.remaining)} over`);
+  lines.push('Catalogue prices are indicative; please confirm today at the showroom.');
+  window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
+}
+
+function initWeddingPlanner() {
+  loadWeddingPlan();
+  const container = document.getElementById('wed-items');
+  const nameEl = document.getElementById('wed-name');
+  if (nameEl && !nameEl.value) nameEl.value = weddingPlan.name;
+  const dateEl = document.getElementById('wed-date');
+  if (dateEl && !dateEl.value) dateEl.value = weddingPlan.date;
+  const budgetEl = document.getElementById('wed-budget');
+  if (budgetEl && !budgetEl.value && weddingPlan.budget > 0) budgetEl.value = String(weddingPlan.budget);
+
+  if (container && container.dataset && container.dataset.weddingBound !== '1') {
+    container.dataset.weddingBound = '1';
+    container.addEventListener('change', (event) => {
+      const box = event.target && event.target.closest ? event.target.closest('.wed-item-check') : null;
+      if (!box) return;
+      const id = box.dataset.wedId;
+      if (!id) return;
+      if (box.checked) weddingPlan.itemIds = Array.from(new Set([...weddingPlan.itemIds, id]));
+      else weddingPlan.itemIds = weddingPlan.itemIds.filter((x) => x !== id);
+      saveWeddingPlan();
+      computeWeddingPlan();
+    });
+    container.addEventListener('click', (event) => {
+      const btn = event.target && event.target.closest ? event.target.closest('[data-wed-manual-remove]') : null;
+      if (!btn) return;
+      const idx = Number(btn.dataset.wedManualRemove);
+      if (Number.isFinite(idx) && weddingPlan.manual[idx]) {
+        weddingPlan.manual.splice(idx, 1);
+        saveWeddingPlan();
+        renderWeddingPlan(true);
+        computeWeddingPlan();
+      }
+    });
+  }
+
+  ['wed-name', 'wed-date', 'wed-budget'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', syncWeddingPlanFromInputs);
+    el.addEventListener('change', syncWeddingPlanFromInputs);
+  });
+  document.getElementById('btn-wed-add-manual')?.addEventListener('click', addWeddingManualItem);
+  document.getElementById('btn-wed-add-saved')?.addEventListener('click', addSavedToWeddingPlan);
+  document.getElementById('btn-share-wedding')?.addEventListener('click', shareWeddingPlan);
+  document.getElementById('btn-clear-wedding')?.addEventListener('click', clearWeddingPlan);
+
+  renderWeddingPlan(true);
+  computeWeddingPlan();
 }
 
 function formatShopPrice(value) {
@@ -6831,7 +7324,7 @@ function adminSuiteMarkup() {
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-sm font-semibold text-amber-200">Admin Studio &amp; Counter Suite</h3>
-          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.47 Beta</span>
+          <span id="inline-admin-version-badge" data-admin-version class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.48 Beta</span>
         </div>
         <p id="admin-sync-status" class="text-[11px] text-slate-400 mt-0.5">Verified GitHub token connected · Uploads publish live to all customers.</p>
       </div>
@@ -7106,7 +7599,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-edit-item-title" class="text-sm sm:text-base font-semibold text-white">Edit Jewellery Item</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.47 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.48 Beta</span>
       </div>
       <p id="admin-edit-item-sub" class="text-[11px] text-slate-400 mt-0.5">Update details and sync.</p>
     </div>
@@ -7182,7 +7675,7 @@ function adminSuiteMarkup() {
     <div>
       <div class="flex items-center gap-2 flex-wrap">
         <h3 id="admin-qr-tag-title" class="text-sm font-semibold text-white">Showroom QR Price Tag</h3>
-        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.47 Beta</span>
+        <span data-admin-version class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 select-none">v1.1.48 Beta</span>
       </div>
       <p class="text-[11px] text-slate-400">Scan opens item on Satyanarayan Jewellers Storefront.</p>
     </div>
@@ -7417,6 +7910,7 @@ function renderProducts() {
   const list = document.getElementById('product-list');
   if (!list) return;
   revokeGalleryObjectUrls();
+  if (typeof renderWeddingPlan === 'function') renderWeddingPlan();
 
   const { allItems, filtered } = getFilteredCatalogItems();
   const sorted = sortCatalogItems(filtered);
@@ -10036,6 +10530,22 @@ function initVisitBooking() {
 }
 
 function initToolsExtras() {
+  const histDateEl = document.getElementById('hist-date');
+  if (histDateEl && !histDateEl.value && typeof istDateKeyOf === 'function') histDateEl.value = istDateKeyOf(new Date());
+  const histStartEl = document.getElementById('hist-start');
+  if (histStartEl && !histStartEl.value && typeof istDateKeyOf === 'function') {
+    const parts = istDateKeyOf(new Date()).split('-');
+    if (parts.length === 3) histStartEl.value = `${Number(parts[0]) - 5}-${parts[1]}-01`;
+  }
+  ['hist-metal', 'hist-date', 'hist-weight', 'hist-monthly', 'hist-start'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', computeHistoryTool);
+    el.addEventListener('change', computeHistoryTool);
+  });
+  document.getElementById('btn-share-history')?.addEventListener('click', shareHistoryOnWhatsApp);
+  initWeddingPlanner();
+  loadRateArchive();
   document.getElementById('btn-share-rates')?.addEventListener('click', shareRates);
   document.getElementById('btn-share-whatsapp')?.addEventListener('click', shareRatesWhatsApp);
   document.getElementById('btn-copy-rates')?.addEventListener('click', copyRatesText);
@@ -10084,7 +10594,11 @@ if (typeof globalThis !== 'undefined') {
     itemMakingValue,
     itemMakingLabel,
     computeInlineAutoItemPrice,
-    computeInlineBillTotals
+    computeInlineBillTotals,
+    annualRateForYear,
+    priceOnDate,
+    simulateMonthlyBuy,
+    fullHistoricalSeries
   };
 }
 

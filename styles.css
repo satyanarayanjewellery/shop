@@ -711,3 +711,8 @@ html:not(.theme-dark) #rates-header-bar #goto-trigger:hover{background:#280816b3
 html:not(.theme-dark) #rates-header-bar #rates-title-trigger:hover{color:#F2DC88!important}
 /* Keep toasts above fullscreen modals (#product-lightbox z-index:80) and bottom sheets (.goto-sheet z-index:90). */
 #toast-container{z-index:100}
+/* Utilities used by the Price History, Wedding Planner and EMI markup. */
+.h-2\.5{height:0.625rem}.mt-5{margin-top:1.25rem}.max-h-64{max-height:16rem}.min-w-\[140px\]{min-width:140px}
+.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4,0,0.2,1);transition-duration:150ms}
+.duration-300{transition-duration:300ms}.hover\:text-rose-200:hover{color:#fecdd3}
+@media (min-width:640px){.sm\:grid-cols-8{grid-template-columns:repeat(8,minmax(0,1fr))}}

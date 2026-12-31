@@ -123,7 +123,7 @@ test('share and freshness controls live in the tools view, not on the rates boar
     'rates-updated-label', 'rates-stale-badge', 'panel-share'
   ]) assert.ok(toolsView.includes(`id="${id}"`), `tools view: ${id}`);
   assert.ok(toolsView.includes('data-tool-tab="share"'));
-  assert.match(js, /const tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/);
+  assert.match(js, /const tabs = \['calculator', 'old-gold', 'old-silver', 'history', 'wedding', 'mintu', 'visit', 'share'\]/);
 
   const ratesView = html.slice(html.indexOf('<div id="view-rates"'), html.indexOf('<div id="view-products"'));
   for (const id of ['btn-share-rates', 'btn-share-whatsapp', 'btn-copy-rates', 'btn-print-rates', 'rates-updated-label', 'rates-stale-badge']) {

@@ -1,7 +1,7 @@
 // Minimal offline-shell service worker for Satyanarayan Jewellers Price Desk.
 // Caches the static app shell with cache-poisoning guards; live market APIs and
 // catalog/products.json always hit the network so visitors see fresh rates and items.
-const CACHE = 'sj-price-desk-v176';
+const CACHE = 'sj-price-desk-v177';
 const SHELL = [
   './index.html',
   './styles.css',
@@ -135,6 +135,24 @@ self.addEventListener('fetch', event => {
           return res;
         })
         .catch(() => caches.match(url.pathname).then(cached => cached || Response.error()))
+    );
+    return;
+  }
+
+  // Daily rate archive: appended once a day by the Daily Rate Archive workflow, so it must
+  // stay network-first (a precached copy would go stale between releases). Cache under
+  // pathname so the last good copy still renders the History tab offline; when nothing is
+  // cached yet, answer with an empty archive the UI shows as "no entries yet".
+  if (url.pathname.endsWith('/data/rate-archive.json') || url.pathname === '/data/rate-archive.json') {
+    event.respondWith(
+      fetch(req)
+        .then(res => {
+          if (!isCacheable(res)) return caches.match(url.pathname).then(cached => cached || res);
+          const copy = res.clone();
+          caches.open(CACHE).then(cache => cache.put(url.pathname, copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match(url.pathname).then(cached => cached || new Response('{"updated":null,"entries":[]}', { headers: { 'content-type': 'application/json' } })))
     );
     return;
   }

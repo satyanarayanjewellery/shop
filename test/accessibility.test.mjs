@@ -217,7 +217,7 @@ test('toasts are announced through a live region', async () => {
 test('tool tabs control real panels and keep exactly one in the tab order', async () => {
   const html = await read('index.html');
   const tabs = [...html.matchAll(/<button data-tool-tab="([^"]+)"[^>]*>/g)];
-  assert.equal(tabs.length, 6, 'six bullion tool tabs (calculator, old gold, old silver, mintu, visit, share)');
+  assert.equal(tabs.length, 8, 'eight bullion tool tabs (calculator, old gold, old silver, history, wedding, mintu, visit, share)');
   for (const [tag, key] of tabs) {
     assert.match(tag, new RegExp(`aria-controls="panel-${key}"`), `${key} tab must control panel-${key}`);
     const panel = html.match(new RegExp(`<div id="panel-${key}"[^>]*>`));
@@ -276,10 +276,10 @@ test('tools tab bar is one scrollable row on phones, not a wrapping 3x2 grid', a
   assert.ok(list, 'the tools tab list must exist');
   assert.match(list[1], /(^|\s)flex(\s|$)/, 'tabs must lay out in one flex row');
   assert.match(list[1], /overflow-x-auto/, 'the row must scroll horizontally on narrow screens');
-  assert.match(list[1], /sm:grid/, 'the equal 6-column grid remains from sm up');
+  assert.match(list[1], /sm:grid/, 'the equal 8-column grid remains from sm up');
   assert.doesNotMatch(list[1], /grid-cols-3/, 'tabs must not wrap into a 3-column grid');
   const tabs = [...page.matchAll(/<button data-tool-tab="[^"]+"[^>]*class="([^"]*)"/g)];
-  assert.equal(tabs.length, 6);
+  assert.equal(tabs.length, 8);
   for (const [, cls] of tabs) assert.match(cls, /(^|\s)shrink-0(\s|$)/, 'each tab keeps its natural width in the row');
   // switchToolTab repaints every tab's className, so shrink-0 must survive the
   // repaint, and the active tab must be scrolled into view in the row.

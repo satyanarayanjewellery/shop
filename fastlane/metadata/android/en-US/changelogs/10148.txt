@@ -1,0 +1,1 @@
+New in Tools: Price History (the rate on your date and a monthly-buying simulator over the annual rate history, plus a daily evening rate archive), and a Wedding Budget Planner (occasion countdown, budget vs plan total, WhatsApp checklist). The planner stays on your device.

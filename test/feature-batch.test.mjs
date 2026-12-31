@@ -94,7 +94,7 @@ test('visit booking validates against published hours and holidays, then uses Wh
   assert.ok(page.includes('id="panel-visit"'), 'visit panel must exist');
   assert.ok(page.includes('id="btn-book-visit"'), 'confirm button must exist');
   assert.ok(page.includes('id="showroom-strip-book"'), 'showroom strip must offer booking');
-  assert.match(appJs, /tabs = \['calculator', 'old-gold', 'old-silver', 'mintu', 'visit', 'share'\]/,
+  assert.match(appJs, /tabs = \['calculator', 'old-gold', 'old-silver', 'history', 'wedding', 'mintu', 'visit', 'share'\]/,
     'switchToolTab must know the visit tab');
   const fn = extractFn(appJs, 'bookVisit');
   assert.match(fn, /holidayClosures|visitDayState/, 'booking must respect holiday closures');
