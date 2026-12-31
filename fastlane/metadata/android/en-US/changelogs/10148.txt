@@ -1,0 +1,1 @@
+Fixed the customer app service worker install: the three Cormorant font files used by the offline shell are now bundled in the APK and served with the correct font MIME type, so the storefront registers sw.js and receives content updates again.

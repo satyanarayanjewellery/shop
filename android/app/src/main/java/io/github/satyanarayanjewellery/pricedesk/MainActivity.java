@@ -1407,6 +1407,7 @@ public class MainActivity extends Activity {
         if (lower.endsWith(".mp4")) return "video/mp4";
         if (lower.endsWith(".webm")) return "video/webm";
         if (lower.endsWith(".txt")) return "text/plain";
+        if (lower.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";
     }
 
